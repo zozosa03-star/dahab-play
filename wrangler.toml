@@ -1,0 +1,11 @@
+name = "dahab-play-api"
+main = "worker/index.js"
+compatibility_date = "2026-11-29"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dahab-play"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+APP_NAME = "Dahab Play"

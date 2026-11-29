@@ -1,0 +1,11 @@
+# Security checklist before production
+- [ ] Implement and test Firebase ID token verification in Worker.
+- [ ] Set exactly one immutable OWNER_UID secret after verifying the owner's account.
+- [ ] Enforce role checks on every owner/developer mutation server-side.
+- [ ] Add rate limiting, abuse protection, audit logging and alerting.
+- [ ] Scan uploaded APKs; enforce file size/type limits and malware review.
+- [ ] Store APKs privately in R2 and issue short-lived authorized download URLs.
+- [ ] Add database backups and restore drill.
+- [ ] Verify payment through provider webhooks or owner review; never trust uploaded receipts alone.
+- [ ] Add privacy policy, terms, IP takedown and app reporting flows.
+- [ ] Run security review and test on staging before production deployment.
