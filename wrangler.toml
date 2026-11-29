@@ -5,7 +5,7 @@ compatibility_date = "2026-11-29"
 [[d1_databases]]
 binding = "DB"
 database_name = "dahab-play"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "476a77eb-559c-47a1-80e4-9f8771243dd1"
 
 [vars]
 APP_NAME = "Dahab Play"
