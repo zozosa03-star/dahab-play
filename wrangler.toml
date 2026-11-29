@@ -1,5 +1,6 @@
+
 name = "dahab-play-api"
-main = "worker/index.js"
+main = "index.js"
 compatibility_date = "2026-11-29"
 
 [[d1_databases]]
