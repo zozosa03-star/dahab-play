@@ -1,5 +1,4 @@
-
-name = "dahab-play-api"
+name = "dahab-play"
 main = "index.js"
 compatibility_date = "2026-11-29"
 
