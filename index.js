@@ -263,7 +263,8 @@ async function uploadDeveloperApp(request, env) {
 
 async function downloadApprovedApp(appId, env) {
   if (!/^[0-9a-f-]{36}$/i.test(appId)) return json({ error: "not_found" }, 404);
-  const storage = getAppFiles(env);\n  if (!env.DB || !storage?.get) return json({ error: "storage_unavailable" }, 503);
+  const storage = getAppFiles(env);
+  if (!env.DB || !storage?.get) return json({ error: "storage_unavailable" }, 503);
   let app;
   try {
     app = await env.DB.prepare(
