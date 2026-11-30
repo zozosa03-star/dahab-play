@@ -38,3 +38,13 @@
 .unavailable-download{display:block;padding:10px 8px;border:1px dashed #62583b;border-radius:10px;color:#c7bfae;background:#211f1a;font-size:12px;text-align:center}
 .app-actions .download-btn{min-height:42px;display:flex!important;align-items:center;justify-content:center}
 .hero p{max-width:620px;line-height:1.9;color:#e1d7c1}
+
+
+/* Circular 1–100% APK download indicator */
+.download-progress{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px;margin-top:8px;border:1px solid #514225;border-radius:12px;background:#211f1a}
+.download-progress[hidden]{display:none}
+.progress-ring{--progress:0%;width:58px;height:58px;flex:0 0 58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--gold) var(--progress),#494332 var(--progress));position:relative}
+.progress-ring:before{content:"";position:absolute;inset:5px;border-radius:50%;background:#211f1a}
+.progress-value{position:relative;z-index:1;color:#ffe3a0;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.progress-status{font-size:12px;color:#e6d7b8}
+.download-btn[aria-disabled="true"]{opacity:.7;pointer-events:none}
