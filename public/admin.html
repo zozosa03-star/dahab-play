@@ -1,41 +1,64 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إدارة دهب بلاي</title>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff"><title>لوحة إدارة دهب بلاي</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#10100f;color:#f8f5ed;font-family:system-ui,Tahoma,Arial}header{padding:22px max(5vw,18px);background:#191813;border-bottom:1px solid #6b5428}h1,h2{color:#e7b84f}main{max-width:1050px;margin:auto;padding:20px}.panel{background:#1b1a17;border:1px solid #40351e;border-radius:14px;padding:18px;margin:16px 0}.app{padding:14px;border-bottom:1px solid #393326}.app:last-child{border:0}.meta{color:#aaa69b;font-size:13px;line-height:1.8}.actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}button,select{padding:10px 14px;border:1px solid #75602f;border-radius:9px;background:#29271f;color:#f8f5ed}button.approve{background:#e7b84f;color:#19140a;font-weight:800}#status{line-height:1.8;color:#e7c979}a{color:#e7b84f}
-</style></head>
-<body><header><h1>👑 دهب بلاي — الإدارة</h1><a href="/">العودة للمتجر</a></header>
-<main><section class="panel"><h2>طلبات التطبيقات</h2><p id="status" role="status" aria-live="polite">جارٍ التحقق من صلاحيات الإدارة...</p>
-<div id="owner-tools" hidden><label>الحالة <select id="filter"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المعتمدة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option></select></label><div id="apps">جارٍ التحميل...</div></div>
-</section></main>
+:root{font-family:system-ui,Tahoma,Arial;color:#202124;background:#f7f8fa}*{box-sizing:border-box}body{margin:0}header{height:66px;background:#fff;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between;padding:0 max(3vw,16px);position:sticky;top:0;z-index:5}header strong{color:#946812;font-size:20px}a{color:#805a10;text-decoration:none}.shell{max-width:1250px;margin:auto;padding:22px}.panel{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 4px 18px #17203308}.login{max-width:440px;margin:8vh auto}.login h1{color:#946812}.field{display:grid;gap:6px;margin:10px 0}.field input,.field textarea,.field select,select{width:100%;padding:11px;border:1px solid #d8dde3;border-radius:10px;background:#fff;color:#202124;font:inherit}.field textarea{min-height:75px}button{border:1px solid #d8dde3;border-radius:10px;background:#fff;color:#30343a;padding:10px 14px;font:inherit;cursor:pointer}button.primary{background:#946812;color:#fff;border-color:#946812;font-weight:700}button.danger{color:#a32626;border-color:#e5caca}button:disabled{opacity:.55;cursor:wait}.status{min-height:24px;color:#6b5a32;line-height:1.7}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.stat{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px}.stat span{display:block;color:#687078;font-size:13px}.stat b{font-size:26px;color:#946812}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tabs button.active{background:#fff7e6;border-color:#e3cf9e;color:#805a10}.view[hidden],#owner-tools[hidden],#login-panel[hidden]{display:none}.item{padding:14px 0;border-bottom:1px solid #edf0f2}.item:last-child{border:0}.meta{font-size:13px;color:#687078;line-height:1.8}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.form-grid .wide{grid-column:1/-1}.note{font-size:13px;color:#687078;line-height:1.8}.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}@media(max-width:720px){.shell{padding:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:1fr}.form-grid .wide{grid-column:auto}header{padding:0 14px}}
+</style>
+</head>
+<body>
+<header><strong>✦ دهب بلاي — الإدارة</strong><a href="/">العودة للمتجر</a></header>
+<main class="shell">
+<section id="login-panel" class="panel login">
+<h1>دخول المالك</h1><p class="note">هذه اللوحة محمية. استخدم حساب المالك المفعّل مسبقاً؛ إنشاء حساب مطوّر لا يمنح صلاحيات الإدارة.</p>
+<form id="login-form">
+<label class="field">البريد الإلكتروني<input name="email" type="email" autocomplete="username" required></label>
+<label class="field">كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label>
+<button class="primary" type="submit">تسجيل الدخول</button>
+</form><p id="login-status" class="status" role="status"></p>
+</section>
+<section id="owner-tools" hidden>
+<div class="topline"><div><h1>لوحة التحكم</h1><p class="note">إدارة التطبيقات والمطورين وطلبات الإعلانات من مكان واحد.</p></div><button id="logout">تسجيل الخروج</button></div>
+<div id="stats" class="stats"></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<nav class="tabs" aria-label="أقسام الإدارة">
+<button class="active" data-tab="apps">التطبيقات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="users">المستخدمون</button>
+</nav>
+<section class="view panel" id="view-apps"><div class="topline"><h2>إدارة التطبيقات</h2><select id="app-filter" style="max-width:220px"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المنشورة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option><option value="all">كل التطبيقات</option></select></div><div id="apps-list">جارٍ التحميل...</div></section>
+<section class="view panel" id="view-upload" hidden><h2>رفع تطبيق من حساب المالك</h2><p class="note">ارفع ملف APK تملك حق توزيعه. سيُحفظ في التخزين السحابي ويُنشر مباشرة بعد نجاح الحفظ.</p>
+<form id="owner-upload"><div class="form-grid">
+<label class="field">اسم التطبيق<input name="name" required minlength="2" maxlength="80"></label>
+<label class="field">القسم<select name="category"><option>أدوات</option><option>تواصل</option><option>ألعاب</option><option>تعليم</option><option>ترفيه</option><option>كتب</option><option>أخرى</option></select></label>
+<label class="field">الإصدار<input name="version" required maxlength="40" placeholder="1.0.0"></label>
+<label class="field">اسم الحزمة<input name="package_name" required maxlength="160" placeholder="com.example.app"></label>
+<label class="field wide">الوصف<textarea name="description" maxlength="1000"></textarea></label>
+<label class="field wide">ملف APK<input name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required></label>
+</div><button class="primary" type="submit" id="owner-upload-submit">رفع ونشر التطبيق</button></form>
+</section>
+<section class="view panel" id="view-updates" hidden><div class="topline"><h2>تحديثات التطبيقات</h2><button id="refresh-updates">تحديث القائمة</button></div><div id="updates-list">جارٍ التحميل...</div></section>
+<section class="view panel" id="view-ads" hidden><h2>طلبات الإعلانات</h2><div id="ads-list">جارٍ التحميل...</div></section>
+<section class="view panel" id="view-users" hidden><h2>حسابات المستخدمين والمطورين</h2><div id="users-list">جارٍ التحميل...</div></section>
+</section>
+</main>
 <script>
-const statusEl=document.querySelector("#status"),tools=document.querySelector("#owner-tools"),list=document.querySelector("#apps"),filter=document.querySelector("#filter");
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-async function load(){
- list.textContent="جارٍ التحميل...";
- try{
-  const r=await fetch("/api/owner/apps?status="+encodeURIComponent(filter.value),{credentials:"same-origin"});
-  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تحميل الطلبات");
-  const apps=d.apps||[];
-  list.innerHTML=apps.length?apps.map(a=>'<article class="app"><h3>'+esc(a.name)+'</h3><p>'+esc(a.description)+'</p><div class="meta">القسم: '+esc(a.category)+' · الإصدار: '+esc(a.version)+' · الحزمة: '+esc(a.package_name)+'<br>المطوّر: '+esc(a.developer_uid)+'<br>الحالة: '+esc(a.status)+'</div>'+(a.status==="pending_review"?'<div class="actions"><button class="approve" data-id="'+esc(a.id)+'" data-status="approved">موافقة ونشر</button><button data-id="'+esc(a.id)+'" data-status="rejected">رفض</button></div>':'')+'</article>').join(""):"لا توجد تطبيقات بهذه الحالة.";
- }catch(e){list.textContent=e.message;}
-}
-async function init(){
- try{
-  const r=await fetch("/api/auth/session",{credentials:"same-origin"});const d=await r.json();
-  if(d.user?.role!=="owner"){statusEl.textContent="هذه الصفحة للمالك فقط. يلزم تسجيل الدخول بحساب مالك مفعّل.";return;}
-  tools.hidden=false;statusEl.textContent="تم التحقق من حساب المالك.";await load();
- }catch{statusEl.textContent="تعذر التحقق من الحساب.";}
-}
-filter.addEventListener("change",load);
-list.addEventListener("click",async e=>{
- const b=e.target.closest("button[data-id]");if(!b)return;
- b.disabled=true;statusEl.textContent="جارٍ حفظ القرار...";
- try{
-  const r=await fetch("/api/owner/apps/"+encodeURIComponent(b.dataset.id)+"/review",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});
-  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر حفظ القرار");
-  statusEl.textContent=d.message||"تم حفظ القرار.";await load();
- }catch(err){statusEl.textContent=err.message;b.disabled=false;}
-});
-init();
-</script></body></html>
+const $=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const loginPanel=$("#login-panel"),tools=$("#owner-tools"),statusEl=$("#status");
+async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذّر تنفيذ الطلب");return d}
+function msg(s){statusEl.textContent=s}
+async function checkSession(){try{const d=await api("/api/auth/session");if(d.user?.role==="owner"){loginPanel.hidden=true;tools.hidden=false;await loadOverview();await loadApps()}else{loginPanel.hidden=false;tools.hidden=true}}catch{loginPanel.hidden=false;tools.hidden=true}}
+$("#login-form").addEventListener("submit",async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget));$("#login-status").textContent="جارٍ التحقق...";try{const d=await api("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(d.user?.role!=="owner")throw Error("هذا الحساب ليس حساب مالك.");e.currentTarget.reset();await checkSession()}catch(err){$("#login-status").textContent=err.message}});
+$("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{location.reload()}});
+async function loadOverview(){try{const d=await api("/api/owner/overview");const s=d.stats||{};$("#stats").innerHTML=[["كل التطبيقات",s.apps],["بانتظار المراجعة",s.pending_apps],["طلبات الإعلان",s.pending_ads],["الحسابات",s.users]].map(x=>'<div class="stat"><span>'+esc(x[0])+'</span><b>'+Number(x[1]||0)+'</b></div>').join("")}catch(e){msg(e.message)}}
+async function loadApps(){const box=$("#apps-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/apps?status="+encodeURIComponent($("#app-filter").value));const a=d.apps||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.name)+'</strong><p>'+esc(x.description)+'</p><div class="meta">القسم: '+esc(x.category)+' · الإصدار: '+esc(x.version)+' · الحزمة: '+esc(x.package_name)+'<br>معرّف المطوّر: '+esc(x.developer_uid)+' · التنزيلات: '+Number(x.downloads||0)+'<br>الحالة: '+esc(x.status)+' · '+esc(x.created_at)+'</div><div class="actions">'+(x.status==="pending_review"?'<button class="primary" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="approved">موافقة ونشر</button><button class="danger" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button>':'')+(x.status==="approved"?'<button class="danger" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="suspended">إيقاف النشر</button>':'')+(x.status==="suspended"?'<button class="primary" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="approved">إعادة النشر</button>':'')+'</div></article>').join(""):"لا توجد تطبيقات بهذه الحالة."}catch(e){box.textContent=e.message}}
+$("#app-filter").addEventListener("change",loadApps);
+$("#owner-upload").addEventListener("submit",async e=>{e.preventDefault();const b=$("#owner-upload-submit");b.disabled=true;msg("جارٍ رفع ملف APK إلى التخزين السحابي...");try{const d=await api("/api/owner/apps",{method:"POST",body:new FormData(e.currentTarget)});msg(d.message||"تم الرفع.");e.currentTarget.reset();await loadOverview();await loadApps()}catch(err){msg(err.message)}finally{b.disabled=false}});
+async function loadUpdates(){const box=$("#updates-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/updates?status=pending_review");const a=d.updates||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.app_name)+'</strong><div class="meta">الإصدار الحالي: '+esc(x.current_version)+' · الإصدار الجديد: '+esc(x.version)+'<br>معرّف المطوّر: '+esc(x.developer_uid)+' · '+esc(x.created_at)+'</div><div class="actions"><button class="primary" data-kind="update-review" data-id="'+esc(x.id)+'" data-status="approved">اعتماد التحديث</button><button class="danger" data-kind="update-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button></div></article>').join(""):"لا توجد تحديثات بانتظار المراجعة."}catch(e){box.textContent=e.message}}
+$("#refresh-updates").addEventListener("click",loadUpdates);
+async function loadAds(){const box=$("#ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads?status=pending");const a=d.inquiries||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.description)+'</p><div class="meta">المعلن: '+esc(x.advertiser)+' · التواصل: '+esc(x.contact)+'<br>الرابط: '+esc(x.target_url||"غير محدد")+' · '+esc(x.created_at)+'</div><div class="actions"><button class="primary" data-kind="ad-review" data-id="'+esc(x.id)+'" data-status="approved">قبول مبدئي</button><button class="danger" data-kind="ad-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button></div></article>').join(""):"لا توجد طلبات إعلانات جديدة."}catch(e){box.textContent=e.message}}
+async function loadUsers(){const box=$("#users-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/users");const a=d.users||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.display_name||"بدون اسم")+'</strong><div class="meta">'+esc(x.email||"لا يوجد بريد")+' · الدور: '+esc(x.role)+' · الحالة: '+esc(x.status)+'<br>UID: '+esc(x.uid)+'</div><div class="actions">'+(x.role!=="owner"?(x.status==="active"?'<button class="danger" data-kind="user-status" data-id="'+esc(x.uid)+'" data-status="suspended">إيقاف الحساب</button>':'<button class="primary" data-kind="user-status" data-id="'+esc(x.uid)+'" data-status="active">تفعيل الحساب</button>'):"حساب مالك")+'</div></article>').join(""):"لا يوجد مستخدمون."}catch(e){box.textContent=e.message}}
+document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="apps")await loadApps()});
+tools.addEventListener("click",async e=>{const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");try{const path=b.dataset.kind==="app-review"?"/api/owner/apps/"+b.dataset.id+"/review":b.dataset.kind==="app-status"?"/api/owner/apps/"+b.dataset.id+"/status":b.dataset.kind==="update-review"?"/api/owner/updates/"+b.dataset.id+"/review":b.dataset.kind==="ad-review"?"/api/owner/ads/"+b.dataset.id+"/review":"/api/owner/users/"+b.dataset.id+"/status";const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});msg(d.message||"تم.");await loadOverview();await loadApps();if(b.dataset.kind==="update-review")await loadUpdates();if(b.dataset.kind==="ad-review")await loadAds();if(b.dataset.kind==="user-status")await loadUsers()}catch(err){msg(err.message);b.disabled=false}});
+checkSession();
+</script>
+</body></html>
