@@ -12,7 +12,9 @@
     "test": "node --test",
     "db:auth:local": "wrangler d1 execute dahab-play --local --file=./migrations/0002_auth.sql",
     "db:auth:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0002_auth.sql",
-    "build": "node --check index.js"
+    "build": "node --check index.js",
+    "db:updates:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0003_app_updates.sql",
+    "db:updates:local": "wrangler d1 execute dahab-play --local --file=./migrations/0003_app_updates.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
