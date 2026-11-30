@@ -1,103 +1,41 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>دهب بلاي - الإدارة</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إدارة دهب بلاي</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#090909;color:#fff;font-family:Arial}
-header{padding:22px;background:#151515;border-bottom:1px solid #c69b36}
-h1{margin:0;color:#e8bd55}
-header p{color:#aaa}
-nav{padding:15px;display:flex;gap:10px}
-a{color:#e8bd55;text-decoration:none;border:1px solid #70551d;padding:10px;border-radius:8px}
-main{max-width:1100px;margin:auto;padding:15px}
-h2{color:#e8bd55;margin-top:30px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
-.card,.panel{background:#171717;border:1px solid #40351e;border-radius:12px;padding:18px}
-.card small{color:#aaa}
-.number{font-size:27px;color:#e8bd55;margin-top:12px}
-.panel{margin-top:12px;overflow:auto}
-table{width:100%;border-collapse:collapse;min-width:400px}
-td,th{padding:13px;text-align:right;border-bottom:1px solid #333}
-th{color:#e8bd55}
-.notice{background:#292313;padding:15px;border-radius:10px;color:#f1d38a;line-height:1.8}
-footer{text-align:center;color:#777;padding:30px}
-</style>
-</head>
-<body>
-<header>
-<h1>👑 دهب بلاي</h1>
-<p>لوحة تحكم الإدارة</p>
-</header>
-<nav>
-<a href="/">المتجر الرئيسي</a>
-<a href="/admin.html">لوحة الإدارة</a>
-</nav>
-<main>
-<h2>الإحصائيات</h2>
-<div class="cards">
-<div class="card"><small>عدد التطبيقات</small><div class="number" id="count">...</div></div>
-<div class="card"><small>حالة الخادم</small><div class="number" id="server">...</div></div>
-<div class="card"><small>الإعلانات</small><div class="number">غير مربوط</div></div>
-<div class="card"><small>المستخدمون</small><div class="number">غير مربوط</div></div>
-</div>
-
-<h2>التطبيقات</h2>
-<div class="panel">
-<table>
-<thead><tr><th>التطبيق</th><th>القسم</th><th>الحالة</th></tr></thead>
-<tbody id="apps">
-<tr><td colspan="3">جاري التحميل...</td></tr>
-</tbody>
-</table>
-</div>
-
-<h2>الإعلانات</h2>
-<div class="panel">
-مساحة الإعلانات مخصصة لإدارة إعلانات المتجر.
-<br><br>حالة الربط: غير مفعّل بعد.
-</div>
-
-<h2>المستخدمون</h2>
-<div class="panel">
-إدارة الحسابات تحتاج إلى ربط نظام تسجيل دخول آمن.
-</div>
-
-<h2>حماية الإدارة</h2>
-<div class="notice">
-هذه لوحة عرض أولية فقط. تسجيل دخول المدير والصلاحيات الإدارية لم يتم تفعيلهما بعد. لا توجد عمليات حذف أو تعديل مفعّلة.
-</div>
-</main>
-<footer>© 2026 Dahab Play - جميع الحقوق محفوظة</footer>
-
+*{box-sizing:border-box}body{margin:0;background:#10100f;color:#f8f5ed;font-family:system-ui,Tahoma,Arial}header{padding:22px max(5vw,18px);background:#191813;border-bottom:1px solid #6b5428}h1,h2{color:#e7b84f}main{max-width:1050px;margin:auto;padding:20px}.panel{background:#1b1a17;border:1px solid #40351e;border-radius:14px;padding:18px;margin:16px 0}.app{padding:14px;border-bottom:1px solid #393326}.app:last-child{border:0}.meta{color:#aaa69b;font-size:13px;line-height:1.8}.actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}button,select{padding:10px 14px;border:1px solid #75602f;border-radius:9px;background:#29271f;color:#f8f5ed}button.approve{background:#e7b84f;color:#19140a;font-weight:800}#status{line-height:1.8;color:#e7c979}a{color:#e7b84f}
+</style></head>
+<body><header><h1>👑 دهب بلاي — الإدارة</h1><a href="/">العودة للمتجر</a></header>
+<main><section class="panel"><h2>طلبات التطبيقات</h2><p id="status" role="status" aria-live="polite">جارٍ التحقق من صلاحيات الإدارة...</p>
+<div id="owner-tools" hidden><label>الحالة <select id="filter"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المعتمدة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option></select></label><div id="apps">جارٍ التحميل...</div></div>
+</section></main>
 <script>
+const statusEl=document.querySelector("#status"),tools=document.querySelector("#owner-tools"),list=document.querySelector("#apps"),filter=document.querySelector("#filter");
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function load(){
-try{
-const h=await fetch('/api/health');
-document.getElementById('server').textContent=h.ok?'متصل':'خطأ';
-const r=await fetch('/api/apps');
-if(!r.ok)throw Error();
-const data=await r.json();
-const apps=Array.isArray(data)?data:(data.apps||[]);
-document.getElementById('count').textContent=apps.length;
-const body=document.getElementById('apps');
-if(!apps.length){
-body.innerHTML='<tr><td colspan="3">لا توجد تطبيقات حالياً</td></tr>';
-return;
+ list.textContent="جارٍ التحميل...";
+ try{
+  const r=await fetch("/api/owner/apps?status="+encodeURIComponent(filter.value),{credentials:"same-origin"});
+  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تحميل الطلبات");
+  const apps=d.apps||[];
+  list.innerHTML=apps.length?apps.map(a=>'<article class="app"><h3>'+esc(a.name)+'</h3><p>'+esc(a.description)+'</p><div class="meta">القسم: '+esc(a.category)+' · الإصدار: '+esc(a.version)+' · الحزمة: '+esc(a.package_name)+'<br>المطوّر: '+esc(a.developer_uid)+'<br>الحالة: '+esc(a.status)+'</div>'+(a.status==="pending_review"?'<div class="actions"><button class="approve" data-id="'+esc(a.id)+'" data-status="approved">موافقة ونشر</button><button data-id="'+esc(a.id)+'" data-status="rejected">رفض</button></div>':'')+'</article>').join(""):"لا توجد تطبيقات بهذه الحالة.";
+ }catch(e){list.textContent=e.message;}
 }
-body.innerHTML=apps.map(a=>'<tr><td>'+safe(a.name||'بدون اسم')+'</td><td>'+safe(a.category||'غير محدد')+'</td><td>'+safe(a.status||'غير معروف')+'</td></tr>').join('');
-}catch(e){
-document.getElementById('server').textContent='خطأ';
-document.getElementById('apps').innerHTML='<tr><td colspan="3">تعذر تحميل البيانات</td></tr>';
+async function init(){
+ try{
+  const r=await fetch("/api/auth/session",{credentials:"same-origin"});const d=await r.json();
+  if(d.user?.role!=="owner"){statusEl.textContent="هذه الصفحة للمالك فقط. يلزم تسجيل الدخول بحساب مالك مفعّل.";return;}
+  tools.hidden=false;statusEl.textContent="تم التحقق من حساب المالك.";await load();
+ }catch{statusEl.textContent="تعذر التحقق من الحساب.";}
 }
-}
-function safe(v){
-return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-load();
-</script>
-</body>
-</html>
+filter.addEventListener("change",load);
+list.addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-id]");if(!b)return;
+ b.disabled=true;statusEl.textContent="جارٍ حفظ القرار...";
+ try{
+  const r=await fetch("/api/owner/apps/"+encodeURIComponent(b.dataset.id)+"/review",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});
+  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر حفظ القرار");
+  statusEl.textContent=d.message||"تم حفظ القرار.";await load();
+ }catch(err){statusEl.textContent=err.message;b.disabled=false;}
+});
+init();
+</script></body></html>

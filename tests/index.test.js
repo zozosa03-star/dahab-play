@@ -1,0 +1,253 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../index.js";
+
+const request = (path, options = {}) =>
+  new Request("https://dahab-play.test" + path, options);
+
+test("health endpoint reports the API is alive", async () => {
+  const response = await worker.fetch(request("/api/health"), {});
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+});
+
+test("assistant keeps working when D1 is not configured", async () => {
+  const response = await worker.fetch(request("/api/bot", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "مرحبا" })
+  }), {});
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.match(body.reply, /أهلاً بك في دهب بلاي/);
+});
+
+test("assistant falls back when D1 queries fail", async () => {
+  const DB = {
+    prepare() {
+      return { all: async () => { throw new Error("D1 unavailable"); } };
+    }
+  };
+  const response = await worker.fetch(request("/api/bot", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "مرحبا" })
+  }), { DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.match(body.reply, /أهلاً بك في دهب بلاي/);
+});
+
+test("owner routes reject requests without a verified owner token", async () => {
+  const response = await worker.fetch(request("/api/owner/apps", { headers: { authorization: "Bearer owner-token" } }), {});
+  assert.equal(response.status, 401);
+});
+
+test("developer upload rejects unauthenticated requests", async () => {
+  const response = await worker.fetch(request("/api/developer/apps", { method: "POST" }), {});
+  assert.equal(response.status, 401);
+});
+
+test("developer upload stores a valid APK as pending review", async () => {
+  let storedKey = "";
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => ({ uid: "dev-1" }),
+            run: async () => ({ success: true, values })
+          };
+        }
+      };
+    }
+  };
+  const APP_FILES = {
+    put: async key => { storedKey = key; },
+    delete: async () => {}
+  };
+  const form = new FormData();
+  form.set("name", "Test App");
+  form.set("description", "A test application");
+  form.set("category", "أدوات");
+  form.set("version", "1.0");
+  form.set("package_name", "com.example.test");
+  form.set("apk", new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04])]), "test.apk");
+  const response = await worker.fetch(request("/api/developer/apps", {
+    method: "POST",
+    headers: { authorization: "Bearer valid-token" },
+    body: form
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "dev-1" },
+    DB,
+    APP_FILES
+  });
+  assert.equal(response.status, 201);
+  assert.match(storedKey, /^apps\/[0-9a-f-]+\.apk$/i);
+  const body = await response.json();
+  assert.equal(body.app.status, "pending_review");
+});
+
+test("download route does not expose unapproved or invalid app ids", async () => {
+  const response = await worker.fetch(request("/api/apps/not-an-id/download"), {});
+  assert.equal(response.status, 404);
+});
+
+
+test("owner can list apps awaiting review", async () => {
+  const DB = {
+    prepare(sql) {
+      return { bind: (...values) => ({ all: async () => ({ results: [{ id: "11111111-1111-4111-8111-111111111111", status: values[0] }] }) }) };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/apps", {
+    headers: { authorization: "Bearer test-owner-token" }
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.apps[0].status, "pending_review");
+});
+
+test("owner approval checks Tigris object and records the decision", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => ({ id: values[0], name: "Reviewed App", object_key: "apps/test.apk", status: "pending_review" }),
+            run: async () => { statements.push({ sql, values }); return { success: true }; }
+          };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/apps/11111111-1111-4111-8111-111111111111/review", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "approved", note: "Reviewed" })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB,
+    APP_FILES: { head: async key => key === "apps/test.apk" ? { size: 10 } : null }
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.app.status, "approved");
+  assert.equal(statements.length, 2);
+  assert.match(statements[1].sql, /INSERT INTO audit_log/);
+});
+
+test("owner cannot approve an app when its APK is missing from Tigris", async () => {
+  const DB = {
+    prepare() {
+      return { bind: (...values) => ({
+        first: async () => ({ id: values[0], name: "Missing APK", object_key: "apps/missing.apk", status: "pending_review" }),
+        run: async () => ({ success: true })
+      }) };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/apps/11111111-1111-4111-8111-111111111111/review", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "approved" })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB,
+    APP_FILES: { head: async () => null }
+  });
+  assert.equal(response.status, 409);
+});
+
+
+test("registration creates a regular user and issues an HttpOnly session cookie", async () => {
+  const calls = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          run: async () => { calls.push({ sql, values }); return { success: true }; },
+          first: async () => ({ uid: values[0], display_name: "Test User", role: "user" })
+        };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/auth/register", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
+    body: JSON.stringify({ display_name: "Test User", email: "test@example.com", password: "a-very-long-test-password", role: "owner" })
+  }), { DB });
+  assert.equal(response.status, 201);
+  assert.match(response.headers.get("set-cookie"), /HttpOnly/);
+  assert.match(response.headers.get("set-cookie"), /SameSite=Lax/);
+  const body = await response.json();
+  assert.equal(body.user.role, "user");
+  assert.ok(calls.some(call => /INSERT INTO auth_accounts/.test(call.sql)));
+  assert.ok(calls.some(call => /INSERT INTO auth_sessions/.test(call.sql)));
+});
+
+test("authentication rejects cross-origin registration", async () => {
+  const response = await worker.fetch(request("/api/auth/register", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://evil.example" },
+    body: JSON.stringify({ display_name: "Test User", email: "test@example.com", password: "a-very-long-test-password" })
+  }), { DB: {} });
+  assert.equal(response.status, 403);
+});
+
+
+test("developer upload signs requests to the private Tigris bucket", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    calls.push({ url: request.url, method: request.method, headers: request.headers });
+    return new Response(null, { status: request.method === "PUT" ? 200 : 204 });
+  };
+  try {
+    const DB = {
+      prepare(sql) {
+        return { bind(...values) {
+          return {
+            first: async () => ({ uid: "dev-tigris" }),
+            run: async () => ({ success: true, values })
+          };
+        } };
+      }
+    };
+    const form = new FormData();
+    form.set("name", "Tigris Test");
+    form.set("description", "A Tigris storage test");
+    form.set("category", "أدوات");
+    form.set("version", "1.0");
+    form.set("package_name", "com.example.tigris");
+    form.set("apk", new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04])]), "tigris.apk");
+    const response = await worker.fetch(request("/api/developer/apps", {
+      method: "POST",
+      headers: { authorization: "Bearer valid-token" },
+      body: form
+    }), {
+      AUTH_ADAPTER: { verifyIdToken: async () => "dev-tigris" },
+      DB,
+      TIGRIS_ACCESS_KEY_ID: "tid_test_access",
+      TIGRIS_SECRET_ACCESS_KEY: "tsec_test_secret",
+      TIGRIS_BUCKET_NAME: "dahab-play-apks",
+      TIGRIS_ENDPOINT: "https://t3.storage.dev"
+    });
+    assert.equal(response.status, 201);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].url, /^https:\/\/dahab-play-apks\.t3\.storage\.dev\/apps\/[0-9a-f-]+\.apk$/i);
+    assert.equal(calls[0].method, "PUT");
+    assert.equal(calls[0].headers.get("content-type"), "application/vnd.android.package-archive");
+    assert.ok(calls[0].headers.get("authorization")?.startsWith("AWS4-HMAC-SHA256"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

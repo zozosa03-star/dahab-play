@@ -1,30 +1,56 @@
-# Dahab Play — Starter Project
+# Dahab Play
 
-Arabic RTL app marketplace starter. This is a development scaffold, not a deployed production service.
+Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Workers AI.
 
 ## Included
-- Responsive Arabic storefront UI
-- Cloudflare Worker API starter
-- D1 schema for apps, users, developer subscriptions, ads, points ledger and audit log
-- Single-owner authorization pattern using a server-side `OWNER_UID` secret
-- Safe ad metadata (no arbitrary HTML/script execution)
+- Responsive Arabic storefront with search and category filters.
+- Cloudflare static assets in `public/` (the directory configured in `wrangler.toml`).
+- D1 schema for users, apps, categories, reviews, developer subscriptions, ads, points and bot FAQ/feedback.
+- Smart assistant API at `POST /api/bot`, using Workers AI when enabled and a built-in FAQ fallback.
+- Public health, categories and approved-app catalog endpoints.
+- Built-in email/password registration and login using PBKDF2 password hashes and hashed, expiring HttpOnly sessions; new accounts are regular users by default.
+- Authenticated developer APK upload endpoint with a 100 MiB cap, basic ZIP/APK signature check, private R2 storage and pending-review status.
+- Public download route for approved apps stored in R2; download counts are incremented after retrieval.
+- Fixed commission settings for app submissions and ad campaigns.
+- Sham Cash payment request records with a transaction reference and pending/verified/rejected review status.
+- No payment credentials or secret keys are stored in browser files.
 
-## Local setup
-1. Install Node.js 20+ and Wrangler.
-2. `npm install`
-3. Create a D1 database and apply `schema/schema.sql`.
-4. Set Worker secrets: `OWNER_UID`, `FIREBASE_PROJECT_ID` (when Firebase token verification is implemented).
-5. Configure `wrangler.toml` with your D1 database ID.
-6. `npm run dev`
+## Free-tier setup
+1. Install Node.js 20 or newer.
+2. Run `npm install`.
+3. Test locally with `npm run dev`.
+4. Back up the existing D1 database before applying the additive schema.
+5. Apply the schema with `npm run db:apply` only after confirming the target database.
+6. Deploy with `npm run deploy` after checking the Worker and static assets.
 
-## Important security notes
-- Never put service-account keys, API secrets, or owner credentials in browser code.
-- Do not deploy until Firebase ID-token verification, rate limiting, upload scanning, signed downloads,
-  backup/restore, and production security review are complete.
-- The owner UID must be provisioned out-of-band once. There is intentionally no public owner-claim endpoint.
-- Payment state is pending until a trusted provider webhook or manual owner verification confirms it.
-- This starter does not collect or store card details.
+## API
+- `GET /api/health`
+- `GET /api/categories`
+- `GET /api/apps?q=...&category=...`
+- `POST /api/bot` with JSON body `{"message":"..."}`
+- `POST /api/developer/apps` with a Bearer token and multipart fields `name`, `description`, `category`, `version`, `package_name`, and `apk`.
+- `GET /api/apps/{id}/download` for approved apps that have an R2 object.
 
-## Provisional business setting
-Developer subscription price is represented as configurable data. The previously discussed 500 new SYP/month
-per developer account is a provisional default only; confirm before enabling billing.
+## APK storage and developer upload setup
+- Create an R2 bucket named `dahab-play-apks` before deploying; `wrangler.toml` binds it as `APP_FILES`.
+- Local auth uses `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/session` and `POST /api/auth/logout`. For a new database, apply `schema.sql`. For an existing database, back it up and apply `migrations/0002_auth.sql` with `npm run db:auth:apply` to add `auth_accounts` and `auth_sessions`. Registration creates regular users only; never allow public owner registration. Promote a trusted developer/owner through a private, authenticated database administration process. Existing `AUTH_ADAPTER` bearer-token support remains optional for compatibility.
+- Uploaded files are stored privately in R2 and inserted into D1 as `pending_review`. They are not downloadable until an owner review changes the app status to `approved`.
+- The upload check validates the `.apk` extension, package-name format, size and ZIP local-file signature. This is not malware scanning or a full Android package validation; review and malware scanning are still required before approval.
+- A polished in-browser account form and owner approval screen are still pending; the authentication API is available, but no owner account is created automatically.
+
+## Payment workflow design
+- The owner configures fixed fees in `commission_settings` for `app_submission` and `ad_campaign`.
+- The payer transfers through Sham Cash and submits the transaction reference.
+- A submitted reference creates a `payment_requests` row with status `pending`.
+- Only a trusted, authenticated owner review may mark a request `verified` or `rejected`.
+- Copying a payment code or entering a reference does not prove that money arrived. No automatic confirmation is claimed.
+- The actual Sham Cash payment code should be configured privately as a Cloudflare Worker secret or setting only after confirming the provider's intended public-payment instructions. Do not commit private account credentials or one-time login codes.
+
+## Important limitations before public launch
+- Owner management still requires a manually provisioned owner role (or the configured trusted AUTH_ADAPTER/OWNER_UID). Do not grant owner role through public registration.
+- The payment schema is prepared, but payment submission screens, owner verification screens and server routes are not live until secure authentication and authorization are implemented.
+- No direct Sham Cash API integration has been verified; transaction references require manual checking against the account's official transaction history.
+- Workers AI requires the account binding/feature to be available; otherwise the bot uses FAQ fallback.
+- Ad spaces are placeholders only. No ad network is connected and no revenue is generated yet.
+- Malware scanning, rate limiting, privacy/terms pages and production security review are still required. The upload/download API is implemented but requires the R2 bucket and authentication integration above.
+- Confirm current Cloudflare plan limits and the availability of every third-party advertising/payment provider in the publisher's country.
