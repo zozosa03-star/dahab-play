@@ -446,6 +446,43 @@ async function loadApps() {
       if (verifiedPlayIcons[app.name]) app.icon_url = verifiedPlayIcons[app.name];
     }
 
+    // F-Droid search adds open-source listings to the selected store category.
+    // Search metadata is informational; APK signature verification is not performed here.
+    let fdroidApps = [];
+    try {
+      const fdroidQuery = (q || ({
+        "أدوات":"utility", "تعليم":"education", "تواصل":"communication",
+        "ألعاب":"game", "ترفيه":"multimedia", "كتب":"reading",
+        "تعديل":"photo", "خدمات":"service", "تسوق":"shopping",
+        "سفر":"travel", "رياضة":"sport"
+      }[activeCategory] || activeCategory)).trim();
+      if (fdroidQuery) {
+        const fdroidResponse = await fetch("https://search.f-droid.org/api/search_apps?q=" + encodeURIComponent(fdroidQuery), { headers: { "accept": "application/json" } });
+        if (fdroidResponse.ok) {
+          const fdroidData = await fdroidResponse.json();
+          const records = Array.isArray(fdroidData) ? fdroidData : (Array.isArray(fdroidData.apps) ? fdroidData.apps : []);
+          fdroidApps = records.slice(0, 30).map(item => {
+            const packageName = String(item.packageName || item.package_name || item.package || "");
+            if (!/^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$/.test(packageName)) return null;
+            const categories = Array.isArray(item.categories) ? item.categories : [];
+            const categoryMap = { "Games":"ألعاب", "Internet":"تواصل", "Multimedia":"ترفيه", "Reading":"كتب", "Graphics":"تعديل", "Development":"أدوات", "System":"أدوات", "Security":"أدوات", "Science & Education":"تعليم" };
+            return {
+              name: String(item.name || packageName),
+              category: categoryMap[categories[0]] || activeCategory || "أدوات",
+              description: String(item.summary || item.description || "تطبيق مفتوح المصدر من مستودع F-Droid."),
+              version: "من مستودع F-Droid",
+              license: String(item.license || item.License || "راجع صفحة التطبيق"),
+              package_name: packageName,
+              source_url: "https://f-droid.org/packages/" + encodeURIComponent(packageName) + "/",
+              fdroid: true
+            };
+          }).filter(Boolean);
+        }
+      }
+    } catch {
+      // Keep the Dahab catalogue available when F-Droid search is offline.
+    }
+
     const query = searchInput?.value.trim().toLocaleLowerCase() || "";
     // Merge approved database records into matching catalog cards so an uploaded APK
     // activates the existing card instead of being hidden by the curated catalog entry.
@@ -473,7 +510,7 @@ async function loadApps() {
       (!activeCategory || app.category === activeCategory) &&
       (!query || (String(app.name || "") + " " + String(app.description || "")).toLocaleLowerCase().includes(query))
     );
-    const visibleApps = [...curated, ...databaseApps].sort((a, b) =>
+    const visibleApps = [...curated, ...databaseApps, ...fdroidApps.filter(item => !databaseByName.has(normalizeAppName(item.name)))].sort((a, b) =>
       String(a.category || "").localeCompare(String(b.category || ""), "ar") ||
       String(a.name || "").localeCompare(String(b.name || ""), "ar")
     );
@@ -488,7 +525,7 @@ async function loadApps() {
         ? `<img src="${escapeHtml(app.icon_url)}" alt="أيقونة ${escapeHtml(app.name || "التطبيق")}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
         : `<span class="icon-pending" title="الشعار الأصلي قيد الإضافة">${escapeHtml(initial)}</span>`;
       // Download controls are intentionally shown only inside the app details dialog.
-      const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||""}));
+      const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||"",license:app.license||"",source_url:app.source_url||"",fdroid:!!app.fdroid}));
       return `
         <article class="app">
           <div class="app-card-top">
@@ -613,7 +650,9 @@ async function openAppDetails(app) {
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
   download.innerHTML = hasInternalApk
     ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تنزيل من دهب بلاي</a><p class="link-note">تنزيل مباشر داخل دهب بلاي</p>'
-    : '<span class="unavailable-download">غير متاح للتنزيل حالياً</span>';
+    : app.fdroid && app.source_url
+      ? '<span class="unavailable-download">التنزيل المباشر غير مفعّل قبل التحقق من توقيع الحزمة</span><p class="link-note">الرخصة: ' + escapeHtml(app.license || "راجع صفحة التطبيق") + '</p><a class="download-btn" href="' + escapeHtml(app.source_url) + '" target="_blank" rel="noopener noreferrer">عرض التطبيق في F-Droid</a>'
+      : '<span class="unavailable-download">غير متاح للتنزيل حالياً</span>';
   const form = document.querySelector("#app-review-form");
   const loginNote = document.querySelector("#app-review-login-note");
   const message = document.querySelector("#app-review-message");
