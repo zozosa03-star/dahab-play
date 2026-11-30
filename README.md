@@ -1,22 +1,22 @@
 # Dahab Play
 
-Arabic RTL app marketplace built with Cloudflare Workers and D1.
+Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Workers AI.
 
 ## Included
 - Responsive Arabic storefront with search and category filters.
-- D1 schema for users, app catalog, categories, reviews, developer subscriptions, ads, points, audit records and bot FAQ/feedback.
-- Smart assistant API at `POST /api/bot`, using the Cloudflare Workers AI binding when enabled and a built-in FAQ fallback.
-- Owner authorization pattern using a server-side `OWNER_UID` secret.
-- Safe ad metadata; no arbitrary HTML or script execution.
+- Cloudflare static assets in `public/` (the directory configured in `wrangler.toml`).
+- D1 schema for users, apps, categories, reviews, developer subscriptions, ad records, points and bot FAQ/feedback.
+- Smart assistant API at `POST /api/bot`, using Workers AI when enabled and a built-in FAQ fallback.
+- Public health, categories and approved-app catalog endpoints.
+- No payment credentials or secret keys are stored in browser files.
 
-## Setup
-1. Install Node.js 20+ and Wrangler.
+## Free-tier setup
+1. Install Node.js 20 or newer.
 2. Run `npm install`.
-3. Apply the database schema to the existing D1 database:
-   `npx wrangler d1 execute dahab-play --remote --file=./schema.sql`
-4. Enable Workers AI for the Cloudflare account and keep the `AI` binding in `wrangler.toml`. If AI is unavailable, the bot uses the FAQ fallback.
-5. Configure Worker secrets only after implementing and testing the authentication adapter.
-6. Run `npm run dev`; deploy with `npm run deploy` only after the security checklist is complete.
+3. Test locally with `npm run dev`.
+4. Back up the existing D1 database before applying the additive schema.
+5. Apply the schema with `npm run db:apply` only after confirming the target database.
+6. Deploy with `npm run deploy` after checking the Worker and static assets.
 
 ## API
 - `GET /api/health`
@@ -24,11 +24,9 @@ Arabic RTL app marketplace built with Cloudflare Workers and D1.
 - `GET /api/apps?q=...&category=...`
 - `POST /api/bot` with JSON body `{"message":"..." }`
 
-## Production security checklist
-- Implement and test Firebase ID-token verification before enabling account mutations.
-- Set the owner UID as a Worker secret; never place credentials in browser code.
-- Add rate limiting and abuse protection to public endpoints.
-- Add APK upload scanning, private R2 storage and short-lived signed downloads before accepting uploads.
-- Add backups, restore testing, privacy policy, terms and a production security review.
-- Verify payments through trusted provider webhooks or owner review; never trust uploaded receipts alone.
-- This starter does not collect or store card details.
+## Important limitations before public launch
+- Authentication and owner-only management endpoints are not implemented; do not expose admin actions yet.
+- Workers AI requires the account binding/feature to be available; otherwise the bot uses FAQ fallback.
+- Ad spaces are placeholders only. No ad network is connected and no revenue is generated yet.
+- App uploads/download hosting, malware scanning, rate limiting, privacy/terms pages and production security review are still required.
+- Confirm current Cloudflare plan limits and the availability of every third-party advertising/payment provider in the publisher's country.
