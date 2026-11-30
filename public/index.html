@@ -36,7 +36,32 @@
 <section class="network-ad-slot" id="adsterra-bottom" aria-label="مساحة إعلانات الشبكة"><small>إعلانات دهب بلاي</small><span>سيتم عرض الإعلانات هنا بعد تفعيل حساب الناشر.</span></section>
 </main>
 
-<dialog id="auth-dialog" aria-labelledby="auth-title">
+<dialog id="app-detail-dialog" aria-labelledby="app-detail-title">
+  <div class="app-detail-content">
+    <button type="button" id="app-detail-close" class="dialog-close">إغلاق</button>
+    <div class="app-detail-heading"><div id="app-detail-icon" class="app-icon">ت</div><div><h2 id="app-detail-title">تفاصيل التطبيق</h2><p id="app-detail-category" class="meta"></p></div></div>
+    <p id="app-detail-description"></p>
+    <p id="app-detail-version" class="meta"></p>
+    <div id="app-detail-download"></div>
+    <hr>
+    <h3>آراء وتقييمات المستخدمين</h3>
+    <p id="app-review-summary" class="meta">جارٍ تحميل التقييمات…</p>
+    <div id="app-review-list" class="review-list"></div>
+    <form id="app-review-form" class="auth-form" hidden>
+      <h3>أضف تقييمك</h3>
+      <label>التقييم
+        <select id="app-review-rating" required>
+          <option value="5">★★★★★ ممتاز</option><option value="4">★★★★ جيد جداً</option><option value="3">★★★ جيد</option><option value="2">★★ مقبول</option><option value="1">★ ضعيف</option>
+        </select>
+      </label>
+      <label>رأيك (اختياري) <textarea id="app-review-text" rows="3" maxlength="1000" placeholder="شارك تجربتك مع التطبيق"></textarea></label>
+      <p id="app-review-message" role="status" aria-live="polite"></p>
+      <button type="submit" id="app-review-submit">نشر التقييم</button>
+    </form>
+    <p id="app-review-login-note" class="meta"></p>
+  </div>
+</dialog>
+\n<dialog id="auth-dialog" aria-labelledby="auth-title">
   <form id="auth-form" method="dialog" class="auth-form">
     <h2 id="auth-title">تسجيل الدخول</h2>
     <label id="auth-name-wrap" hidden>الاسم <input id="auth-name" name="display_name" minlength="2" maxlength="80" autocomplete="name"></label>
