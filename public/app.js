@@ -421,7 +421,13 @@ async function loadApps() {
       "XRecorder": "https://play-lh.googleusercontent.com/bfewUxobdHumF6r7pj6teHAPnLWXWpRapcgipF4-WjU8ziVwQpm5nyOhM9FNq2-G2axH74JiDU9z3Fc_5FeS=w240-h480",
       "Duet Cats": "https://play-lh.googleusercontent.com/lvXdiEP9Jrpaz3BLETQj8mJD4-8EwPHSwKtaS6l3Y_27y3sQ3TJdbUGX7ot9BjhCm0ljQ5NudRB0Laj8diR-1Q=w240-h480",
       "Geometry Dash Lite": "https://play-lh.googleusercontent.com/StEbdIF-rV4EoYfIdaP07zClA50KSs-i9o12kceyecfw8R0nwYfzqV64h3UlEzh_fCqxyNCj7Bb7ro86pfYDsSU=w240-h480",
-      "Plants vs Zombies Heroes": "https://play-lh.googleusercontent.com/B0G4J3QhWC4z5xKKgUa4rUcWklYJqqWDycWgCu17uB7G8a3iyMv63KTe7UtT6HZrpFzkk2xzk7GaavqUyALV=w240-h480",
+      "Plants vs Zombies Heroes": "https://play-lh.googleusercontent.com/B0G4J3QhWC4z5xKKgUa4rUcWklYJqqWDycWgCu17uB7G8a3iyMv63KTe7UtT6HZrpFzkk2xzk7GaavqUyALV=w240-h480",,
+      "Duolingo ABC": "https://play-lh.googleusercontent.com/58s5lWO21lIB7GgF25qLz9DUZsi5BO-CXd9Yplcgc6eq6VC4h7VW3leUxUlAzSg-HeSAYFKymk4JT2gSXsE1Tg=w240-h480",
+      "State of Survival": "https://play-lh.googleusercontent.com/v4gBYHQkkjokISNaGIogV1PyR6vFJr-dFvoybqbtW5g4Zwk9l2mRHOL0rSwbigyVIIFe3FDuiqtESq4SJAeMNg=w240-h480",
+      "Mortal Kombat": "https://play-lh.googleusercontent.com/eq6L2G3aWNK6mptbjF-N0Ybobfm7QB6K3rr8qrUSEiz-d_XfL85gaO7fBg274rqcZn_IJFnGCX4VpeUBXtgeYBM=w240-h480",
+      "Need for Speed No Limits": "https://play-lh.googleusercontent.com/oDE3uQuehhsunvS9RbLkT-OoiEGLI42hg5metQxxJzEBqRppVwcgUdA_hzQhQBysH4IFPiT-9PejQlXh-kHKHg=w240-h480",
+      "TeamViewer Remote Control": "https://play-lh.googleusercontent.com/ziceP9Ih1fJCDJ7Y4vtsVejEsakMD6i2bxexTl_PFxSDs6M46X02QDGzfPlIJlcDZgahzWycdixXxoIvrIaFiA=w240-h480",
+      "Star Walk 2": "https://play-lh.googleusercontent.com/zZ5e1E8yT8YGhWv4tLxMGgIWM5VGab8HATT5IKOw8dfyKUBy6LUJyZcehzyWJQsj3YpxrCLkS4Q7-mdlcMwO290=w240-h480",
     };
     for (const app of socialApps) {
       if (verifiedPlayIcons[app.name]) app.icon_url = verifiedPlayIcons[app.name];
