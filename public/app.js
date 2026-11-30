@@ -243,18 +243,37 @@ async function loadApps() {
       (!activeCategory || app.category === activeCategory) &&
       (!query || (String(app.name || "") + " " + String(app.description || "")).toLocaleLowerCase().includes(query))
     );
-    const visibleApps = [...curated, ...databaseApps];
-    count.textContent = `${visibleApps.length} تطبيق`;
-    root.innerHTML = visibleApps.length ? visibleApps.map(app => `
-
-      <article class="app">
-        ${app.icon_url ? `<img src="${escapeHtml(app.icon_url)}" alt="" loading="lazy" width="56" height="56">` : ""}
-        <div class="meta">${escapeHtml(app.category || "أخرى")}</div>
-        <h3>${escapeHtml(app.name)}</h3>
-        <p>${escapeHtml(app.description || "لا يوجد وصف بعد")}</p>
-        <div class="meta">الإصدار: ${escapeHtml(app.version || "—")} · التنزيلات: ${Number(app.downloads)||0} · التقييم: ${app.rating || "—"}</div>
-        ${app.download_url ? `<a class="download-btn" href="${escapeHtml(app.download_url)}" download>تنزيل فوري APK</a>` : ""}
-      </article>`).join("") : '<article class="empty">ما في تطبيقات منشورة بهالقسم حالياً.</article>';
+    const visibleApps = [...curated, ...databaseApps].sort((a, b) =>
+      String(a.category || "").localeCompare(String(b.category || ""), "ar") ||
+      String(a.name || "").localeCompare(String(b.name || ""), "ar")
+    );
+    count.textContent = \`${visibleApps.length} تطبيق\`;
+    root.innerHTML = visibleApps.length ? visibleApps.map(app => {
+      const internalDownload = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
+      const externalStore = typeof app.download_url === "string" && /^https:\/\//i.test(app.download_url);
+      const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
+      const initial = String(app.name || "ت").trim().charAt(0) || "ت";
+      const action = internalDownload
+        ? \`<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a>\`
+        : externalStore
+          ? \`<a class="download-btn external-store" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">التثبيت عبر المتجر الرسمي</a><span class="link-note">سيُفتح مصدر التطبيق الخارجي</span>\`
+          : '<span class="link-note">رابط التنزيل غير متوفر حالياً</span>';
+      return \`
+        <article class="app">
+          <div class="app-card-top">
+            <div class="app-icon">
+              ${{safeIcon ? \`<img src="\${escapeHtml(app.icon_url)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>\${escapeHtml(initial)}</span>\` : \`<span>\${escapeHtml(initial)}</span>\`}
+            </div>
+            <div class="app-heading">
+              <div class="meta">${escapeHtml(app.category || "أخرى")}</div>
+              <h3>${escapeHtml(app.name || "تطبيق")}</h3>
+            </div>
+          </div>
+          <p class="app-description">${escapeHtml(app.description || "لا يوجد وصف بعد")}</p>
+          <div class="meta app-meta">الإصدار: ${escapeHtml(app.version || "—")} · التنزيلات: ${(Number(app.downloads) || 0)} · التقييم: ${(app.rating || "—")}</div>
+          <div class="app-actions">${action}</div>
+        </article>\`;
+    }).join("") : '<article class="empty">ما في تطبيقات منشورة بهالقسم حالياً.</article>';
   } catch {
     count.textContent = "وضع المعاينة";
     root.innerHTML = '<article class="empty">واجهة المتجر جاهزة. تأكد من تجهيز قاعدة البيانات وربط خدمة API.</article>';
