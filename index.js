@@ -275,6 +275,8 @@ async function submitDeveloperUpdate(request, env, appId) {
   const app = await env.DB.prepare("SELECT id,developer_uid,status,version FROM apps WHERE id=? LIMIT 1").bind(appId).first();
   if (!app || app.developer_uid !== uid) return json({ error: "not_found" }, 404);
   if (app.status !== "approved") return json({ error: "app_not_published", message: "يمكن إرسال تحديث بعد نشر التطبيق الحالي." }, 409);
+  const pendingUpdate = await env.DB.prepare("SELECT id FROM app_updates WHERE app_id=? AND status='pending_review' LIMIT 1").bind(appId).first();
+  if (pendingUpdate) return json({ error: "update_already_pending", message: "يوجد تحديث لهذا التطبيق بانتظار مراجعة الإدارة." }, 409);
   let form;
   try { form = await request.formData(); } catch { return json({ error: "invalid_form" }, 400); }
   const version = cleanText(form.get("version"), 40), file = form.get("apk");
@@ -595,6 +597,31 @@ export default {
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "app_approved" : "app_rejected", "app", appId, JSON.stringify({ note })).run();
           return json({ ok: true, app: { id: appId, name: app.name, status }, message: status === "approved" ? "تمت الموافقة ونشر التطبيق." : "تم رفض التطبيق." });
         } catch { return json({ error: "review_failed", message: "تعذرت معالجة المراجعة." }, 500); }
+      }
+
+      const ownerUpdateUpload = url.pathname.match(/^\/api\/owner\/apps\/([0-9a-f-]{36})\/updates$/i);
+      if (ownerUpdateUpload && request.method === "POST") {
+        const declaredLength = Number(request.headers.get("content-length") || 0);
+        if (declaredLength > MAX_APK_BYTES + 1024 * 1024) return json({ error: "file_too_large" }, 413);
+        const storage = getAppFiles(env);
+        if (!storage?.put || !storage?.delete) return json({ error: "storage_not_configured" }, 503);
+        try {
+          const appId = ownerUpdateUpload[1];
+          const app = await env.DB.prepare("SELECT id,status,version FROM apps WHERE id=? LIMIT 1").bind(appId).first();
+          if (!app || app.status !== "approved") return json({ error: "app_not_published" }, 404);
+          const pendingUpdate = await env.DB.prepare("SELECT id FROM app_updates WHERE app_id=? AND status='pending_review' LIMIT 1").bind(appId).first();
+          if (pendingUpdate) return json({ error: "update_already_pending", message: "يوجد تحديث بانتظار المراجعة." }, 409);
+          const form = await request.formData();
+          const version = cleanText(form.get("version"), 40), file = form.get("apk");
+          if (!version || version === app.version) return json({ error: "invalid_version", message: "أدخل إصداراً جديداً." }, 400);
+          if (!file || typeof file.arrayBuffer !== "function" || !String(file.name || "").toLowerCase().endsWith(".apk") || !file.size || file.size > MAX_APK_BYTES) return json({ error: "invalid_apk", message: "ارفع APK صالحاً لا يتجاوز 100 ميغابايت." }, 400);
+          const bytes = await file.arrayBuffer(), sig = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
+          if (sig.length < 4 || sig[0] !== 0x50 || sig[1] !== 0x4b || sig[2] !== 0x03 || sig[3] !== 0x04) return json({ error: "invalid_apk_signature" }, 400);
+          const id = crypto.randomUUID(), objectKey = "updates/" + id + ".apk";
+          await storage.put(objectKey, bytes, { httpMetadata: { contentType: "application/vnd.android.package-archive" }, customMetadata: { appId, updateId: id, ownerUid: uid } });
+          await env.DB.prepare("INSERT INTO app_updates (id,app_id,developer_uid,version,object_key,status) VALUES (?,?,?,?,?,'pending_review')").bind(id, appId, uid, version, objectKey).run();
+          return json({ ok: true, message: "تم رفع تحديث المالك وإرساله للمراجعة." }, 201);
+        } catch { return json({ error: "owner_update_upload_failed", message: "تعذر رفع التحديث." }, 500); }
       }
 
       const statusMatch = url.pathname.match(/^\/api\/owner\/apps\/([0-9a-f-]{36})\/status$/i);
