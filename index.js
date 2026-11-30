@@ -199,8 +199,9 @@ async function requireDeveloper(request, env) {
 async function uploadDeveloperApp(request, env) {
   const uid = await requireDeveloper(request, env);
   if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب مطوّر مفعّل." }, 401);
-  if (!env.APP_FILES?.put || !env.APP_FILES?.delete) {
-    return json({ error: "storage_not_configured", message: "تخزين ملفات APK غير مربوط بعد. يلزم إعداد مساحة R2 أولاً." }, 503);
+  const storage = getAppFiles(env);
+  if (!storage?.put || !storage?.delete) {
+    return json({ error: "storage_not_configured", message: "تخزين ملفات APK غير مضبوط. تحقق من مفاتيح Tigris واسم الحاوية." }, 503);
   }
 
   const declaredLength = Number(request.headers.get("content-length") || 0);
@@ -479,10 +480,11 @@ export default {
             return json({ error: "not_pending", message: "هذا التطبيق ليس بانتظار المراجعة." }, 409);
           }
           if (status === "approved") {
-            if (!app.object_key || !env.APP_FILES?.head) {
-              return json({ error: "storage_unavailable", message: "لا يمكن الموافقة قبل التأكد من وجود ملف التطبيق في R2." }, 503);
+            const storage = getAppFiles(env);
+            if (!app.object_key || !storage?.head) {
+              return json({ error: "storage_unavailable", message: "لا يمكن الموافقة قبل التأكد من وجود ملف التطبيق في Tigris." }, 503);
             }
-            const stored = await env.APP_FILES.head(app.object_key);
+            const stored = await storage.head(app.object_key);
             if (!stored) return json({ error: "file_not_found", message: "ملف APK غير موجود في مساحة التخزين." }, 409);
           }
           await env.DB.prepare(
