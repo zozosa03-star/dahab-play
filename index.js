@@ -251,7 +251,61 @@ export default {
     if (url.pathname.startsWith("/api/owner/")) {
       const uid = await requireOwner(request, env);
       if (!uid) return json({ error: "unauthorized" }, 401);
-      return json({ error: "Owner endpoint not implemented yet" }, 501);
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+
+      if (url.pathname === "/api/owner/apps" && request.method === "GET") {
+        const status = cleanText(url.searchParams.get("status"), 24) || "pending_review";
+        if (!["pending_review", "approved", "rejected", "suspended"].includes(status)) {
+          return json({ error: "invalid_status" }, 400);
+        }
+        try {
+          const { results } = await env.DB.prepare(
+            "SELECT id,name,description,category,version,package_name,developer_uid,status,created_at FROM apps WHERE status=? ORDER BY created_at ASC LIMIT 100"
+          ).bind(status).all();
+          return json({ apps: results || [] });
+        } catch {
+          return json({ error: "database_error" }, 500);
+        }
+      }
+
+      const reviewMatch = url.pathname.match(/^\/api\/owner\/apps\/([0-9a-f-]{36})\/review$/i);
+      if (reviewMatch && request.method === "POST") {
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const status = body?.status;
+        const note = cleanText(body?.note, 500);
+        if (!["approved", "rejected"].includes(status)) {
+          return json({ error: "invalid_review_status", message: "اختر الموافقة أو الرفض." }, 400);
+        }
+        const appId = reviewMatch[1];
+        try {
+          const app = await env.DB.prepare(
+            "SELECT id,name,object_key,status FROM apps WHERE id=? LIMIT 1"
+          ).bind(appId).first();
+          if (!app) return json({ error: "not_found" }, 404);
+          if (app.status !== "pending_review") {
+            return json({ error: "not_pending", message: "هذا التطبيق ليس بانتظار المراجعة." }, 409);
+          }
+          if (status === "approved") {
+            if (!app.object_key || !env.APP_FILES?.head) {
+              return json({ error: "storage_unavailable", message: "لا يمكن الموافقة قبل التأكد من وجود ملف التطبيق في R2." }, 503);
+            }
+            const stored = await env.APP_FILES.head(app.object_key);
+            if (!stored) return json({ error: "file_not_found", message: "ملف APK غير موجود في مساحة التخزين." }, 409);
+          }
+          await env.DB.prepare(
+            "UPDATE apps SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending_review'"
+          ).bind(status, appId).run();
+          await env.DB.prepare(
+            "INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)"
+          ).bind(crypto.randomUUID(), uid, status === "approved" ? "app_approved" : "app_rejected", "app", appId, JSON.stringify({ note })).run();
+          return json({ ok: true, app: { id: appId, name: app.name, status }, message: status === "approved" ? "تمت الموافقة على التطبيق وأصبح مؤهلاً للظهور." : "تم رفض التطبيق." });
+        } catch {
+          return json({ error: "review_failed", message: "تعذرت معالجة المراجعة. تحقق من قاعدة البيانات ثم حاول مجدداً." }, 500);
+        }
+      }
+
+      return json({ error: "not_found" }, 404);
     }
 
     if (!env.ASSETS) return json({ error: "assets_binding_missing" }, 500);
