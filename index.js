@@ -95,7 +95,7 @@ async function authRoute(request, env, url) {
     const email = cleanText(body?.email, 254).toLowerCase();
     const displayName = cleanText(body?.display_name, 80);
     const password = String(body?.password || "");
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || displayName.length < 2 || password.length < 12 || password.length > 128) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || displayName.length < 2 || password.length < 12 || password.length > 128) {
       return json({ error: "invalid_credentials", message: "أدخل اسماً وبريداً صحيحاً وكلمة مرور من 12 إلى 128 خانة." }, 400);
     }
     try {
