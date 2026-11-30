@@ -525,6 +525,7 @@ export default {
           const [apps, pending, updates, ads, users] = await Promise.all([
             env.DB.prepare("SELECT COUNT(*) AS total FROM apps").first(),
             env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE status='pending_review'").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'").first(),
             env.DB.prepare("SELECT COUNT(*) AS total FROM ad_inquiries WHERE status='pending'").first(),
             env.DB.prepare("SELECT COUNT(*) AS total FROM users").first()
           ]);
