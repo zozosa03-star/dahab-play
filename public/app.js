@@ -253,7 +253,7 @@ async function loadApps() {
         <h3>${escapeHtml(app.name)}</h3>
         <p>${escapeHtml(app.description || "لا يوجد وصف بعد")}</p>
         <div class="meta">الإصدار: ${escapeHtml(app.version || "—")} · التنزيلات: ${Number(app.downloads)||0} · التقييم: ${app.rating || "—"}</div>
-        ${app.download_url ? `<a class="download-btn" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">تنزيل رسمي</a>` : ""}
+        ${app.download_url ? `<a class="download-btn" href="${escapeHtml(app.download_url)}" download>تنزيل فوري APK</a>` : ""}
       </article>`).join("") : '<article class="empty">ما في تطبيقات منشورة بهالقسم حالياً.</article>';
   } catch {
     count.textContent = "وضع المعاينة";
