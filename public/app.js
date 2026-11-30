@@ -447,12 +447,29 @@ async function loadApps() {
     }
 
     const query = searchInput?.value.trim().toLocaleLowerCase() || "";
-    const curated = socialApps.filter(app =>
-      (!activeCategory || activeCategory === app.category) &&
-      (!query || (app.name + " " + app.description).toLocaleLowerCase().includes(query))
-    );
+    // Merge approved database records into matching catalog cards so an uploaded APK
+    // activates the existing card instead of being hidden by the curated catalog entry.
+    const normalizeAppName = value => String(value || "").trim().toLocaleLowerCase();
+    const databaseByName = new Map(apps.map(app => [normalizeAppName(app.name), app]));
+    const curated = socialApps
+      .filter(app =>
+        (!activeCategory || activeCategory === app.category) &&
+        (!query || (app.name + " " + app.description).toLocaleLowerCase().includes(query))
+      )
+      .map(app => {
+        const published = databaseByName.get(normalizeAppName(app.name));
+        return published ? {
+          ...app,
+          ...published,
+          icon_url: published.icon_url || app.icon_url,
+          description: published.description || app.description,
+          category: published.category || app.category,
+          version: published.version || app.version
+        } : app;
+      });
+    const curatedNames = new Set(socialApps.map(app => normalizeAppName(app.name)));
     const databaseApps = apps.filter(app =>
-      !socialApps.some(item => item.name === app.name) &&
+      !curatedNames.has(normalizeAppName(app.name)) &&
       (!activeCategory || app.category === activeCategory) &&
       (!query || (String(app.name || "") + " " + String(app.description || "")).toLocaleLowerCase().includes(query))
     );
