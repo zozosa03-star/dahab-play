@@ -1,0 +1,82 @@
+name: Verify live Tigris storage
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tigris-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Test private Tigris bucket (PUT, HEAD, GET, DELETE)
+        env:
+          TIGRIS_ACCESS_KEY_ID: ${{ secrets.TIGRIS_ACCESS_KEY_ID }}
+          TIGRIS_SECRET_ACCESS_KEY: ${{ secrets.TIGRIS_SECRET_ACCESS_KEY }}
+          TIGRIS_BUCKET_NAME: dahab-play-apks
+          TIGRIS_ENDPOINT: https://t3.storage.dev
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { AwsClient } from "aws4fetch";
+          import { randomUUID } from "node:crypto";
+
+          const { TIGRIS_ACCESS_KEY_ID, TIGRIS_SECRET_ACCESS_KEY, TIGRIS_BUCKET_NAME, TIGRIS_ENDPOINT } = process.env;
+          if (!TIGRIS_ACCESS_KEY_ID || !TIGRIS_SECRET_ACCESS_KEY || !TIGRIS_BUCKET_NAME || !TIGRIS_ENDPOINT) {
+            throw new Error("Tigris credentials or bucket configuration are missing.");
+          }
+
+          const client = new AwsClient({
+            accessKeyId: TIGRIS_ACCESS_KEY_ID,
+            secretAccessKey: TIGRIS_SECRET_ACCESS_KEY,
+            service: "s3",
+            region: "auto",
+            retries: 1
+          });
+          const endpoint = new URL(TIGRIS_ENDPOINT);
+          const key = `health-check/${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}-${randomUUID()}.txt`;
+          const url = `https://${TIGRIS_BUCKET_NAME}.${endpoint.host}/${key}`;
+          const payload = `dahab-play-tigris-check-${randomUUID()}`;
+          let uploaded = false;
+
+          try {
+            const put = await client.fetch(url, {
+              method: "PUT",
+              headers: { "content-type": "text/plain; charset=utf-8" },
+              body: payload
+            });
+            if (!put.ok) throw new Error(`Tigris PUT failed: HTTP ${put.status}`);
+            uploaded = true;
+            console.log("PUT: passed");
+
+            const head = await client.fetch(url, { method: "HEAD" });
+            if (!head.ok) throw new Error(`Tigris HEAD failed: HTTP ${head.status}`);
+            console.log("HEAD: passed");
+
+            const get = await client.fetch(url, { method: "GET" });
+            if (!get.ok) throw new Error(`Tigris GET failed: HTTP ${get.status}`);
+            const received = await get.text();
+            if (received !== payload) throw new Error("Tigris GET content did not match the uploaded test payload.");
+            console.log("GET: passed; payload matched");
+          } finally {
+            if (uploaded) {
+              const del = await client.fetch(url, { method: "DELETE" });
+              if (!del.ok && del.status !== 404) throw new Error(`Tigris DELETE cleanup failed: HTTP ${del.status}`);
+              console.log("DELETE cleanup: passed");
+            }
+          }
+          NODE
