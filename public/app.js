@@ -34,7 +34,6 @@ async function loadApps() {
       { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي - APK مباشر", icon_url: "https://telegram.org/img/t_logo.png" },
       { name: "واتساب", category: "تواصل", description: "مراسلة ومكالمات صوتية ومرئية.", version: "رسمي", icon_url: "https://www.whatsapp.com/favicon.ico" },
       { name: "ببجي موبايل", category: "ألعاب", description: "لعبة باتل رويال متعددة اللاعبين من Level Infinite.", version: "رسمي", icon_url: "https://www.pubgmobile.com/common/images/icon_logo.jpg" },
-      { name: "Google Play Games", category: "أدوات", description: "إدارة ألعاب الهاتف والإنجازات.", version: "رابط المتجر" },
       { name: "Amazon Kindle", category: "أدوات", description: "قراءة الكتب الإلكترونية.", version: "رابط المتجر" },
       { name: "Duolingo", category: "تعليم", description: "تعلم اللغات عبر دروس قصيرة.", version: "رابط المتجر" },
       { name: "Photomath", category: "تعليم", description: "المساعدة في فهم وحل مسائل الرياضيات.", version: "رابط المتجر" },
