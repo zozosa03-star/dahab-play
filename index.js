@@ -21,18 +21,35 @@ async function requireOwner(request, env) {
 
 async function answerBot(message, env) {
   const lower = message.toLowerCase();
-  const faq = await env.DB.prepare(
-    "SELECT question, answer, keywords FROM bot_faq WHERE enabled=1"
-  ).all();
-  const match = (faq.results || []).find(item =>
+  let faqResults = [];
+  let apps = [];
+
+  // The assistant should remain usable when D1 is temporarily unavailable.
+  if (env.DB) {
+    try {
+      const faq = await env.DB.prepare(
+        "SELECT question, answer, keywords FROM bot_faq WHERE enabled=1"
+      ).all();
+      faqResults = faq.results || [];
+    } catch {
+      // Continue with AI or the built-in welcome response.
+    }
+
+    try {
+      const catalog = await env.DB.prepare(
+        "SELECT name,description,category,version FROM apps WHERE status='approved' ORDER BY downloads DESC LIMIT 12"
+      ).all();
+      apps = catalog.results || [];
+    } catch {
+      // The assistant can still answer general questions without the catalog.
+    }
+  }
+
+  const match = faqResults.find(item =>
     [item.question, item.keywords].some(value =>
       String(value || "").toLowerCase().split(/[ ,،]+/).some(word => word.length > 2 && lower.includes(word))
     )
   );
-
-  const { results: apps } = await env.DB.prepare(
-    "SELECT name,description,category,version FROM apps WHERE status='approved' ORDER BY downloads DESC LIMIT 12"
-  ).all();
 
   if (env.AI?.run) {
     const catalog = (apps || []).map(app =>
