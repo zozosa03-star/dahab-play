@@ -618,7 +618,8 @@ export default {
           if (!file || typeof file.arrayBuffer !== "function" || !String(file.name || "").toLowerCase().endsWith(".apk") || !file.size || file.size > MAX_APK_BYTES) return json({ error: "invalid_apk", message: "ارفع APK صالحاً لا يتجاوز 100 ميغابايت." }, 400);
           const bytes = await file.arrayBuffer(), sig = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
           if (sig.length < 4 || sig[0] !== 0x50 || sig[1] !== 0x4b || sig[2] !== 0x03 || sig[3] !== 0x04) return json({ error: "invalid_apk_signature" }, 400);
-          const id = crypto.randomUUID(), objectKey = "updates/" + id + ".apk";
+          const id = crypto.randomUUID();
+          objectKey = "updates/" + id + ".apk";
           await storage.put(objectKey, bytes, { httpMetadata: { contentType: "application/vnd.android.package-archive" }, customMetadata: { appId, updateId: id, ownerUid: uid } });
           await env.DB.prepare("INSERT INTO app_updates (id,app_id,developer_uid,version,object_key,status) VALUES (?,?,?,?,?,'pending_review')").bind(id, appId, uid, version, objectKey).run();
           return json({ ok: true, message: "تم رفع تحديث المالك وإرساله للمراجعة." }, 201);
