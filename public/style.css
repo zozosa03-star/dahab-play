@@ -109,3 +109,28 @@ main{background:#fff}
 #app-detail-dialog hr{border-color:#e4e7eb}
 footer{color:#687078;border-top:1px solid #eef0f2}
 footer a{color:#805a10}
+
+
+/* Sidebar layout and responsive navigation */
+.store-layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;max-width:1440px;margin:0 auto;padding:18px max(2vw,12px);align-items:start}
+.store-sidebar{position:sticky;top:82px;display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #e5e7eb;border-radius:16px;background:#fff;max-height:calc(100vh - 100px);overflow:auto}
+.sidebar-title{font-size:12px;font-weight:800;color:#8a6416;padding:8px 10px 2px}
+.view-button{width:100%;text-align:right;background:#fff;border:1px solid transparent;color:#30343a}
+.view-button.active,.view-button:hover{background:#fff8e8;border-color:#eadbb8;color:#805a10}
+.store-sidebar .cats{display:grid;grid-template-columns:1fr;gap:5px;padding:0;overflow:visible}
+.store-sidebar .cats button{text-align:right;background:#fff;border:1px solid transparent;color:#4c535a}
+.store-sidebar .cats button.active{background:#fff8e8;border-color:#eadbb8;color:#805a10}
+.store-content{min-width:0}
+.store-content main{max-width:none;margin:0;padding:0}
+.view-panel{min-height:260px;margin:18px 0}
+.view-panel[hidden]{display:none}
+.panel-note{color:#687078;font-size:13px}
+@media(max-width:760px){
+ .store-layout{grid-template-columns:1fr;gap:12px;padding:12px}
+ .store-sidebar{position:static;max-height:none;display:block;padding:10px}
+ .sidebar-title{display:none}
+ .view-button{display:inline-block;width:auto;margin:2px;padding:8px 12px}
+ .store-sidebar .cats{display:flex;overflow-x:auto;padding-top:8px}
+ .store-sidebar .cats button{white-space:nowrap}
+ .store-content main{padding:0}
+}
