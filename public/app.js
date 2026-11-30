@@ -92,7 +92,7 @@ async function loadApps() {
       { name: "Proton Mail", category: "أدوات", description: "بريد إلكتروني يركز على الخصوصية.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=ch.protonmail.android" },
       { name: "Windy", category: "أدوات", description: "خرائط الطقس وتوقعات الرياح.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.windyty.android" },
       { name: "Strava", category: "رياضة", description: "تتبع الجري وركوب الدراجة والنشاط.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.strava" }
-    ];,
+,
       { name: "Spotify", category: "ترفيه", description: "الاستماع إلى الموسيقى والبودكاست.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.spotify.music" },
       { name: "SoundCloud", category: "ترفيه", description: "اكتشاف الموسيقى والاستماع إلى المقاطع الصوتية.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.soundcloud.android" },
       { name: "Shazam", category: "ترفيه", description: "التعرف على الأغاني التي تسمعها.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.shazam.android" },
@@ -123,6 +123,8 @@ async function loadApps() {
       { name: "Google Home", category: "أدوات", description: "إدارة أجهزة المنزل الذكي المتوافقة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.chromecast.app" },
       { name: "Bitwarden", category: "أدوات", description: "إدارة كلمات المرور بشكل آمن.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.x8bit.bitwarden" },
       { name: "1Password", category: "أدوات", description: "حفظ كلمات المرور والبيانات الحساسة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.agilebits.onepassword" }
+    ];
+
     const query = searchInput?.value.trim().toLocaleLowerCase() || "";
     const curated = socialApps.filter(app =>
       (!activeCategory || activeCategory === app.category) &&
