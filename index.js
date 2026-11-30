@@ -265,6 +265,8 @@ async function uploadDeveloperApp(request, env) {
 
 async function submitDeveloperUpdate(request, env, appId) {
   if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > MAX_APK_BYTES + 1024 * 1024) return json({ error: "file_too_large", message: "الحد الأقصى 100 ميغابايت." }, 413);
   const uid = await requireDeveloper(request, env);
   if (!uid) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
@@ -544,6 +546,8 @@ export default {
       }
 
       if (url.pathname === "/api/owner/apps" && request.method === "POST") {
+        const declaredLength = Number(request.headers.get("content-length") || 0);
+        if (declaredLength > MAX_APK_BYTES + 1024 * 1024) return json({ error: "file_too_large", message: "الحد الأقصى 100 ميغابايت." }, 413);
         const storage = getAppFiles(env);
         if (!storage?.put || !storage?.delete) return json({ error: "storage_not_configured", message: "التخزين السحابي Tigris غير مضبوط." }, 503);
         let form;
