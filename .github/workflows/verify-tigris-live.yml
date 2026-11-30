@@ -53,29 +53,42 @@ jobs:
           const payload = `dahab-play-tigris-check-${randomUUID()}`;
           let uploaded = false;
 
+          async function assertOk(response, operation) {
+            if (response.ok) return;
+            const body = (await response.text()).slice(0, 4000);
+            const requestId = response.headers.get("x-amz-request-id") || response.headers.get("x-tigris-request-id") || "not-provided";
+            const hostId = response.headers.get("x-amz-id-2") || "not-provided";
+            console.error(`Tigris ${operation} diagnostic: status=${response.status}; request-id=${requestId}; host-id=${hostId}`);
+            console.error(`Tigris ${operation} response body (max 4000 chars): ${body || "(empty)"}`);
+            throw new Error(`Tigris ${operation} failed: HTTP ${response.status}; see diagnostic response above.`);
+          }
+
+          console.log(`Tigris target: endpoint=${endpoint.origin}; bucket=${TIGRIS_BUCKET_NAME}; region=auto; key-prefix=health-check/`);
+          console.log(`Access key identifier present: ${Boolean(TIGRIS_ACCESS_KEY_ID)}; secret present: ${Boolean(TIGRIS_SECRET_ACCESS_KEY)}`);
+
           try {
             const put = await client.fetch(url, {
               method: "PUT",
               headers: { "content-type": "text/plain; charset=utf-8" },
               body: payload
             });
-            if (!put.ok) throw new Error(`Tigris PUT failed: HTTP ${put.status}`);
+            await assertOk(put, "PUT");
             uploaded = true;
             console.log("PUT: passed");
 
             const head = await client.fetch(url, { method: "HEAD" });
-            if (!head.ok) throw new Error(`Tigris HEAD failed: HTTP ${head.status}`);
+            await assertOk(head, "HEAD");
             console.log("HEAD: passed");
 
             const get = await client.fetch(url, { method: "GET" });
-            if (!get.ok) throw new Error(`Tigris GET failed: HTTP ${get.status}`);
+            await assertOk(get, "GET");
             const received = await get.text();
             if (received !== payload) throw new Error("Tigris GET content did not match the uploaded test payload.");
             console.log("GET: passed; payload matched");
           } finally {
             if (uploaded) {
               const del = await client.fetch(url, { method: "DELETE" });
-              if (!del.ok && del.status !== 404) throw new Error(`Tigris DELETE cleanup failed: HTTP ${del.status}`);
+              await assertOk(del, "DELETE cleanup");
               console.log("DELETE cleanup: passed");
             }
           }
