@@ -80,6 +80,7 @@ async function authRoute(request, env, url) {
   }
   if (url.pathname === "/api/auth/reset-owner-password") {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+    if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
     const expected = String(env.OWNER_BOOTSTRAP_SECRET || "");
     const supplied = String(request.headers.get("x-owner-bootstrap-secret") || "");
     if (expected.length < 32 || supplied.length !== expected.length) {
