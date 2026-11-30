@@ -163,3 +163,39 @@ test("owner cannot approve an app when its APK is missing from R2", async () => 
   });
   assert.equal(response.status, 409);
 });
+
+
+test("registration creates a regular user and issues an HttpOnly session cookie", async () => {
+  const calls = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          run: async () => { calls.push({ sql, values }); return { success: true }; },
+          first: async () => ({ uid: values[0], display_name: "Test User", role: "user" })
+        };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/auth/register", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
+    body: JSON.stringify({ display_name: "Test User", email: "test@example.com", password: "a-very-long-test-password", role: "owner" })
+  }), { DB });
+  assert.equal(response.status, 201);
+  assert.match(response.headers.get("set-cookie"), /HttpOnly/);
+  assert.match(response.headers.get("set-cookie"), /SameSite=Lax/);
+  const body = await response.json();
+  assert.equal(body.user.role, "user");
+  assert.ok(calls.some(call => /INSERT INTO auth_accounts/.test(call.sql)));
+  assert.ok(calls.some(call => /INSERT INTO auth_sessions/.test(call.sql)));
+});
+
+test("authentication rejects cross-origin registration", async () => {
+  const response = await worker.fetch(request("/api/auth/register", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://evil.example" },
+    body: JSON.stringify({ display_name: "Test User", email: "test@example.com", password: "a-very-long-test-password" })
+  }), { DB: {} });
+  assert.equal(response.status, 403);
+});
