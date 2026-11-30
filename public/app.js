@@ -243,34 +243,207 @@ async function loadApps() {
       { name: "Strava Routes", category: "رياضة", description: "اكتشاف مسارات النشاط الرياضي عبر Strava.", version: "رابط المتجر" }
     ];
 
-    // شعارات التطبيقات من نطاقات الناشرين الرسمية، مع رمز بديل عند تعذر التحميل.
-    const officialIconDomains = {
-      "فيسبوك":"facebook.com","تلغرام":"telegram.org","واتساب":"whatsapp.com","ببجي موبايل":"pubgmobile.com",
-      "Amazon Kindle":"amazon.com","Duolingo":"duolingo.com","Photomath":"photomath.com",
-      "Khan Academy":"khanacademy.org","ماسنجر":"messenger.com","إنستغرام":"instagram.com","سناب شات":"snapchat.com",
-      "تيك توك":"tiktok.com","ديسكورد":"discord.com","إكس":"x.com","فري فاير":"ff.garena.com",
-      "كلاش أوف كلانس":"supercell.com","كلاش رويال":"supercell.com","روبلوكس":"roblox.com",
-      "كول أوف ديوتي موبايل":"callofduty.com","صب واي سيرفرز":"sybogames.com","كاندي كراش":"king.com",
-      "إي فوتبول":"konami.com","كروم":"google.com","خرائط Google":"google.com","جيميل":"gmail.com",
-      "Google Drive":"google.com","VLC":"videolan.org","Files من Google":"google.com",
-      "Adobe Acrobat Reader":"adobe.com","ChatGPT":"chatgpt.com","زووم":"zoom.us","كانفا":"canva.com",
-      "كاب كت":"capcut.com","إنشوت":"inshot.com","سنابسيد":"snapseed.online","لايت روم":"adobe.com",
-      "بيكس آرت":"picsart.com","كين ماستر":"kinemaster.com","فيسبوك لايت":"facebook.com",
-      "واتساب للأعمال":"whatsapp.com","Truecaller":"truecaller.com","Google Gemini":"gemini.google.com",
-      "Wattpad":"wattpad.com","Audible":"audible.com","Amazon Shopping":"amazon.com","eBay":"ebay.com",
-      "AliExpress":"aliexpress.com","Temu":"temu.com","Uber":"uber.com","Uber Eats":"ubereats.com",
-      "Booking.com":"booking.com","Airbnb":"airbnb.com","Google Translate":"translate.google.com",
-      "Coursera":"coursera.org","Udemy":"udemy.com","Quizlet":"quizlet.com","Busuu":"busuu.com",
-      "Memrise":"memrise.com","Duolingo ABC":"duolingo.com","Trello":"trello.com","Notion":"notion.so",
-      "Evernote":"evernote.com","Todoist":"todoist.com","Dropbox":"dropbox.com","MEGA":"mega.io",
-      "Proton Mail":"proton.me","Windy":"windy.com","Strava":"strava.com","Spotify":"spotify.com",
-      "SoundCloud":"soundcloud.com","Shazam":"shazam.com","Anghami":"anghami.com","YouTube":"youtube.com",
-      "IKEA":"ikea.com","Nike":"nike.com","adidas":"adidas.com","Komoot":"komoot.com",
-      "Nike Run Club":"nike.com","Fitbit":"fitbit.com","Strava Routes":"strava.com"
+    // أيقونات أصلية مأخوذة من صور صفحات التطبيقات الرسمية على Google Play.
+    const verifiedPlayIcons = {
+      "واتساب": "https://play-lh.googleusercontent.com/Gqxk4T0uZsDwFp07DE-508hkyvcNmgFuRwPiwTEfF7D7OzGv1FdHDzEyMxNsSBZLOJlGpe3ULvVM2RgrRAlBqA=w240-h480",
+      "إنستغرام": "https://play-lh.googleusercontent.com/yHi59jmO_lVamcyJ1i3rM1_E8bAiAspShnGjjURq05ipQQSUksO3QVEsXTegRSqul038-4YNA7O644XAcx251Q=w240-h480",
+      "فيسبوك": "https://play-lh.googleusercontent.com/12KEJDhgk6oyE1VgmfCuFzFrQripZ_endElbvEhU1rZawQgV3RI-v3II8fDslI1sdC_WKBkmtxS3jxuIihk33Q=w240-h480",
+      "تلغرام": "https://play-lh.googleusercontent.com/PyZ3akMGXPV0tKKirKNwfO--PSQW3FHR6rD_H9mAaukZ8LiHyYFuBLeU8UZ2ok6r5SP79-3prkfybWKh98AZAD0=w240-h480",
+      "تيك توك": "https://play-lh.googleusercontent.com/2o7iuqPe-0msP3DvNhzoOgNo4eZ6GkL_RtGVeKyBn5UBQAW5cw-GW5V3wDOHB1yTQuqWzrFLFOv2u4_5ea1uhg=w240-h480",
+      "سناب شات": "https://play-lh.googleusercontent.com/nOJWJoDAzuRSHmlFfpzHXAj8UbTJwk_JGYf0uAPTKPtiiIX_2Y7r5ATO1ZtxHRqaFTqfIDZ40PnBK4hukeJh=w240-h480",
+      "ديسكورد": "https://play-lh.googleusercontent.com/w2DdjDHGSj3DQElQQM0_J3PsNsALS-WD3CBeH0aXOYceR-F3aT02gFonhoFzz-Tc9ec8Dx9cLqh48-tzIFcP=w240-h480",
+      "إكس": "https://play-lh.googleusercontent.com/IsLsCD4eLC2CYvlkgTI6Z5TROj0BJIBgUF7BZ5eliTzyyTjqG_mbofeG4kw2s7oG_JZMSi5ErLz_qsDi169C8w=w240-h480",
+      "Spotify": "https://play-lh.googleusercontent.com/IzQgYCcnCFCD08GR-3bdtcT8xzOvrNkC84avGT5CwTX2VIqmTmKKJcP_Cd4JoBOdmCMlTndlOzV6hrthg2fOWA=w240-h480",
+      "YouTube": "https://play-lh.googleusercontent.com/QNmuZQc9I6Zbe3mWnSr0hycnENqGFCI5p3yE29Hkxtf22T0IWS6zTrpxULLyyjWpB7ONAXDsDQXnXcVWokl3eg=w240-h480",
+      "ماسنجر": "https://play-lh.googleusercontent.com/cuRpiGqvAMkcbAOibD-AKCBagAunUkspQUWC_jVZF2Hob_ODdmkefnZeqkofW1idFQHhgZgnLIjsqT-2v7JKBw=w240-h480",
+      "Pinterest": "https://play-lh.googleusercontent.com/VExMwhu9Fe5kz72YnPWP6mHrNA5WfgZ-PJMnBnQmXFpLncTAOaaHtK4b8w7b2xxGxtqycDatYslVyNSLucl9QA=w240-h480",
+      "Reddit": "https://play-lh.googleusercontent.com/8FVS0kvM60JwqZWRNzBIlwrZZxJa8vpli8IWaaTo8QXRe1PHmCNJ8UpWoXkGPV3jKEaTY2OVAeYoisOnGJXY=w240-h480",
+      "LinkedIn": "https://play-lh.googleusercontent.com/oij55bxj3e-4JrhGntpki0lnQyE8yQn8X5FPEzZ0t7cLppeiSINynEk7n9COoh7QSaCOZ_yiPO31NVaW4SDbWg=w240-h480",
+      "Viber": "https://play-lh.googleusercontent.com/iGHZEkEJBBcOyMEETvYrwCXk-eYQ_TaEgBHPKVptKSon4QQHqhD3Zs-tdeINPZucc1sokQ5FJ4ig-YOGh1Lm=w240-h480",
+      "LINE": "https://play-lh.googleusercontent.com/7PeaZXtTu7EuCuWzGpkXWAnT9pLs_Ly9MbVSeZUULlIc5H02wGWzvrbmqxj86UnkM9gjUaGSeAcKbYbfbegTJw=w240-h480",
+      "WeChat": "https://play-lh.googleusercontent.com/dsQ_iB6i-B_FSmgaOpLA-FmHC5U7pjqzV7P6FFr0USeKEl2Y7LqsLQIEeqhjweXHMLUKBF_WOf2TmMOxcYcT=w240-h480",
+      "Telegram X": "https://play-lh.googleusercontent.com/cVX0DX8dvrC2Q5A0E3swXM1bjGz2fyuGNrarVG144xNltRAAIipbNVCtzMao9yeFNRCLrO9n0sJmX05ahypGOsM=w240-h480",
+      "Microsoft Teams": "https://play-lh.googleusercontent.com/afnciqsoxrp8BYGFAS_BZtUBn2NvmxTVoKFproR5SljREfTBnueRjPxzxCXvIJNYTUdbtOWz-_GjVuOCMfi7fiU=w240-h480",
+      "Microsoft Outlook": "https://play-lh.googleusercontent.com/cQ6W3fn_i56tK1PDQZlKvpuggupXR-kGyzwCtF1vYw-wK9FS3YDVUTnpfEvpbWXXuqH6aJ1JRD_t5bfAyCD4=w240-h480",
+      "Signal": "https://play-lh.googleusercontent.com/HXEs85Okatm4_lZMmCaLFk3iXQ6_lrr00i8nsxaqBRSy6VGnsP7F50dKUfrO37Sj0nxtzSjMpKbjgWh6d0PTyEA=w240-h480",
+      "Google Keep": "https://play-lh.googleusercontent.com/0AM0MfDO-MWUAKwg8vpbftm7GqvEW1JfLGHCgwsgIemF6hMW61XOVnnNDHCGeRMiYZtVaxV2M-AYoP_zMoJt6w=w240-h480",
+      "Google Photos": "https://play-lh.googleusercontent.com/kErBTF4VcGwhtKbCr80Bs2R1lNZiYkHbKcf1i3ZF6dg_5LqDAlCI4wU-nzwvo7PAbxeBXM_tv1hc11gr4aIIW-Q=w240-h480",
+      "كروم": "https://play-lh.googleusercontent.com/gbkzfC3R1fXcGR4Uag1uRSN_123Tpo_KxhVZFLFCatmthFuO1bzPczUomFtxI42YYEQMJeAaZuIFVrTF58gZYg=w240-h480",
+      "خرائط Google": "https://play-lh.googleusercontent.com/B8pdO_2K5nBsF0g1h6dKwV_jQFLP-XombGDEQGtJT-mw1EUKCKJpa9lBGCF4rP_MwCsozSXyvI3z19g9R3J4=w240-h480",
+      "جيميل": "https://play-lh.googleusercontent.com/c6KD_8-GvnGRJA4lRQ4y5YnUa3-LOeYAS7ubw1jWyB9bmr6Kj6zzRvh2A5WBB-Vd3e6zhElmhDv07fCJx2Fc=w240-h480",
+      "Google Drive": "https://play-lh.googleusercontent.com/chc-Fx3Qi3BisTZw1aOteYK_XkMHUiXKRbX2Hc8shyFI8pYt7DcyUPzVwLGJKIeKCKDD6nFVhEtUrIaEyzcnmA=w240-h480",
+      "VLC": "https://play-lh.googleusercontent.com/BG5YwziGHjh0wvWg6VO9c3iprYa3vFww1CnNqPvFszUVxcY4yB29dy7t2jsLwwI4jAqX08_--12FmMxgNG1JFg=w240-h480",
+      "ChatGPT": "https://play-lh.googleusercontent.com/T9J8e9oxxPd600j_KPM4KK2GHfNpUpGBdTy8lHPXBXpOUfGusRuZXj0UMgFNrP8we6LVt9V-AibEgcLootE6VK4=w240-h480",
+      "زووم": "https://play-lh.googleusercontent.com/-Ajlo-aDBHtpCez_yILc8Kepv_kNhbTJPw1WyvXgkh4O-hvUN-YD_v_0FlJmgRbZ2vn1OmZCmCBOY23h4kJYEA=w240-h480",
+      "ببجي موبايل": "https://play-lh.googleusercontent.com/Se7jR6A5R0Mk9ClaIguf46yi2K3k32JsqKb3gAtrktIh3JwnFfxrQRmG9GLvdMpbxbMrReUOxzDkStxGxNo-5Q=w240-h480",
+      "فري فاير": "https://play-lh.googleusercontent.com/hnnIRd5AAf7T2gWzwki00aA9aWMX9JUbr8N42WjGqSVEq36Ey5_T0GCvyekeBkn_rSknR3vXvF4zTkZh4j-KRw=w240-h480",
+      "كلاش أوف كلانس": "https://play-lh.googleusercontent.com/sFmWfYbYp_2ea7VRMTnwd3gjIBrPGXHj_d_ab1_k1q1p2OMk4riGMF1vqxdhONOtTYOt_BVpk7a4AYcKU68LNGQ=w240-h480",
+      "كلاش رويال": "https://play-lh.googleusercontent.com/z0rspJKftanEI7MA4WOdypbaaHfeKy4UjoawRGKf4Ys3v6LrrcleZWOfms7XK-J33Oqyfm3DlFd4Z_eKWafVFg=w240-h480",
+      "روبلوكس": "https://play-lh.googleusercontent.com/QqZj22aXblAyYDxLQw-Gg0ycW0QkKhrDnwqgERZU9BMRXZnMlgXfq-94sikG5mEpt_I0lzZxcUzfLblmQgwYzUE=w240-h480",
+      "كول أوف ديوتي موبايل": "https://play-lh.googleusercontent.com/cKXlbU72_2wSXdjcD_zPWED3EVaaOQVqqHgiA9JoRQMprYen49arNUMTngcRc9UWLnv-ANT9gyQBDQpvAn61lg=w240-h480",
+      "صب واي سيرفرز": "https://play-lh.googleusercontent.com/G1eIJ3yor1yW20izrYjOfCzHgVkRtewlfPFG9CEFTHzSI2m0Lwds_Y1xYgeg21CFok_UXrol-ox2IwqL4JMrLQ=w240-h480",
+      "كاندي كراش": "https://play-lh.googleusercontent.com/JvMhIxuwArVmcMReJQB8PIEB1MIQNMGf9j5i914JtkBrHrA55K-nMUIVlYCa7SXAdHtzLtsycEo6NpXeHFxLwvI=w240-h480",
+      "إي فوتبول": "https://play-lh.googleusercontent.com/jn-jaGEFUPiu0dBP9O6PjiRk-BCwFFLm0RdeOjLH-qLYjhHJlzNBMgl3Sah24htajj67_fdve-DzGsqmMUx1tqQ=w240-h480",
+      "Firefox": "https://play-lh.googleusercontent.com/jQAmlGUkuJGc4TjZs2OEUeB5Gy3dCpKCWqfgVmab5NvM_43oed2qhVhrlEajccjJV6VkDFCEXws_6t6StKKLTY4=w240-h480",
+      "Opera Browser": "https://play-lh.googleusercontent.com/-Bm0-kPKh4ehWGmA8lndXL-JeYCVOcG2-vxaekD0yyz7gR3f9GxQU4psTQFnM8MgR0g2KfFF1c5k0ysI7B-2Aw=w240-h480",
+      "Brave Browser": "https://play-lh.googleusercontent.com/UBrZnuXGb-QACU0uUdF5r_n5nx5oBbdfPyEbtsr0xXv00RN7rpaTVu3GjLeE90aHFmNlbaCmm8vNcmY0eE98U9E=w240-h480",
+      "Samsung Internet": "https://play-lh.googleusercontent.com/mOALIZAY5JGaI1txlkeVvluM3QTRGmTbjGZcmrjqYdlz2f7asSPko05A5xCHZ_uczulElA_kOJq2rfjgoCyN=w240-h480",
+      "DuckDuckGo Browser": "https://play-lh.googleusercontent.com/R9-3PbO5ywKx6dA5OQI2wkesOpmgY9CzKhB_1Eqn-GC_vRjeqwtG-CLVs2o55wuRhiLS0pd1Sui_kUyn7Q4dng=w240-h480",
+      "Truecaller": "https://play-lh.googleusercontent.com/kVMxXC3fV4cyG56MZunYS2-HYaHh3eM3YTWoDbYaN5-G9xIU2k235hHVQmRrm79tzBSzt0cZ6GsBbzGzGbbMwg=w240-h480",
+      "Google Translate": "https://play-lh.googleusercontent.com/muIZuJn9awFB9XWa4g0aiqFxHbgAFVVfHVQrEmos46v29NfyZX5z1n1ZYBjH3Zvg80Dm90TI2ZdQZMr2cLMcCg=w240-h480",
+      "كانفا": "https://play-lh.googleusercontent.com/52fzAlhKzDyZV8ttyQ_DHB-jOeLZAZEdKlgXnWL__YNMZuvsoRCshJX5mr_ArFZjK7rte4hqEJ4ucjtuKJK5=w240-h480",
+      "كاب كت": "https://play-lh.googleusercontent.com/M78HyakHaxKrjoeqYx41E9DXfVYYtx67nvc7Ks4G4zFQeaAJdGCi8gzzGSrHIwlrmnJS6zD9S4fAXqdEwfuHQAQ=w240-h480",
+      "إنشوت": "https://play-lh.googleusercontent.com/SwG0XbEyZC-fh5codVCcC1c-Vw6G-Ap7BDLPO5LYgeGPaYYBzPFcGgfIllbo-uS63gB2hPbFCFEb-YB4bW5OEg=w240-h480",
+      "Amazon Kindle": "https://play-lh.googleusercontent.com/OMOY8Erqgf955efAZgpCJLC9yU8W8WMRgiZSUc4jf653YyV3XwTY2uFQZCY1nz8-8Lb4eZXRCmd4RoWK5q6G2A=w240-h480",
+      "Photomath": "https://play-lh.googleusercontent.com/SdtwWRFWpe98RgGwOM1dsBEoNYUd9H6KZKFs8WpWFb6YZvDM3xY3kiUK0BcV-ZzPjjLp_HuFagj1lbm2fsnmcMY=w240-h480",
+      "Khan Academy": "https://play-lh.googleusercontent.com/ZpYO18Se26RWzXzmOGvT7R_5wBknrnznqKqFjXUiMIZDCD_OO1V4Nr8q_bJrU34jR2TaZPNOSzbUrKb8DeZatro=w240-h480",
+      "Google Gemini": "https://play-lh.googleusercontent.com/C64IqPWyFoCZzXVxXVl0Y6mliiNlG_sZJsqul-SBvk9ZL0wJHlU0Eho2wvsBHhho0FT5XQtH55RVGerIwXF_MA=w240-h480",
+      "Wattpad": "https://play-lh.googleusercontent.com/oTgNY0uhLlzHhjLDjfGF-cOQUREyoOuJktjdUPgZgjzdoV1-TkTLFV-yRChWjmpAbZexGTR32YGBxJpj9SfNrQ=w240-h480",
+      "Audible": "https://play-lh.googleusercontent.com/LrA0bv-RgOlwONOM-yNHiQQJncEsOlQCLjMEOQTMNUw1gbbLBq92gVcr3SSoVNl5WKFw-3JeJFaKWVcYYvE6=w240-h480",
+      "Amazon Shopping": "https://play-lh.googleusercontent.com/UIYZ9hTFNg-zZUg_uzLS9YdyDpvoo1VHNFb6VlzHy5JqNMq9Uq-p2S1VPwzXCipHTFacfGKhJkyAuKL19VVlcWA=w240-h480",
+      "eBay": "https://play-lh.googleusercontent.com/q0_ZVJFuUH3WFZuZrP8JUMC54dwz1q_SZZufBDMqYaE8O2sLPulV1_dF3xGMQ6b102MTBZlluAF8z4AgZ-Isow=w240-h480",
+      "AliExpress": "https://play-lh.googleusercontent.com/-26EaFSeFE-GPfgjA98H_ukuK2AEN0ZlMNB9lECGJDxUSG7G20emcnXaHrM5fL2d7mCi3O825iShQvn2J0ZY=w240-h480",
+      "Temu": "https://play-lh.googleusercontent.com/opNFHpwXUxk8zAVzQbvBgEcBPmgYt0uX-p28VKDZ8nJNFPA7_JHx3PO3ski-GW_FW7gf3jrEP4OCKxTpP7Wv_w=w240-h480",
+      "فيسبوك لايت": "https://play-lh.googleusercontent.com/HWNSz5n5jIISnAJDfnReYsNN565LJlEBfg8GoCsGWpS-rbt9txAwXCQCSJkpl8UObQLRqrGx2xi50epl1JfKP4o=w240-h480",
+      "واتساب للأعمال": "https://play-lh.googleusercontent.com/4LJ6f3U5wANt09KBlZ-F-YKooCQXTwHsa3vtTBFmsXWmNy-AdBEoHnWmyT0mGxh-1pQetlSoc9mIkRDJotQYbg=w240-h480",
+      "Coursera": "https://play-lh.googleusercontent.com/LbjoYTPK5ZlNO3GDMZsFoGoRXHLoA2iTAUvJF7ePRZzbRPu7En-Go3wWXPXEdCL6grpkPHHavvzalozZrbJi=w240-h480",
+      "Udemy": "https://play-lh.googleusercontent.com/b4vY9kDlVRfWsPCi4GEOvCtoQs0vU6lo2RFYc2qixQBVMzYmA9UebE8R4xbnrRMy4jB6NQEBNqd0ZDyg2Wciig=w240-h480",
+      "Quizlet": "https://play-lh.googleusercontent.com/ppK0J4O_f4d2GBDaNEUQky_LoHfv6TKTBUVjNvD6vVSOhRF6V9uKm4W2VJZ-z6nMEfCUW5QICZF3A8GhBVOPFKQ=w240-h480",
+      "Busuu": "https://play-lh.googleusercontent.com/bodOsAH2LLt33V_Y43_f5HcH7oPf77s8LV2cWjXTHz3DMOeKlnWZStVgW9LjFODWPD0a9lI_zalvkmr1gG5W=w240-h480",
+      "Memrise": "https://play-lh.googleusercontent.com/Vjyi1MGzec2ZakgqO1uRozgnUoc6mV5ls6XmId46WMvM_12zo7wLcXWnE2f3e0w2fEQn72j822BSldTySluc1w=w240-h480",
+      "Trello": "https://play-lh.googleusercontent.com/n61MGuPfTK5t8ETbAAmc2nwy6CQnw5BFCqPSTRdsPbUc2e9MJhKu4GGB6qYgi2-B8-Cx6LVPPGqUKNkgPnO-xg=w240-h480",
+      "Notion": "https://play-lh.googleusercontent.com/-GY1Xv9hhhK_RFJCCb-rvDX8OMR8Fj68AgcRIFcD8zIXlOA8pG-L-cuOJbgSs_U6GGGyGs8qiiQsjIfEBazE8g=w240-h480",
+      "Duolingo": "https://play-lh.googleusercontent.com/pqFmHbv3xch90DSVOb5yPXiTSzhRUNeKwayFQog3ljIBfvDGyUBAJv7wX1ympc5mE__G6Mult5pd4siYXsp4Bg=w240-h480",
+      "Files من Google": "https://play-lh.googleusercontent.com/cjyFg0ABFwOFdLf1GsCGRvOoAANqCnIsFCgwGe8g-FPVaQ5STxoqZAKQOph44Hlx-gO0GMx8AZC9AY1VUBiO=w240-h480",
+      "Adobe Acrobat Reader": "https://play-lh.googleusercontent.com/VIohTA3wyJgKJ-SZzoJeYuykxyVFCbSmXFAjefIGQybY57FX44VCHyVa3CTOZROzWLbMc-VFwL4CEDj47LeRpM0=w240-h480",
+      "سنابسيد": "https://play-lh.googleusercontent.com/w7o-_yhpqhfsGMrrdYYhgAA7LxiX8yAO-CG_6FGEraUDKGGlXDEDNf_RFtr5f7OJxLVa3dRcPf4WRl8k8ez7=w240-h480",
+      "لايت روم": "https://play-lh.googleusercontent.com/ALv_YzwUQTXc17qvu2oy7JTl8Qn-zm22M4FoZKVv2Ru541nDa2EltKPSlv_KyQGacLdpHLotR9Z98bamyEd9rKc=w240-h480",
+      "بيكس آرت": "https://play-lh.googleusercontent.com/wXk_X0uT6AeWv5TFfheHP8NrOmtz17BX-2uEZ7H4naTIzuFpSIfohvQTA4pKOCF71TmeUF3DfMAGq1SlK2hH7Qk=w240-h480",
+      "كين ماستر": "https://play-lh.googleusercontent.com/Jc_gKnGxM5p4_FuWQ_v2k6HlMaCcExeIDt--PkcWrLj_VQ2OyMPhDaycC1s9wG3yOwjviVA4M1go0O-foAx0=w240-h480",
+      "Uber": "https://play-lh.googleusercontent.com/OXQnDlRtPa5ha6KCnKPqVmxHYBP7tjrAa7PXGNRqcwDC_J03HVeuEKcKrkcIqnfOqsF5uy3uwWxIXR067QHsNQ=w240-h480",
+      "Uber Eats": "https://play-lh.googleusercontent.com/nQpl8xd3y1dpvHp-VcZrQ7H8ikP5jDYi0tYdS-FzqKyb0qqBb-0FVzuC3eepETxYECADHSitC89yhvWkXxcy=w240-h480",
+      "Booking.com": "https://play-lh.googleusercontent.com/ozdbI6WGLCrPRNmc2TqrxgOx_TBIOB7WSeLE5iPkCuBiLyB0tkBo2o3l-VRdD71aKaY-mTwzLQY8zpeo9rOLkwA=w240-h480",
+      "Airbnb": "https://play-lh.googleusercontent.com/PDPmzZUDSmFa33PmzoZ_OWLeIbj23UtGFE9fXVEVjfuyMGvPygT-v9N7bFsJwc8PojCmw72i8Xn45qHElm8b=w240-h480",
+      "Evernote": "https://play-lh.googleusercontent.com/dVQlfnQ_Fp-wNfKv2eI9XxbLymV6oGW_0ywIw3pxhYyKhjC0Lk8y6Ru_-sUc1fq2akADzAN7QWn8nPvcw6Ck=w240-h480",
+      "Todoist": "https://play-lh.googleusercontent.com/03uYCmB2qWmmr-rIL8X_gj20wdIxLPW3bmqf1ZSNlwf_ZjuQYGnNnOB-8ig2CBzwqyf5meCgOgUEzxvC1QY6rg=w240-h480",
+      "Dropbox": "https://play-lh.googleusercontent.com/A8rNctsbRVnv05n6gwR74kN68SuSaBW-B9NTdCrq62snoMxMnedV2PGZaatv-sPS9ygdVvXUomyRfGWa8Xul1Q=w240-h480",
+      "Proton Mail": "https://play-lh.googleusercontent.com/3w_PNTzvsPVG6c0H8C62JgrRDid8fUEnls77E2qhgM_qSPKY3gfxGZH4ZBjM2H0tcPhbBLy-P7fayWDUVeuCjA=w240-h480",
+      "Windy": "https://play-lh.googleusercontent.com/u-KmXMFiH9SLeIpYeNBKzHrwRX3Fi53H4ij3240cuOqxnrMMTpb8n0bVEC25VzqTKU90m43l4UaBg8ahP9RcUg=w240-h480",
+      "Strava": "https://play-lh.googleusercontent.com/J4LN2qH2PQkZ3sFQonz-HWYkd7M38BtEO4Grzh1Xn7L2J6NUILHPkhYvPjdhMZQzrdm4BarUj547wfthyMz_vWM=w240-h480",
+      "SoundCloud": "https://play-lh.googleusercontent.com/rfmCNUApzYntPTdAVmor5vpaOGxIUJWNlpED2pwKcDuCTUaf_2vJlOALNzX1PiejSgZIuAT8k0F5xIBU58JG3g=w240-h480",
+      "Shazam": "https://play-lh.googleusercontent.com/Ne3g286DhSUmbg75RI5hmJLAFLPZfgIiWVOboDL8Rb08iQAAfqb7CBfwI6eU3rIvI6Kk6B9CySgMUTbh7i42_Q=w240-h480",
+      "Anghami": "https://play-lh.googleusercontent.com/cyO-0JWAVAm0K4ovqHEPOX2dihQ3hD9QxoD7GWUSBftc0SNPounjJPQCUg4CbGjypTi_7iBBblBfO6A5Bah7u1I=w240-h480",
+      "YouTube Music": "https://play-lh.googleusercontent.com/MyptZXmcCyF59phIWPsNCfHq6zSO_ojEdw_4rMYYWPOGdikSjqeOXcoszBZ053VYpINe5K7ZR9KV1nkFWgxdOw=w240-h480",
+      "Netflix": "https://play-lh.googleusercontent.com/fXVS45nukV1x9PYVSKHkCQK0QGCOishIvAOxIZS3sgRem8HS7l9l94_Ggj-WZPrTLePRdNYN4pp4SPAQL7oS0PU=w240-h480",
+      "Disney+": "https://play-lh.googleusercontent.com/AEX_3Bk5_SEZfR4fUcJsWiyqW_RRVcLED9AM2HMUVHAPVTZhZHfP2q3M35mRe4LtCXlb712DtkKwkZa_nJ-0=w240-h480",
+      "Twitch": "https://play-lh.googleusercontent.com/ii5k3zcHiswGTgLkaQJDUm_nVBR_mo8u_M2M7oPWYuQWm8aviaSLd_ldf8PO_U1-lOdVLzZ6DARs_UxMG9sL=w240-h480",
+      "imo": "https://play-lh.googleusercontent.com/tiKyH1CeGfFp08Ka83S9jb1Zp5SaCZdo-xP2B95UyB_KfytMGP1aS0mguBpSp911PBZFq8_vBwnBB-m0pO8pxg=w240-h480",
+      "Microsoft Word": "https://play-lh.googleusercontent.com/UPPHK323_gvNZWTnmq_lgp_qrSXwdXI8aYNfqNF27MtuujT2YAytdueWIKncRh5YfNB_rfpCBfImzo95iYC1Fw=w240-h480",
+      "Microsoft Excel": "https://play-lh.googleusercontent.com/yycGmvRqYttLxLsu_2mMo17jb5KVfrSSj0W67w5nN6QcOn30HIxQ7DBwdNVtbTRTFCQNd5vNyd-bgeGfmiSS=w240-h480",
+      "Microsoft PowerPoint": "https://play-lh.googleusercontent.com/T1Jpfdfi6q8x0da-eNvBve4UlTxxLBGDFEeXR9sH5uFwU5m6EUpaK6vL4J3t4Gc9RlzDCgmsp4N4E8aeNCmNCw=w240-h480",
+      "Brawl Stars": "https://play-lh.googleusercontent.com/QNLPDSxg6A4xz5pRQW30Fec-Q9JtyBe_oNIZ84ssgmaX-06nKgoKu9qbwq1ug1jwdqSD17eZ8P_Oz_IshakH5g=w240-h480",
+      "Among Us": "https://play-lh.googleusercontent.com/pfGArJJx-vtMRVu2-ziedzAhTLsHgks6N3mNyyOC0oxRdsXINGwdd9h4ZutdTG7MfgiqlDXBXnk-kNo-Fns70Q=w240-h480",
+      "Stumble Guys": "https://play-lh.googleusercontent.com/NW7_ezBVEWM3ovtvz57SrSNJw-n9C78cV8PSz2sjhp5eCmtBAawQ3CE3VR3Da9hESb8QQ1hhz2wEFg71y1rG=w240-h480",
+      "Hill Climb Racing": "https://play-lh.googleusercontent.com/7YJtBKClRTrPRIO-vm-_GoqAEwob4kQ-wJd0qmUMLdbor5Jxj-IKpsXOj6MQejf2XYN9YE0q6IUgYnu-fcAGIg=w240-h480",
+      "Angry Birds 2": "https://play-lh.googleusercontent.com/XrA1acf-l1YT0jw0QTxWqpJLE_TYSgdGpWE1vrEepFpA2128Zx4to0ARPvKFdhT5vAc0LHHC7xAAwa8aABIFeg=w240-h480",
+      "8 Ball Pool": "https://play-lh.googleusercontent.com/F2_Kbn1-vQePDh_Y0qNCDhkmpEK5qdEyPwcJqwXho54ZVG4w6Szt32VHsyPzeVLPR2kfYI62-hGmNpQoDxS-wQ=w240-h480",
+      "Chess.com": "https://play-lh.googleusercontent.com/JO7Z75U1oypXpNTAklroO5emKWePni0sK9zn1E_nRgqmbAHoMxz1oQHDfSTpcycdht92dTBejkpEDXttGeCWN74=w240-h480",
+      "Temple Run 2": "https://play-lh.googleusercontent.com/48yHWnGUQ5S8qgQ13CAtp0EOuPN23443EM7K_NG0HiX_icUINAbUPLJoVOuGSTy9zTIPIDJ9shcSVPhe-VHmCE0=w240-h480",
+      "Ludo King": "https://play-lh.googleusercontent.com/qSN0Eb6mDVPIX4PRggTB3PsEU1oyPorteUfiuJ709P9cZxdWP9Y-kV0htG7rtJNYywGE-3wlrC_7Gix0h0-Urw=w240-h480",
+      "Pou": "https://play-lh.googleusercontent.com/tzBwQ9l18TBjObuRh_oSEKZgN38yBReXFuwPX77HGSqhBTvh8I70QqqT3Iyqme-O1ywjeHm5wsSGuVkzaV3eSA=w240-h480",
+      "Gardenscapes": "https://play-lh.googleusercontent.com/C5Yp55qwwU8zJAkfO9DQTtHauJcmQgMM59HH8odxPM6KlHiqO6WY9jZsWnIN1k3pfgwo2o3e3ygiizwHSIPbY-w=w240-h480",
+      "Homescapes": "https://play-lh.googleusercontent.com/98F-rCvO3NbMvijqi_bRDAt4x9y3sBbTffMFxK0iOn8W0SlFqs7BkmKE9UsqgPH07yDNj2B2IrKeoYGjvGGYcHU=w240-h480",
+      "Royal Match": "https://play-lh.googleusercontent.com/lUzqBD356bdUuhqH0S6THgftTXyqDXW76fstJX1fQbdd0mpxL4oHjI38vrpzsnGQ_-qmBOIkf0uOGaNWFFbmC-A=w240-h480",
+      "Township": "https://play-lh.googleusercontent.com/bVg7mo4Mdc1bq882a-q3SxgiWKIiRLsW1MdYcwXvtLEDlXrKorLm3p8kHB2MUJhWL5tjVk6_-_I2DOAIwmR2EA=w240-h480",
+      "Hay Day": "https://play-lh.googleusercontent.com/f_ANUktbqGVjj9DNAzZ7ZOAV2JjZfb72BbGhd1ooXdIIki9zeInSwK6RRfaRpX8cdzm9BGfWTMEa1CHJ80XxCw=w240-h480",
+      "Boom Beach": "https://play-lh.googleusercontent.com/y00q-AKP76E5TchBl5MZ7jC1LxF6cWdHzqWz_fHPamWndfRYBldxhIwKT_60fOM_cB_aV7M3Hx3znRWZXgC3=w240-h480",
+      "ZArchiver": "https://play-lh.googleusercontent.com/ubWO7zLAqlwlULUxKYZuzkPjQFT9U2-MDwHlubO5Eee-Lx3LUzUzhTG_X17NltWEAw3ES66-VtectWveKsBS=w240-h480",
+      "RAR": "https://play-lh.googleusercontent.com/wWn5oCBNr1mP0CFWGK9esgaY62mNbHsm6T4gDCxFTz2ymSXVNpGEbigW_0oiE-TEMHAwu7BLofIQvPlBAlAdow=w240-h480",
+      "AIDA64": "https://play-lh.googleusercontent.com/KNLC9bz3iU2eQsPZmFRUTR7tjjvYQOXggWwkmFjk774XcKBX4f-qLjzViH6aoEaZuLUtj5Tk-3JghquUo-lJSw=w240-h480",
+      "CPU-Z": "https://play-lh.googleusercontent.com/ZrHa04Sd63PqJNHlvpCz8K94AKdmqDmCacf6iQ0rBZs4s7JmcevoetuduWsRo3S3SC0DIDh273mwU_P0gSc2cQ=w240-h480",
+      "Termux": "https://play-lh.googleusercontent.com/3FXmU_EG8STFwy1wzCSgBh86qMv1TcFsbHmeypzpwaOOqRzs-7ondLbF5AUzk3SzlRp67ht1n7711c74Akoh=w240-h480",
+      "AnyDesk": "https://play-lh.googleusercontent.com/1yOTw4DyEuHxddrrUsXGaRH68JnbkQ1-QJBlK0LwHOFIs0IQHWlcRlwJV6AdFhiRsLyEdv-LqeF5krAPPcZO6_c=w240-h480",
+      "Google Earth": "https://play-lh.googleusercontent.com/F1XopRE2Iz5J6RS8P4MxD3ERp71TvUxhTjbOLrGIYwkmos0JGTFZ54TQ-8fBJbWtK1XjCL_Md4GU_gpaD985_w=w240-h480",
+      "Waze": "https://play-lh.googleusercontent.com/d4dltd4baeDGnfJD1H-ut68ERsIynfywij9zHRL7ioB-PJW3ENw-bFgg08KGPo8zQfSyRW36e58xhlqQ0pE1gg=w240-h480",
+      "YouTube Kids": "https://play-lh.googleusercontent.com/XmNSJLiwxfeoGwofbTZ37le-jDNAdZmHbVo7un7y2g-d-A3iD0LKUm1FMAgdURw8PFEiFh4Vv14u7q_nvET-=w240-h480",
+      "Google One": "https://play-lh.googleusercontent.com/pnaxOl9i4YnkYKGMYkH17y_hA_FJOZRahlRGHQaaEGuLwPme68AfPShN2na5dEGOsem3hEzFvWXMz62WPVx8=w240-h480",
+      "Google Authenticator": "https://play-lh.googleusercontent.com/4qyuLCJkVpVfoIeu6b0ld6LkKzPHHby9ZilLbxhUZLK4f64o65oHGW-ZsuVe3LAWDVuIZpkQISmmVvA4-qnofw=w240-h480",
+      "Microsoft OneDrive": "https://play-lh.googleusercontent.com/pkzkr91OWFffdDGZ9706Ev2lxjM1pMizefY__r8JkCAtNVO-hmaMG2Qfx9ngpu7V7K4Yx_E7csAMl6fP7dGNS28=w240-h480",
+      "Microsoft OneNote": "https://play-lh.googleusercontent.com/9EfkTyLOKF8za5xRjWQOSkGn-YuXnPVYbXBN9mT_HZp9PcIuMl4wqxTBeE-iN0fbfYDqBiUdr8Vd2ip9sX2n0g=w240-h480",
+      "Google Calendar": "https://play-lh.googleusercontent.com/vEoqLbT_QkYcEaawWBRc22N6i98OUtOUpM1LmKdVs_xx7lCsUyFfV0ZiqoUXjMijUteiBhhN4K5MpoF96FRNOg=w240-h480",
+      "Microsoft To Do": "https://play-lh.googleusercontent.com/0fRzm2MnlTBFTzOc2nnQQvnsW4r3r1m4gN1oo33JDoNejOkgg1iy0BuUNrX81wGd6RRPb-Epwa3w_1jvToiU=w240-h480",
+      "Google Wallet": "https://play-lh.googleusercontent.com/zd5pb7c2r_TXGBPSQyNN_Kq_WzsjhEqX8sdyl0CkEAjshnbscd71SmLPh1L_xVCcckP2LOC2ZpB1n23Q8NuRvA=w240-h480",
+      "Google Home": "https://play-lh.googleusercontent.com/Y35Iso7Wf1by9qyzQ0971DtYaQooYt1k5cdDCuDu_pEP-1arRaIjpeUR9lOIoiK6hqgR6eklcWucoZbbZc1PlEA=w240-h480",
+      "CamScanner": "https://play-lh.googleusercontent.com/XSoqEDquJuenUosbMN_EA2n2U5lsomPEUdCKj4j9bUdPfdWMCtRqXlyPgQ6zxQxWaDFIXrqbqyFjwXQ5FMYubw=w240-h480",
+      "Remini": "https://play-lh.googleusercontent.com/9RmPcE8hzIr9M9_1PiIvzmhg70zW2whRd26n2GMOIT9xRtUR18U00d_U5Ldcdac3NlwUL5Es_MN4vwqCR5LIPA=w240-h480",
+      "ibis Paint X": "https://play-lh.googleusercontent.com/OCUAuT3z9O_YGN6LX3fBIS4S2sv1ArhtMO1PRYqoyDRqEJnILt_rIvfsjYakxRnuc9mAtDwbBYUb4r2h2ubvzrc=w240-h480",
+      "Sketchbook": "https://play-lh.googleusercontent.com/SAwYo44DrmijrKgVa8VhGB4zFshE7Luw0stwCos86Id3jVd2q1dSs4rjbi25IvUQCpzvLk1pdrld7ZcapdX9RA=w240-h480",
+      "Background Eraser": "https://play-lh.googleusercontent.com/s-qwNe2bkWq0WK4cS-Y0MxdE3euzkHTTojL3PrvOAJw0gExrp_ZrD3JcRZTaB4_ooheEjnl5QVBJxAlf1hztug=w240-h480",
+      "Krita": "https://play-lh.googleusercontent.com/_OrKvCvTU10UNkMyayAvF1wyzYMFyB34H9jouQ7h9DrH4W_yYPqwLSqf1bRwch0N6JMH3P4Rc_X4XldgovbEWA=w240-h480",
+      "Google Classroom": "https://play-lh.googleusercontent.com/PNYNq4kPt-oJMEJb91DUYgsjMl9Ubx5KHP5c1UglZJd8FQWv0xvRL3mZdTvicuhaF0yQm00lV7RN0eAxUbkvQw=w240-h480",
+      "Google Arts & Culture": "https://play-lh.googleusercontent.com/5JCrWPekB83I0pbJOXVhEnghr0KaLoSpjNeIzDhNae_o28HZUZ51sDkGCv3JZEnsxVZ1QGSJ7CtbeUU4_9mf=w240-h480",
+      "SoloLearn": "https://play-lh.googleusercontent.com/PFmNIm2mn6t-x-aaJTxt5dqnLpw3mqDM6ehet4Miqk61JZ_oC71hpxu2jMpPbNJ_Q9c4Gfn3G680e2XMIusAWfo=w240-h480",
+      "Mimo": "https://play-lh.googleusercontent.com/L6b68qSB3yeqDkTd9cmBvImYgPmn4bHujX75G-3mdXgeXi6ZAzaUPkKD-bvj3_HNOVpaRRymixZQ0-22xLra=w240-h480",
+      "Brilliant": "https://play-lh.googleusercontent.com/qAcKXgdsb6BHXFA0tWsmSzbRyFzmScdscuDvUsYtn_eFIWFmuPCTkK1X-ok-LqO2B_OQqK5xcKCjIBv_9fm2Lw=w240-h480",
+      "NASA": "https://play-lh.googleusercontent.com/oVqYAwNGdMPQGtooDs4bo-pJXrfxcO0nel9PT24KS_1PqIzYZRrBgWpQh8iyMuY_XUxjfDG7-dJUlsQwXsy88A=w240-h480",
+      "TED": "https://play-lh.googleusercontent.com/GJTrpzrJltWBGETh1PBR2pboFGh-Y3Av0oMBPZoiULNS5FQRQgyuvGaOI9HMC1dD158cErAo_ttF9e8_JQMO=w240-h480",
+      "Crunchyroll": "https://play-lh.googleusercontent.com/FUEOotGzxEZqItvGGov0YBiOhZBCACxCM6kF37OtpWrCG9H6EyxSeY2G8PDXQGueLxlxtL3Xr0fbkvXaQ67NLg=w240-h480",
+      "Plex": "https://play-lh.googleusercontent.com/0-rSvTIYVEveysANiSS5FITkkD-kpe6TG91nJRy7ht2J0BHlPWXiGaMcDRYUOwTVuZsE4-HyI-qSL0KkNEvQ=w240-h480",
+      "Viki": "https://play-lh.googleusercontent.com/UEsYcM2VWWJOW1GfrzMPVVReav7gf2TKQVYPr_H-rAKc8FPv0DrxVYGAk-4M3aQ_BXrwg0gRaoFK6dT_BOU_tQ=w240-h480",
+      "MX Player": "https://play-lh.googleusercontent.com/pL-FlnQwdyKetEhT_Uzre61MnGKhMgLC7wnV12KgC_wrQbU0UbSkYs4T5fQQWL_QLZZ48fl1mBmN-cNbc1wSZA=w240-h480",
+      "Jumia": "https://play-lh.googleusercontent.com/PAROaShaNTNX1_emCubsT85vYhPFeaWSxEy6RLn_Fg8zg05fQrYS82CUmtpba54EzFhfPI9vPujSmBpx-7jCkg=w240-h480",
+      "IKEA": "https://play-lh.googleusercontent.com/_N3NNenXYjsa8DyXNixRtrCeNmW2p5F5Kk_vSkMUc-TJek2dg9xWGqUwm9OavAqTlAKaY5S2HluK87mKIQL1=w240-h480",
+      "Nike": "https://play-lh.googleusercontent.com/HF1dbeyo0XYM3eMn9O1W41ccasIg8qk565xVTk8IRJR0futX3x2NmiEcw17z-XggxQiGOqm3ogu5iqkXrrhXxA=w240-h480",
+      "adidas": "https://play-lh.googleusercontent.com/nvTUy38MgHtKlsFGe-ZOIy1YmYwN1f2P6raNHmNrrWGW4rXGWY3Mz1Gmvv9ci9LVn-0sI9BwaSj6vrEfL-EA8A=w240-h480",
+      "Komoot": "https://play-lh.googleusercontent.com/IyQKMI6etTvtjEv6pSzQ4TnTlfKWbwT39vQMO4vpBlzQJfGKdA9zZ38sOXtt0yuZbwJBdKoP_RNPZnQiTuaceg=w240-h480",
+      "Fitbit": "https://play-lh.googleusercontent.com/W1N5QAjSPsNwmwLo135MWqTnlCpkULVTVvf4eN_FekTOJ3gV53vi_lhxd3pk8oVXdUuqKPU8SkhA1iRnPzJeng=w240-h480",
+      "Vector": "https://play-lh.googleusercontent.com/9FoG1-SqhzaFcaOckhyExPFI2_eUMENolN1xm2hnR2qnwOe7HVG-L6lncv3IXvMt4Z8JASROvxQxWecB9cwp=w240-h480",
+      "My Talking Tom": "https://play-lh.googleusercontent.com/WcyzKmezd5XQgLqdSch8N0PungS1iXsHTq8R1wzCY35YuFNnvhSIVQRmVia1Uw1ivJwSpbDrzRmaELKlEKUDCw=w240-h480",
+      "Asphalt 8": "https://play-lh.googleusercontent.com/EonozrGjJhluE503o0d_jSE1bx3WiEff-9rlyqtmJkgB8ETkiWebTAx-7f_Sqkx7n8aEIhk1PxcVVMfyccwH7A=w240-h480",
+      "Hill Climb Racing 2": "https://play-lh.googleusercontent.com/txB7-bJOtbijarGbXMB4hMmwFM3Xp_zyR3esLFMBco2wIGsrodNow8_HZSjKNgHT3GhPdBunMf6Fu_kJmwe57g=w240-h480",
+      "Sniper 3D": "https://play-lh.googleusercontent.com/seWyOBcAUUgzE8USqm7I5W9qZ2McX6USk8aRBSQ7HJLLwjPyjnrJV9rf66ZD2icbwKUXcBnB3fCchLqXGtGEEKY=w240-h480",
+      "Traffic Rider": "https://play-lh.googleusercontent.com/Eki6lQF8HawMz0M5pD-4d8g_VV-EybGQSTtsgkhX10F4rU4oHrP6sug9tLsVPFIk0iVe2rwUmFPj7uWRJCZr=w240-h480",
+      "CSR Racing 2": "https://play-lh.googleusercontent.com/sCQkeJ15RFEkGoBaVeNjpyMuOYAjo0bvPijzETCC74vp9SsVEGr-WZhHRXdhU8Py_p87Boo8VDRm_pkHF1AVfg=w240-h480",
+      "Asphalt 9": "https://play-lh.googleusercontent.com/53ngsanoIl6vcppIwZD2LGMcjT9j5beVN_GakLncwrIr7WjTXYs6lnaSef-zlKmWr2NaaoSmMs1qQjtyXgLnSiw=w240-h480",
+      "EA SPORTS FC Mobile": "https://play-lh.googleusercontent.com/uT1JkXWK9pv1DWWOuVebnsbATHMZmhG4LUDkvoXne9H2MDF1im00_-U4taZPifIBpJ47sA0i8IoCh5aEVuUG5JI=w240-h480",
+      "Dream League Soccer": "https://play-lh.googleusercontent.com/ldysRAGsIH0zWeNoCMhAUNx6OXp6SuNyeSMXiW7SHTluJVAkfxHP2XLTlxiV9WkBvvE2JXsK08JveGAuGNZNMw=w240-h480",
+      "Score! Hero": "https://play-lh.googleusercontent.com/ufqvcHKWB7NVjQ1wLtacnwSj-Jx6PtYuGJtxTp09eGTRtBHSD5Q8gzw-Jq-PBhaH4UXPnUskWfZrMDaGZd8h=w240-h480",
+      "SimCity BuildIt": "https://play-lh.googleusercontent.com/WHXeuAGEnnmiBjAzXvwZHlXWF4FSIzEuEx8tQI_MueCS7EyCM5HPLm571SICY--Z1pRugvvoutot7wtqBDK6gw=w240-h480",
+      "Crossy Road": "https://play-lh.googleusercontent.com/LX__Y8tKCvkvEgboZtQfDsvYiNFa6kwWSpqObipZI2MLK5rFVd5tEU8xgMNoMj1ICOf9TO7PFoFmiKGeIpf1=w240-h480",
+      "Lords Mobile": "https://play-lh.googleusercontent.com/9gTDGNC_Ly7dWNWcfZtnBKdIY8a9REzuWMCC89ycYugXGvWgAPDo4GgnyitrX2LpMqE-1yb_2CDFugre9QVKfg=w240-h480",
+      "Rise of Kingdoms": "https://play-lh.googleusercontent.com/HD0DeTH3uY8-4xKW54eH4yViYQtdLMtGKv_EYdAnH75a2-SdRLKZVZOJgxS1BfAug4eqVsVgDs3eoL3YfMU9lg=w240-h480",
+      "Whiteout Survival": "https://play-lh.googleusercontent.com/tNMaMiJ4wTQy_TeZSWHdSlP5qH0PGig9g9sDJu2QFvCHdnrbo2u17pX55W4i6KITo56v_ZyICkqLgA2svH9ycQ=w240-h480",
+      "Bitwarden": "https://play-lh.googleusercontent.com/ezsPZ5JtRMkMd6DtbUOZghm4m-EbYcZSzXAIxJMumYOaDP9sI8o-DN8-tZpds0HJUXb-ur7F-oB9rFH78Jy2lA=w240-h480",
+      "1Password": "https://play-lh.googleusercontent.com/3ckBn4bE0VULcacvvTJxnC4nHLIgMa81ZaQOCvZ0K4ygNir1VoArIlnrAPcSZhh2BwPLbQrJrxuMJO-SYEnjcB4=w240-h480",
+      "CCleaner": "https://play-lh.googleusercontent.com/4TzP6UEY4IJCNntREn5fm1eojCC1MeBvR5B2Hl2-IICBAtU8HT5HrM1wcruwtLbVCQbfezTbonVbv-pgf8-UUg=w240-h480",
+      "MiXplorer Silver": "https://play-lh.googleusercontent.com/x_Ljwv77Ti6WW9I8fBI_Xxi5xGpyUOyezFRoVgiNuAryF8CQTb94VUxhkNVKlvZeiU-kz3S9TmIe0V3DfFHByg=w240-h480",
+      "AZ Screen Recorder": "https://play-lh.googleusercontent.com/OGAwJ4ExW76Y73F2KFszYY7uNLApmGIlQBgffKxi6JOpvuFcML86xXSlToW2VLMRUOMK_RU_HJ-2Uassi6Im7DY=w240-h480",
+      "XRecorder": "https://play-lh.googleusercontent.com/bfewUxobdHumF6r7pj6teHAPnLWXWpRapcgipF4-WjU8ziVwQpm5nyOhM9FNq2-G2axH74JiDU9z3Fc_5FeS=w240-h480",
+      "Duet Cats": "https://play-lh.googleusercontent.com/lvXdiEP9Jrpaz3BLETQj8mJD4-8EwPHSwKtaS6l3Y_27y3sQ3TJdbUGX7ot9BjhCm0ljQ5NudRB0Laj8diR-1Q=w240-h480",
+      "Geometry Dash Lite": "https://play-lh.googleusercontent.com/StEbdIF-rV4EoYfIdaP07zClA50KSs-i9o12kceyecfw8R0nwYfzqV64h3UlEzh_fCqxyNCj7Bb7ro86pfYDsSU=w240-h480",
+      "Plants vs Zombies Heroes": "https://play-lh.googleusercontent.com/B0G4J3QhWC4z5xKKgUa4rUcWklYJqqWDycWgCu17uB7G8a3iyMv63KTe7UtT6HZrpFzkk2xzk7GaavqUyALV=w240-h480",
+      "Duolingo ABC": "https://play-lh.googleusercontent.com/58s5lWO21lIB7GgF25qLz9DUZsi5BO-CXd9Yplcgc6eq6VC4h7VW3leUxUlAzSg-HeSAYFKymk4JT2gSXsE1Tg=w240-h480",
+      "State of Survival": "https://play-lh.googleusercontent.com/v4gBYHQkkjokISNaGIogV1PyR6vFJr-dFvoybqbtW5g4Zwk9l2mRHOL0rSwbigyVIIFe3FDuiqtESq4SJAeMNg=w240-h480",
+      "Mortal Kombat": "https://play-lh.googleusercontent.com/eq6L2G3aWNK6mptbjF-N0Ybobfm7QB6K3rr8qrUSEiz-d_XfL85gaO7fBg274rqcZn_IJFnGCX4VpeUBXtgeYBM=w240-h480",
+      "Need for Speed No Limits": "https://play-lh.googleusercontent.com/oDE3uQuehhsunvS9RbLkT-OoiEGLI42hg5metQxxJzEBqRppVwcgUdA_hzQhQBysH4IFPiT-9PejQlXh-kHKHg=w240-h480",
+      "TeamViewer Remote Control": "https://play-lh.googleusercontent.com/ziceP9Ih1fJCDJ7Y4vtsVejEsakMD6i2bxexTl_PFxSDs6M46X02QDGzfPlIJlcDZgahzWycdixXxoIvrIaFiA=w240-h480",
+      "Star Walk 2": "https://play-lh.googleusercontent.com/zZ5e1E8yT8YGhWv4tLxMGgIWM5VGab8HATT5IKOw8dfyKUBy6LUJyZcehzyWJQsj3YpxrCLkS4Q7-mdlcMwO290=w240-h480",
+      "Shadow Fight 3": "https://play-lh.googleusercontent.com/u-O4udMVaX3bldBnd5WVyUFiR4k8U-FPXdjy-7pkW5aGKOMoM5kxKKqsojOrlr2q8y2KZd8spzBFns8CiKaRAA=w240-h480",
+      "Shadow Fight 2": "https://play-lh.googleusercontent.com/rB5t9vDbW40Dap29jsgFKRJ_hywyXhpGHE_52rZwmkSURnJyubYj58wIb77yflBixBuHpEewAVHaHsjKdv_Ohg=w240-h480",
+      "Plants vs Zombies": "https://play-lh.googleusercontent.com/FGB00L2-aGHPAiRJPxbC3Th_KEaGvVroVF-tPSf_1Unh9kzzY-al4mp1yJT16I16FuLK6oJ-3H-KrVgTrg3ABFc=w240-h480",
+      "Plants vs Zombies 2": "https://play-lh.googleusercontent.com/CHs8RA1-LrlwGZIOVY1iE_n6AT852yv1QX_HXJLdwgmRHGHhIpWCviEPbRs_mpJaRE1mhHS4zkhdTo5NUPMG_g=w240-h480",
+      "MEGA": "https://play-lh.googleusercontent.com/4IDzX-5oH2pR3xvhtV7U0q2_3hPFd7KHmcK9Jj5oN0ISJfIBuctADot0Z1kQK1OFLX87nWxmPUzUU6TdymGdIw=w240-h480",
+      "Google Meet": "https://play-lh.googleusercontent.com/G7KKIhzS9ZKa5iCVAkt1P8vXvVWPbaV9JjkMsgb4BcEjqov0TysngtuJ4jE17DYhi4wblu4UXJDWjr7SYgnZ6A=w240-h480",
+      "eFootball Champion Squads": "https://play-lh.googleusercontent.com/jn-jaGEFUPiu0dBP9O6PjiRk-BCwFFLm0RdeOjLH-qLYjhHJlzNBMgl3Sah24htajj67_fdve-DzGsqmMUx1tqQ=w240-h480",
+      "Dead Trigger 2": "https://play-lh.googleusercontent.com/637QSvuzbSVTCm-lfG7IJuknUtklt3nxGlogVkfpk_SOp1HGDOEQqtRgsAoJUiXFIhlViOgoXL9XB2xUlET8Pg=w240-h480",
+      "Into the Dead 2": "https://play-lh.googleusercontent.com/yiYo46DSQffJotlCoi_BVKA-ckV42ZyBw4lZ61a4zrpRGVNiD3yBz4MUz7lx0JvuSN7r0ObqkEvCw01ejbkH=w240-h480",
+      "Minecraft": "https://play-lh.googleusercontent.com/tI4StRSPVhpGJH5R013naszLUawOjao1ya8FvyaNO7XY_cJFHFqo1EFaEJv_7zz3rRJ5lEpLiw14ZqQLCOYc=w240-h480",
+      "Strava Routes": "https://play-lh.googleusercontent.com/J4LN2qH2PQkZ3sFQonz-HWYkd7M38BtEO4Grzh1Xn7L2J6NUILHPkhYvPjdhMZQzrdm4BarUj547wfthyMz_vWM=w240-h480",
+      "Nike Run Club": "https://play-lh.googleusercontent.com/nx_wxu1Dsx7THHRNIrdGNY60lS3zxFwyBvfu-DpvEOcTN46JXq57YARSX3PLEBApghfwIn50mxJcLU-RD5qzJQ=w240-h480",
+      "Mobile Legends": "https://play-lh.googleusercontent.com/5fSojy0X1dXUlDOCkToGwjEVTYKDweTDSL0_xOgeWrn1sYiPOu4O1yJs60umVoIsiJ-e6n2937Iy_7WA7Z8I6A=w240-h480",
     };
     for (const app of socialApps) {
-      const domain = officialIconDomains[app.name];
-      if (domain) app.icon_url = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+      if (verifiedPlayIcons[app.name]) app.icon_url = verifiedPlayIcons[app.name];
     }
 
     const query = searchInput?.value.trim().toLocaleLowerCase() || "";
@@ -295,11 +468,12 @@ async function loadApps() {
       const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
       const initial = String(app.name || "ت").trim().charAt(0) || "ت";
       const iconMarkup = safeIcon
-        ? `<img src="${escapeHtml(app.icon_url)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
-        : `<span>${escapeHtml(initial)}</span>`;
+        ? `<img src="${escapeHtml(app.icon_url)}" alt="أيقونة ${escapeHtml(app.name || "التطبيق")}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
+        : `<span class="icon-pending" title="الشعار الأصلي قيد الإضافة">${escapeHtml(initial)}</span>`;
+      const playStoreUrl = "https://play.google.com/store/search?q=" + encodeURIComponent(app.name || "") + "&c=apps";
       const action = internalDownload
-        ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a><span class="link-note">ملف APK مستضاف ضمن دهب بلاي</span>`
-        : '<span class="link-note unavailable-download">ملف APK غير متوفر بعد في دهب بلاي</span>';
+        ? `<a class="download-btn install-btn" href="${escapeHtml(app.download_url)}">تثبيت من دهب بلاي</a><span class="link-note">ملف APK مستضاف داخل دهب بلاي</span>`
+        : `<a class="download-btn install-btn external-install-btn" href="${escapeHtml(playStoreUrl)}" target="_blank" rel="noopener noreferrer">تنزيل من Google Play</a><span class="link-note">التطبيق غير مستضاف عنا؛ اضغط للانتقال إلى Google Play</span>`;
       const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||""}));
       return `
         <article class="app">
@@ -334,6 +508,14 @@ function setDownloadProgress(card, percent, label) {
   if (status) status.textContent = label || "جاري التنزيل";
   wrap.hidden = false;
 }
+root?.addEventListener("click", event => {
+  const externalLink = event.target.closest("a.external-install-btn");
+  if (!externalLink) return;
+  if (!window.confirm("ملف التطبيق غير متوفر داخل دهب بلاي. هل تريد الانتقال إلى Google Play؟")) {
+    event.preventDefault();
+  }
+});
+
 root?.addEventListener("click", async event => {
   const link = event.target.closest('a.download-btn[href^="/api/apps/"]');
   if (!link) return;
@@ -422,9 +604,11 @@ async function openAppDetails(app) {
     const img = document.createElement("img"); img.src = app.icon_url; img.alt = ""; icon.append(img);
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
-  download.innerHTML = app.download_url && app.download_url.startsWith("/api/apps/")
-    ? '<a class="download-btn" href="' + escapeHtml(app.download_url) + '">تنزيل من دهب بلاي</a>'
-    : '<span class="unavailable-download">ملف APK غير متوفر حالياً داخل دهب بلاي.</span>';
+  const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
+  const playStoreUrl = "https://play.google.com/store/search?q=" + encodeURIComponent(app.name || "") + "&c=apps";
+  download.innerHTML = hasInternalApk
+    ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تثبيت من دهب بلاي</a><p class="link-note">ملف APK مستضاف داخل دهب بلاي</p>'
+    : '<a class="download-btn install-btn external-install-btn" href="' + escapeHtml(playStoreUrl) + '" target="_blank" rel="noopener noreferrer">تنزيل من Google Play</a><p class="link-note">التطبيق غير مستضاف عنا؛ سيتم توجيهك إلى Google Play</p>';
   const form = document.querySelector("#app-review-form");
   const loginNote = document.querySelector("#app-review-login-note");
   const message = document.querySelector("#app-review-message");
