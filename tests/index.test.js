@@ -206,9 +206,10 @@ test("authentication rejects cross-origin registration", async () => {
 test("developer upload signs requests to the private Tigris bucket", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
-  globalThis.fetch = async (url, init) => {
-    calls.push({ url: String(url), method: init.method, headers: new Headers(init.headers) });
-    return new Response(null, { status: init.method === "PUT" ? 200 : 204 });
+  globalThis.fetch = async (input, init = {}) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    calls.push({ url: request.url, method: request.method, headers: request.headers });
+    return new Response(null, { status: request.method === "PUT" ? 200 : 204 });
   };
   try {
     const DB = {
