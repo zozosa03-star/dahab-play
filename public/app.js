@@ -385,3 +385,34 @@ chatForm?.addEventListener("submit", async event => {
 });
 
 loadApps();
+
+
+const advertiseDialog = document.querySelector("#advertise-dialog");
+const advertiseForm = document.querySelector("#advertise-form");
+const advertiseMessage = document.querySelector("#advertise-message");
+const advertiseSubmit = document.querySelector("#advertise-submit");
+document.querySelector("#advertise-open")?.addEventListener("click", () => advertiseDialog?.showModal());
+document.querySelector("#advertise-cancel")?.addEventListener("click", () => advertiseDialog?.close());
+advertiseForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+  advertiseSubmit.disabled = true;
+  advertiseMessage.textContent = "عم نرسل طلبك...";
+  const form = new FormData(advertiseForm);
+  const payload = Object.fromEntries(form.entries());
+  try {
+    const response = await fetch("/api/advertising/inquiries", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "تعذر إرسال الطلب.");
+    advertiseMessage.textContent = data.message;
+    advertiseForm.reset();
+  } catch (error) {
+    advertiseMessage.textContent = error.message || "صار خطأ. جرّب مرة ثانية.";
+  } finally {
+    advertiseSubmit.disabled = false;
+  }
+});
