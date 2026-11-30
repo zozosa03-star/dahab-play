@@ -235,7 +235,7 @@ async function loadApps() {
     // شعارات التطبيقات من نطاقات الناشرين الرسمية، مع رمز بديل عند تعذر التحميل.
     const officialIconDomains = {
       "فيسبوك":"facebook.com","تلغرام":"telegram.org","واتساب":"whatsapp.com","ببجي موبايل":"pubgmobile.com",
-      "Google Play Games":"play.google.com","Amazon Kindle":"amazon.com","Duolingo":"duolingo.com","Photomath":"photomath.com",
+      "Amazon Kindle":"amazon.com","Duolingo":"duolingo.com","Photomath":"photomath.com",
       "Khan Academy":"khanacademy.org","ماسنجر":"messenger.com","إنستغرام":"instagram.com","سناب شات":"snapchat.com",
       "تيك توك":"tiktok.com","ديسكورد":"discord.com","إكس":"x.com","فري فاير":"ff.garena.com",
       "كلاش أوف كلانس":"supercell.com","كلاش رويال":"supercell.com","روبلوكس":"roblox.com",
