@@ -20,4 +20,4 @@ binding = "ASSETS"
 run_worker_first = true
 
 [vars]
-APP_NAME = "Dahab Play"
+APP_NAME = "Dahab Play"\nTIGRIS_BUCKET_NAME = "dahab-play-apks"\nTIGRIS_ENDPOINT = "https://t3.storage.dev"
