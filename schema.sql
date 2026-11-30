@@ -8,6 +8,15 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS categories (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  slug TEXT NOT NULL UNIQUE,
+  icon TEXT NOT NULL DEFAULT '📱',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1))
+);
+
 CREATE TABLE IF NOT EXISTS apps (
   id TEXT PRIMARY KEY,
   developer_uid TEXT NOT NULL,
@@ -24,6 +33,19 @@ CREATE TABLE IF NOT EXISTS apps (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY(developer_uid) REFERENCES users(uid)
+);
+
+CREATE TABLE IF NOT EXISTS app_reviews (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL,
+  uid TEXT NOT NULL,
+  rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+  review_text TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'published' CHECK(status IN ('published','hidden')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(app_id, uid),
+  FOREIGN KEY(app_id) REFERENCES apps(id) ON DELETE CASCADE,
+  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS developer_subscriptions (
@@ -65,6 +87,23 @@ CREATE TABLE IF NOT EXISTS points_ledger (
   FOREIGN KEY(uid) REFERENCES users(uid)
 );
 
+CREATE TABLE IF NOT EXISTS bot_faq (
+  id TEXT PRIMARY KEY,
+  question TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  keywords TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS bot_feedback (
+  id TEXT PRIMARY KEY,
+  session_id TEXT,
+  helpful INTEGER NOT NULL CHECK(helpful IN (0,1)),
+  comment TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id TEXT PRIMARY KEY,
   actor_uid TEXT NOT NULL,
@@ -78,4 +117,20 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS idx_apps_status ON apps(status);
 CREATE INDEX IF NOT EXISTS idx_apps_category ON apps(category);
 CREATE INDEX IF NOT EXISTS idx_apps_developer ON apps(developer_uid);
+CREATE INDEX IF NOT EXISTS idx_reviews_app ON app_reviews(app_id);
 CREATE INDEX IF NOT EXISTS idx_points_uid ON points_ledger(uid);
+CREATE INDEX IF NOT EXISTS idx_bot_faq_enabled ON bot_faq(enabled);
+
+INSERT OR IGNORE INTO categories (id,name,slug,icon,sort_order) VALUES
+ ('games','ألعاب','games','🎮',1),
+ ('social','تواصل','social','💬',2),
+ ('tools','أدوات','tools','🧰',3),
+ ('education','تعليم','education','📚',4),
+ ('entertainment','ترفيه','entertainment','🎬',5),
+ ('other','أخرى','other','📱',99);
+
+INSERT OR IGNORE INTO bot_faq (id,question,answer,keywords) VALUES
+ ('welcome','ما هو دهب بلاي؟','دهب بلاي متجر عربي لاكتشاف التطبيقات والألعاب وتحميلها بعد مراجعتها.','دهب بلاي المتجر'),
+ ('publish','كيف أنشر تطبيقي؟','أنشئ حساب مطوّر، ثم أرسل بيانات التطبيق وملفّه للمراجعة. لن يظهر التطبيق للناس قبل الموافقة عليه.','نشر ارفع أضيف تطبيق مطور'),
+ ('safety','هل التطبيقات آمنة؟','تُراجع التطبيقات قبل النشر، لكن لا تثبّت أي ملف إلا إذا كان مصدره موثوقاً وراجع الأذونات المطلوبة.','أمان حماية فيروس موثوق'),
+ ('ads','كيف تعمل الإعلانات؟','قد تظهر مساحات إعلانية يديرها مالك المتجر. لا نطلب منك الضغط على الإعلانات لزيادة الأرباح.','إعلانات ربح إعلان');
