@@ -686,6 +686,19 @@ const authSwitch = document.querySelector("#auth-switch");
 const authMessage = document.querySelector("#auth-message");
 const authSubmit = document.querySelector("#auth-submit");
 let authMode = "login";
+function setOwnerNavigationVisible(isOwner) {
+  document.querySelectorAll("[data-owner-only]").forEach(link => { link.hidden = !isOwner; });
+}
+async function refreshOwnerNavigation() {
+  try {
+    const response = await fetch("/api/auth/session", { credentials: "same-origin" });
+    const data = await response.json();
+    setOwnerNavigationVisible(response.ok && data.user?.role === "owner");
+  } catch {
+    setOwnerNavigationVisible(false);
+  }
+}
+refreshOwnerNavigation();
 function setAuthMode(mode) {
   authMode = mode;
   const registering = mode === "register";
@@ -732,6 +745,7 @@ authForm?.addEventListener("submit", async event => {
     if (!response.ok) throw new Error(data.message || "تعذر تسجيل الدخول.");
     authMessage.textContent = "تم " + (authMode === "register" ? "إنشاء الحساب" : "تسجيل الدخول") + " بنجاح.";
     document.querySelector("#login").textContent = data.user?.display_name || "حسابي";
+    setOwnerNavigationVisible(data.user?.role === "owner");
     setTimeout(() => authDialog?.close(), 900);
   } catch (error) {
     authMessage.textContent = error.message || "صار خطأ. جرّب مرة ثانية.";
