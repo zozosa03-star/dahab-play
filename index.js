@@ -197,6 +197,7 @@ async function requireDeveloper(request, env) {
 }
 
 async function uploadDeveloperApp(request, env) {
+  if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
   const uid = await requireDeveloper(request, env);
   if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب مطوّر مفعّل." }, 401);
   const storage = getAppFiles(env);
@@ -260,6 +261,34 @@ async function uploadDeveloperApp(request, env) {
     app: { id, name, status: "pending_review" },
     message: "وصل التطبيق للمراجعة. لن يظهر للتحميل قبل موافقة الإدارة."
   }, 201);
+}
+
+async function submitDeveloperUpdate(request, env, appId) {
+  if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+  const uid = await requireDeveloper(request, env);
+  if (!uid) return json({ error: "unauthorized" }, 401);
+  if (!env.DB) return json({ error: "database_unavailable" }, 503);
+  const storage = getAppFiles(env);
+  if (!storage?.put || !storage?.delete) return json({ error: "storage_not_configured", message: "التخزين السحابي غير مضبوط." }, 503);
+  const app = await env.DB.prepare("SELECT id,developer_uid,status,version FROM apps WHERE id=? LIMIT 1").bind(appId).first();
+  if (!app || app.developer_uid !== uid) return json({ error: "not_found" }, 404);
+  if (app.status !== "approved") return json({ error: "app_not_published", message: "يمكن إرسال تحديث بعد نشر التطبيق الحالي." }, 409);
+  let form;
+  try { form = await request.formData(); } catch { return json({ error: "invalid_form" }, 400); }
+  const version = cleanText(form.get("version"), 40), file = form.get("apk");
+  if (!version || version === app.version) return json({ error: "invalid_version", message: "أدخل رقم إصدار جديداً ومختلفاً." }, 400);
+  if (!file || typeof file.arrayBuffer !== "function" || !String(file.name || "").toLowerCase().endsWith(".apk") || !file.size || file.size > MAX_APK_BYTES) return json({ error: "invalid_apk", message: "ارفع ملف APK صالحاً لا يتجاوز 100 ميغابايت." }, 400);
+  const bytes = await file.arrayBuffer(), sig = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
+  if (sig.length < 4 || sig[0] !== 0x50 || sig[1] !== 0x4b || sig[2] !== 0x03 || sig[3] !== 0x04) return json({ error: "invalid_apk_signature", message: "الملف لا يبدو كحزمة APK صالحة." }, 400);
+  const id = crypto.randomUUID(), objectKey = "updates/" + id + ".apk";
+  try {
+    await storage.put(objectKey, bytes, { httpMetadata: { contentType: "application/vnd.android.package-archive" }, customMetadata: { appId, updateId: id, developerUid: uid } });
+    await env.DB.prepare("INSERT INTO app_updates (id,app_id,developer_uid,version,object_key,status) VALUES (?,?,?,?,?,'pending_review')").bind(id, appId, uid, version, objectKey).run();
+    return json({ ok: true, message: "وصل التحديث للمراجعة. سيبقى الإصدار الحالي متاحاً حتى موافقة الإدارة." }, 201);
+  } catch {
+    try { await storage.delete(objectKey); } catch {}
+    return json({ error: "update_upload_failed", message: "تعذر حفظ التحديث في التخزين السحابي." }, 500);
+  }
 }
 
 async function downloadApprovedApp(appId, env) {
@@ -427,6 +456,19 @@ export default {
     if (url.pathname === "/api/developer/apps" && request.method === "POST") {
       return uploadDeveloperApp(request, env);
     }
+    const developerUpdateMatch = url.pathname.match(/^\/api\/developer\/apps\/([0-9a-f-]{36})\/updates$/i);
+    if (developerUpdateMatch && request.method === "POST") {
+      return submitDeveloperUpdate(request, env, developerUpdateMatch[1]);
+    }
+    if (url.pathname === "/api/developer/apps" && request.method === "GET") {
+      const uid = await requireDeveloper(request, env);
+      if (!uid) return json({ error: "unauthorized" }, 401);
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      try {
+        const { results } = await env.DB.prepare("SELECT id,name,version,status,created_at FROM apps WHERE developer_uid=? ORDER BY created_at DESC LIMIT 100").bind(uid).all();
+        return json({ apps: results || [] });
+      } catch { return json({ error: "database_error" }, 500); }
+    }
 
     const downloadMatch = url.pathname.match(/^\/api\/apps\/([^/]+)\/download$/);
     if (downloadMatch && request.method === "GET") {
@@ -566,6 +608,39 @@ export default {
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "suspended" ? "app_suspended" : "app_reactivated", "app", appId, "{}").run();
           return json({ ok: true, message: status === "suspended" ? "تم إيقاف التطبيق." : "تم إعادة نشر التطبيق." });
         } catch { return json({ error: "status_update_failed" }, 500); }
+      }
+
+      if (url.pathname === "/api/owner/updates" && request.method === "GET") {
+        const status = cleanText(url.searchParams.get("status"), 24) || "pending_review";
+        if (!["pending_review", "approved", "rejected"].includes(status)) return json({ error: "invalid_status" }, 400);
+        try {
+          const { results } = await env.DB.prepare("SELECT u.id,u.app_id,u.version,u.status,u.created_at,a.name AS app_name,a.version AS current_version,a.developer_uid FROM app_updates u JOIN apps a ON a.id=u.app_id WHERE u.status=? ORDER BY u.created_at ASC LIMIT 100").bind(status).all();
+          return json({ updates: results || [] });
+        } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0003 أولاً." }, 500); }
+      }
+
+      const updateReview = url.pathname.match(/^\/api\/owner\/updates\/([0-9a-f-]{36})\/review$/i);
+      if (updateReview && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const status = body?.status, updateId = updateReview[1];
+        if (!["approved", "rejected"].includes(status)) return json({ error: "invalid_status" }, 400);
+        const storage = getAppFiles(env);
+        try {
+          const update = await env.DB.prepare("SELECT id,app_id,version,object_key,status FROM app_updates WHERE id=? LIMIT 1").bind(updateId).first();
+          if (!update || update.status !== "pending_review") return json({ error: "not_pending" }, 409);
+          if (status === "approved") {
+            if (!storage?.head || !(await storage.head(update.object_key))) return json({ error: "file_not_found", message: "ملف التحديث غير موجود في التخزين." }, 409);
+            const app = await env.DB.prepare("SELECT object_key FROM apps WHERE id=?").bind(update.app_id).first();
+            await env.DB.prepare("UPDATE apps SET object_key=?,version=?,status='approved',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(update.object_key, update.version, update.app_id).run();
+            await env.DB.prepare("UPDATE app_updates SET status='approved',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending_review'").bind(uid, updateId).run();
+            if (app?.object_key && app.object_key !== update.object_key && storage?.delete) { try { await storage.delete(app.object_key); } catch {} }
+          } else {
+            await env.DB.prepare("UPDATE app_updates SET status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending_review'").bind(uid, updateId).run();
+            if (storage?.delete) { try { await storage.delete(update.object_key); } catch {} }
+          }
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "app_update_approved" : "app_update_rejected", "app_update", updateId, JSON.stringify({ app_id: update.app_id, version: update.version })).run();
+          return json({ ok: true, message: status === "approved" ? "تم اعتماد التحديث ونشر الإصدار الجديد." : "تم رفض التحديث." });
+        } catch { return json({ error: "update_review_failed", message: "تعذرت معالجة التحديث." }, 500); }
       }
 
       if (url.pathname === "/api/owner/ads" && request.method === "GET") {
