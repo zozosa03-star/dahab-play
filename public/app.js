@@ -386,7 +386,17 @@ async function loadApps() {
       "Mimo": "https://play-lh.googleusercontent.com/L6b68qSB3yeqDkTd9cmBvImYgPmn4bHujX75G-3mdXgeXi6ZAzaUPkKD-bvj3_HNOVpaRRymixZQ0-22xLra=w240-h480",
       "Brilliant": "https://play-lh.googleusercontent.com/qAcKXgdsb6BHXFA0tWsmSzbRyFzmScdscuDvUsYtn_eFIWFmuPCTkK1X-ok-LqO2B_OQqK5xcKCjIBv_9fm2Lw=w240-h480",
       "NASA": "https://play-lh.googleusercontent.com/oVqYAwNGdMPQGtooDs4bo-pJXrfxcO0nel9PT24KS_1PqIzYZRrBgWpQh8iyMuY_XUxjfDG7-dJUlsQwXsy88A=w240-h480",
-      "TED": "https://play-lh.googleusercontent.com/GJTrpzrJltWBGETh1PBR2pboFGh-Y3Av0oMBPZoiULNS5FQRQgyuvGaOI9HMC1dD158cErAo_ttF9e8_JQMO=w240-h480",
+      "TED": "https://play-lh.googleusercontent.com/GJTrpzrJltWBGETh1PBR2pboFGh-Y3Av0oMBPZoiULNS5FQRQgyuvGaOI9HMC1dD158cErAo_ttF9e8_JQMO=w240-h480",,
+      "Crunchyroll": "https://play-lh.googleusercontent.com/FUEOotGzxEZqItvGGov0YBiOhZBCACxCM6kF37OtpWrCG9H6EyxSeY2G8PDXQGueLxlxtL3Xr0fbkvXaQ67NLg=w240-h480",
+      "Plex": "https://play-lh.googleusercontent.com/0-rSvTIYVEveysANiSS5FITkkD-kpe6TG91nJRy7ht2J0BHlPWXiGaMcDRYUOwTVuZsE4-HyI-qSL0KkNEvQ=w240-h480",
+      "Viki": "https://play-lh.googleusercontent.com/UEsYcM2VWWJOW1GfrzMPVVReav7gf2TKQVYPr_H-rAKc8FPv0DrxVYGAk-4M3aQ_BXrwg0gRaoFK6dT_BOU_tQ=w240-h480",
+      "MX Player": "https://play-lh.googleusercontent.com/pL-FlnQwdyKetEhT_Uzre61MnGKhMgLC7wnV12KgC_wrQbU0UbSkYs4T5fQQWL_QLZZ48fl1mBmN-cNbc1wSZA=w240-h480",
+      "Jumia": "https://play-lh.googleusercontent.com/PAROaShaNTNX1_emCubsT85vYhPFeaWSxEy6RLn_Fg8zg05fQrYS82CUmtpba54EzFhfPI9vPujSmBpx-7jCkg=w240-h480",
+      "IKEA": "https://play-lh.googleusercontent.com/_N3NNenXYjsa8DyXNixRtrCeNmW2p5F5Kk_vSkMUc-TJek2dg9xWGqUwm9OavAqTlAKaY5S2HluK87mKIQL1=w240-h480",
+      "Nike": "https://play-lh.googleusercontent.com/HF1dbeyo0XYM3eMn9O1W41ccasIg8qk565xVTk8IRJR0futX3x2NmiEcw17z-XggxQiGOqm3ogu5iqkXrrhXxA=w240-h480",
+      "adidas": "https://play-lh.googleusercontent.com/nvTUy38MgHtKlsFGe-ZOIy1YmYwN1f2P6raNHmNrrWGW4rXGWY3Mz1Gmvv9ci9LVn-0sI9BwaSj6vrEfL-EA8A=w240-h480",
+      "Komoot": "https://play-lh.googleusercontent.com/IyQKMI6etTvtjEv6pSzQ4TnTlfKWbwT39vQMO4vpBlzQJfGKdA9zZ38sOXtt0yuZbwJBdKoP_RNPZnQiTuaceg=w240-h480",
+      "Fitbit": "https://play-lh.googleusercontent.com/W1N5QAjSPsNwmwLo135MWqTnlCpkULVTVvf4eN_FekTOJ3gV53vi_lhxd3pk8oVXdUuqKPU8SkhA1iRnPzJeng=w240-h480",
     };
     for (const app of socialApps) {
       if (verifiedPlayIcons[app.name]) app.icon_url = verifiedPlayIcons[app.name];
