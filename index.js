@@ -522,13 +522,14 @@ export default {
 
       if (url.pathname === "/api/owner/overview" && request.method === "GET") {
         try {
-          const [apps, pending, updates, ads, users] = await Promise.all([
+          const [apps, pending, ads, users] = await Promise.all([
             env.DB.prepare("SELECT COUNT(*) AS total FROM apps").first(),
             env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE status='pending_review'").first(),
-            env.DB.prepare("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'").first(),
             env.DB.prepare("SELECT COUNT(*) AS total FROM ad_inquiries WHERE status='pending'").first(),
             env.DB.prepare("SELECT COUNT(*) AS total FROM users").first()
           ]);
+          let updates = { total: 0 };
+          try { updates = await env.DB.prepare("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'").first() || updates; } catch {}
           return json({ stats: { apps: apps?.total || 0, pending_apps: pending?.total || 0, pending_updates: updates?.total || 0, pending_ads: ads?.total || 0, users: users?.total || 0 } });
         } catch { return json({ error: "database_error" }, 500); }
       }
