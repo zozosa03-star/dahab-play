@@ -186,3 +186,20 @@ INSERT OR IGNORE INTO bot_faq (id,question,answer,keywords) VALUES
  ('publish','كيف أنشر تطبيقي؟','أنشئ حساب مطوّر، ثم أرسل بيانات التطبيق وملفّه للمراجعة. لن يظهر التطبيق للناس قبل الموافقة عليه.','نشر ارفع أضيف تطبيق مطور'),
  ('safety','هل التطبيقات آمنة؟','تُراجع التطبيقات قبل النشر، لكن لا تثبّت أي ملف إلا إذا كان مصدره موثوقاً وراجع الأذونات المطلوبة.','أمان حماية فيروس موثوق'),
  ('ads','كيف تعمل الإعلانات؟','قد تظهر مساحات إعلانية يديرها مالك المتجر. لا نطلب منك الضغط على الإعلانات لزيادة الأرباح.','إعلانات ربح إعلان');
+
+
+-- Public advertiser inquiries; requests remain pending until reviewed by the owner.
+CREATE TABLE IF NOT EXISTS ad_inquiries (
+  id TEXT PRIMARY KEY,
+  advertiser TEXT NOT NULL,
+  contact TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  target_url TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_by TEXT,
+  reviewed_at TEXT,
+  review_note TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ad_inquiries_status ON ad_inquiries(status, created_at);
