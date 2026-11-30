@@ -177,9 +177,11 @@ async function requireOwner(request, env) {
 function getAppFiles(env) {
   // Keep the injectable binding for tests and local adapters; production uses private Tigris.
   if (env.APP_FILES) return env.APP_FILES;
-  const accessKeyId = env.TIGRIS_ACCESS_KEY_ID;
-  const secretAccessKey = env.TIGRIS_SECRET_ACCESS_KEY;
-  const bucket = env.TIGRIS_BUCKET_NAME;
+  // GitHub/Cloudflare secrets can accidentally contain pasted whitespace.
+  // Normalize only surrounding whitespace; never log credential values.
+  const accessKeyId = String(env.TIGRIS_ACCESS_KEY_ID || "").trim();
+  const secretAccessKey = String(env.TIGRIS_SECRET_ACCESS_KEY || "").trim();
+  const bucket = String(env.TIGRIS_BUCKET_NAME || "").trim();
   if (!accessKeyId || !secretAccessKey || !bucket) return null;
 
   const client = new AwsClient({
