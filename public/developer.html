@@ -13,7 +13,10 @@
 .publish-form input,.publish-form textarea,.publish-form select{width:100%;padding:12px;border-radius:10px;border:1px solid #d8dde3;background:#fff;color:#202124;font:inherit}
 .publish-form button{background:#946812;color:#fff;border:1px solid #946812;font-weight:800}
 #status{min-height:1.5em;line-height:1.7}
-.hint{color:#687078;font-size:13px;line-height:1.7}\n#status{color:#6b5a32}\n.dev-app{padding:12px;border:1px solid #e5e7eb;border-radius:12px;margin:8px 0;background:#fff}\n.dev-app small{color:#687078}
+.hint{color:#687078;font-size:13px;line-height:1.7}
+#status{color:#6b5a32}
+.dev-app{padding:12px;border:1px solid #e5e7eb;border-radius:12px;margin:8px 0;background:#fff}
+.dev-app small{color:#687078}
 </style>
 </head>
 <body>
@@ -108,7 +111,7 @@ async function loadDeveloperApps(){
   const apps=d.apps||[],select=document.querySelector("#update-app-select"),list=document.querySelector("#my-apps");
   select.replaceChildren();apps.filter(a=>a.status==="approved").forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — الإصدار "+(a.version||"؟");select.append(o)});
   list.innerHTML=apps.length?apps.map(a=>'<article class="dev-app"><strong>'+String(a.name).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</strong><br><small>الإصدار: '+String(a.version||"—")+' · الحالة: '+String(a.status)+'</small></article>').join(""):"لم ترفع أي تطبيق بعد.";
-  if(!select.options.length)document.querySelector("#update-form").querySelector("button").disabled=true;
+  document.querySelector("#update-submit").disabled=!select.options.length;
  }catch(e){statusEl.textContent=e.message}
 }
 document.querySelector("#update-form").addEventListener("submit",async e=>{
