@@ -19,9 +19,16 @@ async function loadApps() {
     const q = searchInput?.value.trim() || "";
     if (q) params.set("q", q);
     if (activeCategory) params.set("category", activeCategory);
-    const response = await fetch("/api/apps?" + params.toString());
-    if (!response.ok) throw new Error("API unavailable");
-    const { apps = [] } = await response.json();
+    let apps = [];
+    try {
+      const response = await fetch("/api/apps?" + params.toString());
+      if (response.ok) {
+        const data = await response.json();
+        apps = Array.isArray(data.apps) ? data.apps : [];
+      }
+    } catch {
+      // Keep the built-in catalog visible even when the database/API is offline.
+    }
     const socialApps = [
       { name: "فيسبوك", category: "تواصل", description: "تواصل مع الأصدقاء والعائلة وشارك المنشورات.", version: "رسمي", icon_url: "https://www.facebook.com/images/fb_icon_325x325.png", download_url: "https://play.google.com/store/apps/details?id=com.facebook.katana" },
       { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي", icon_url: "https://telegram.org/img/t_logo.png", download_url: "https://play.google.com/store/apps/details?id=org.telegram.messenger" },
@@ -233,7 +240,8 @@ async function loadApps() {
     );
     const databaseApps = apps.filter(app =>
       !socialApps.some(item => item.name === app.name) &&
-      (!activeCategory || app.category === activeCategory)
+      (!activeCategory || app.category === activeCategory) &&
+      (!query || (String(app.name || "") + " " + String(app.description || "")).toLocaleLowerCase().includes(query))
     );
     const visibleApps = [...curated, ...databaseApps];
     count.textContent = `${visibleApps.length} تطبيق`;
