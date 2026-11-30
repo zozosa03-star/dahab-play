@@ -55,7 +55,7 @@ async function loadApps() {
       { name: "تيك توك", category: "تواصل", description: "مشاهدة وإنشاء مقاطع فيديو قصيرة.", version: "رسمي" },
       { name: "ديسكورد", category: "تواصل", description: "محادثات صوتية ونصية ومجتمعات.", version: "رسمي" },
       { name: "إكس", category: "تواصل", description: "متابعة الأخبار والمنشورات والمحادثات.", version: "رسمي" },
-      { name: "فري فاير", category: "ألعاب", description: "لعبة باتل رويال من Garena.", version: "رسمي - APK مباشر", direct_download_url: "https://ffodownload.freefiremobile.com/?lang=en", download_source: "موقع Garena الرسمي" },
+      { name: "فري فاير", category: "ألعاب", description: "لعبة باتل رويال من Garena.", version: "رسمي - يتطلب التحقق من قناة التوزيع المعتمدة" },
       { name: "كلاش أوف كلانس", category: "ألعاب", description: "ابنِ قريتك ودرّب جيشك وخض المعارك.", version: "رسمي" },
       { name: "كلاش رويال", category: "ألعاب", description: "معارك استراتيجية سريعة بالبطاقات.", version: "رسمي" },
       { name: "روبلوكس", category: "ألعاب", description: "العب تجارب متنوعة واصنع عوالمك.", version: "رسمي" },
@@ -612,7 +612,7 @@ async function openAppDetails(app) {
   const download = document.querySelector("#app-detail-download");
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
   const directUrl = typeof app.direct_download_url === "string" ? app.direct_download_url : "";
-  const allowedDirectHost = /^https:\/\/(?:telegram\.org|ffodownload\.freefiremobile\.com|f\.gbcass\.com)\//i.test(directUrl);
+  const allowedDirectHost = /^https:\/\/(?:telegram\.org|f\.gbcass\.com)\//i.test(directUrl);
   download.innerHTML = hasInternalApk
     ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تنزيل من دهب بلاي</a><p class="link-note">تنزيل مباشر داخل دهب بلاي</p>'
     : allowedDirectHost
