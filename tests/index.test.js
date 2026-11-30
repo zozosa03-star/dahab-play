@@ -201,3 +201,52 @@ test("authentication rejects cross-origin registration", async () => {
   }), { DB: {} });
   assert.equal(response.status, 403);
 });
+
+
+test("developer upload signs requests to the private Tigris bucket", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), method: init.method, headers: new Headers(init.headers) });
+    return new Response(null, { status: init.method === "PUT" ? 200 : 204 });
+  };
+  try {
+    const DB = {
+      prepare(sql) {
+        return { bind(...values) {
+          return {
+            first: async () => ({ uid: "dev-tigris" }),
+            run: async () => ({ success: true, values })
+          };
+        } };
+      }
+    };
+    const form = new FormData();
+    form.set("name", "Tigris Test");
+    form.set("description", "A Tigris storage test");
+    form.set("category", "أدوات");
+    form.set("version", "1.0");
+    form.set("package_name", "com.example.tigris");
+    form.set("apk", new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04])]), "tigris.apk");
+    const response = await worker.fetch(request("/api/developer/apps", {
+      method: "POST",
+      headers: { authorization: "Bearer valid-token" },
+      body: form
+    }), {
+      AUTH_ADAPTER: { verifyIdToken: async () => "dev-tigris" },
+      DB,
+      TIGRIS_ACCESS_KEY_ID: "tid_test_access",
+      TIGRIS_SECRET_ACCESS_KEY: "tsec_test_secret",
+      TIGRIS_BUCKET_NAME: "dahab-play-apks",
+      TIGRIS_ENDPOINT: "https://t3.storage.dev"
+    });
+    assert.equal(response.status, 201);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].url, /^https:\/\/dahab-play-apks\.t3\.storage\.dev\/apps\/[0-9a-f-]+\.apk$/i);
+    assert.equal(calls[0].method, "PUT");
+    assert.equal(calls[0].headers.get("content-type"), "application/vnd.android.package-archive");
+    assert.ok(calls[0].headers.get("authorization")?.startsWith("AWS4-HMAC-SHA256"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
