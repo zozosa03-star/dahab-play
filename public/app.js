@@ -297,9 +297,10 @@ async function loadApps() {
       const iconMarkup = safeIcon
         ? `<img src="${escapeHtml(app.icon_url)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
         : `<span>${escapeHtml(initial)}</span>`;
+      const playStoreUrl = "https://play.google.com/store/search?q=" + encodeURIComponent(app.name || "") + "&c=apps";
       const action = internalDownload
-        ? `<a class="download-btn install-btn" href="${escapeHtml(app.download_url)}">تثبيت</a><span class="link-note">ملف APK مستضاف داخل دهب بلاي</span>`
-        : '<button type="button" class="download-btn install-btn install-unavailable" disabled aria-disabled="true">غير متوفر حالياً</button><span class="link-note unavailable-download">بانتظار رفع ملف APK واعتماده داخل دهب بلاي</span>';
+        ? `<a class="download-btn install-btn" href="${escapeHtml(app.download_url)}">تثبيت من دهب بلاي</a><span class="link-note">ملف APK مستضاف داخل دهب بلاي</span>`
+        : `<a class="download-btn install-btn external-install-btn" href="${escapeHtml(playStoreUrl)}" target="_blank" rel="noopener noreferrer">تنزيل من Google Play</a><span class="link-note">التطبيق غير مستضاف عنا؛ اضغط للانتقال إلى Google Play</span>`;
       const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||""}));
       return `
         <article class="app">
@@ -334,6 +335,14 @@ function setDownloadProgress(card, percent, label) {
   if (status) status.textContent = label || "جاري التنزيل";
   wrap.hidden = false;
 }
+root?.addEventListener("click", event => {
+  const externalLink = event.target.closest("a.external-install-btn");
+  if (!externalLink) return;
+  if (!window.confirm("ملف التطبيق غير متوفر داخل دهب بلاي. هل تريد الانتقال إلى Google Play؟")) {
+    event.preventDefault();
+  }
+});
+
 root?.addEventListener("click", async event => {
   const link = event.target.closest('a.download-btn[href^="/api/apps/"]');
   if (!link) return;
@@ -422,9 +431,11 @@ async function openAppDetails(app) {
     const img = document.createElement("img"); img.src = app.icon_url; img.alt = ""; icon.append(img);
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
-  download.innerHTML = app.download_url && app.download_url.startsWith("/api/apps/")
-    ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تثبيت</a>'
-    : '<button type="button" class="download-btn install-btn install-unavailable" disabled aria-disabled="true">غير متوفر حالياً</button><p class="unavailable-download">ملف APK غير مرفوع أو غير معتمد داخل دهب بلاي بعد.</p>';
+  const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
+  const playStoreUrl = "https://play.google.com/store/search?q=" + encodeURIComponent(app.name || "") + "&c=apps";
+  download.innerHTML = hasInternalApk
+    ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تثبيت من دهب بلاي</a><p class="link-note">ملف APK مستضاف داخل دهب بلاي</p>'
+    : '<a class="download-btn install-btn external-install-btn" href="' + escapeHtml(playStoreUrl) + '" target="_blank" rel="noopener noreferrer">تنزيل من Google Play</a><p class="link-note">التطبيق غير مستضاف عنا؛ سيتم توجيهك إلى Google Play</p>';
   const form = document.querySelector("#app-review-form");
   const loginNote = document.querySelector("#app-review-login-note");
   const message = document.querySelector("#app-review-message");
