@@ -4,6 +4,16 @@ const searchInput = document.querySelector("#search");
 const categories = document.querySelector("#categories");
 const year = document.querySelector("#year");
 let activeCategory = "تواصل";
+const categoryTitle = document.querySelector("#current-category-title");
+const categoryLabels = {"تواصل":"التواصل","ألعاب":"الألعاب","أدوات":"الأدوات","تعليم":"التعليم","تعديل":"التعديل","ترفيه":"الترفيه","كتب":"الكتب","تسوق":"التسوق","خدمات":"الخدمات","سفر":"السفر","رياضة":"الرياضة"};
+function syncCategoryUI() {
+  if (categoryTitle) categoryTitle.textContent = "تطبيقات " + (categoryLabels[activeCategory] || activeCategory);
+  categories?.querySelectorAll("button[data-category]").forEach(button => {
+    const selected = button.dataset.category === activeCategory;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+}
 
 if (year) year.textContent = new Date().getFullYear();
 
@@ -14,6 +24,7 @@ function escapeHtml(value) {
 }
 
 async function loadApps() {
+  syncCategoryUI();
   try {
     const params = new URLSearchParams();
     const q = searchInput?.value.trim() || "";
@@ -391,7 +402,7 @@ categories?.addEventListener("click", event => {
   const button = event.target.closest("button[data-category]");
   if (!button) return;
   activeCategory = button.dataset.category || "";
-  categories.querySelectorAll("button").forEach(item => item.classList.toggle("active", item === button));
+  syncCategoryUI();
   loadApps();
 });
 
@@ -674,6 +685,7 @@ const advertiseForm = document.querySelector("#advertise-form");
 const advertiseMessage = document.querySelector("#advertise-message");
 const advertiseSubmit = document.querySelector("#advertise-submit");
 document.querySelector("#advertise-open")?.addEventListener("click", () => advertiseDialog?.showModal());
+document.querySelector("#advertise-open-bottom")?.addEventListener("click", () => advertiseDialog?.showModal());
 document.querySelector("#advertise-cancel")?.addEventListener("click", () => advertiseDialog?.close());
 advertiseForm?.addEventListener("submit", async event => {
   event.preventDefault();
