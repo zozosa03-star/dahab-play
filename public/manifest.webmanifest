@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "دهب بلاي | Dahab Play",
+  "short_name": "دهب بلاي",
+  "description": "متجر عربي لاكتشاف التطبيقات والألعاب وتنزيلها.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#11110f",
+  "theme_color": "#11110f",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
