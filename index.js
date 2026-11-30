@@ -474,60 +474,143 @@ export default {
 
     if (url.pathname.startsWith("/api/owner/")) {
       const uid = await requireOwner(request, env);
-      if (!uid) return json({ error: "unauthorized" }, 401);
+      if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/overview" && request.method === "GET") {
+        try {
+          const [apps, pending, ads, users] = await Promise.all([
+            env.DB.prepare("SELECT COUNT(*) AS total FROM apps").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE status='pending_review'").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM ad_inquiries WHERE status='pending'").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM users").first()
+          ]);
+          return json({ stats: { apps: apps?.total || 0, pending_apps: pending?.total || 0, pending_ads: ads?.total || 0, users: users?.total || 0 } });
+        } catch { return json({ error: "database_error" }, 500); }
+      }
 
       if (url.pathname === "/api/owner/apps" && request.method === "GET") {
         const status = cleanText(url.searchParams.get("status"), 24) || "pending_review";
-        if (!["pending_review", "approved", "rejected", "suspended"].includes(status)) {
-          return json({ error: "invalid_status" }, 400);
-        }
+        if (!["all", "pending_review", "approved", "rejected", "suspended"].includes(status)) return json({ error: "invalid_status" }, 400);
         try {
-          const { results } = await env.DB.prepare(
-            "SELECT id,name,description,category,version,package_name,developer_uid,status,created_at FROM apps WHERE status=? ORDER BY created_at ASC LIMIT 100"
-          ).bind(status).all();
+          const { results } = await env.DB.prepare("SELECT id,name,description,category,version,package_name,developer_uid,status,created_at,downloads FROM apps WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 200").bind(status, status).all();
           return json({ apps: results || [] });
+        } catch { return json({ error: "database_error" }, 500); }
+      }
+
+      if (url.pathname === "/api/owner/apps" && request.method === "POST") {
+        const storage = getAppFiles(env);
+        if (!storage?.put || !storage?.delete) return json({ error: "storage_not_configured", message: "التخزين السحابي Tigris غير مضبوط." }, 503);
+        let form;
+        try { form = await request.formData(); } catch { return json({ error: "invalid_form" }, 400); }
+        const name = cleanText(form.get("name"), 80);
+        const description = cleanText(form.get("description"), 1000);
+        const category = cleanText(form.get("category"), 40) || "أخرى";
+        const version = cleanText(form.get("version"), 40);
+        const packageName = cleanText(form.get("package_name"), 160);
+        const file = form.get("apk");
+        if (name.length < 2 || !version || !PACKAGE_NAME.test(packageName)) return json({ error: "invalid_metadata", message: "أدخل اسم التطبيق والإصدار واسم الحزمة بشكل صحيح." }, 400);
+        if (!file || typeof file.arrayBuffer !== "function" || !String(file.name || "").toLowerCase().endsWith(".apk") || !file.size || file.size > MAX_APK_BYTES) return json({ error: "invalid_apk", message: "اختر ملف APK صالحاً لا يتجاوز 100 ميغابايت." }, 400);
+        const bytes = await file.arrayBuffer();
+        const sig = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
+        if (sig.length < 4 || sig[0] !== 0x50 || sig[1] !== 0x4b || sig[2] !== 0x03 || sig[3] !== 0x04) return json({ error: "invalid_apk_signature", message: "الملف لا يبدو كحزمة APK صالحة." }, 400);
+        const id = crypto.randomUUID();
+        const objectKey = "apps/" + id + ".apk";
+        try {
+          await storage.put(objectKey, bytes, { httpMetadata: { contentType: "application/vnd.android.package-archive" }, customMetadata: { appId: id, ownerUid: uid } });
+          await env.DB.prepare("INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,status) VALUES (?,?,?,?,?,?,?,?, 'approved')").bind(id, uid, name, description, category, version, packageName, objectKey).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, "owner_app_published", "app", id, JSON.stringify({ version, package_name: packageName })).run();
+          return json({ ok: true, app: { id, name, version, status: "approved" }, message: "تم رفع التطبيق ونشره من حساب المالك." }, 201);
         } catch {
-          return json({ error: "database_error" }, 500);
+          try { await storage.delete(objectKey); } catch {}
+          return json({ error: "owner_upload_failed", message: "تعذر حفظ التطبيق. تحقق من إعدادات قاعدة البيانات والتخزين." }, 500);
         }
       }
 
       const reviewMatch = url.pathname.match(/^\/api\/owner\/apps\/([0-9a-f-]{36})\/review$/i);
       if (reviewMatch && request.method === "POST") {
-        let body;
-        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         const status = body?.status;
         const note = cleanText(body?.note, 500);
-        if (!["approved", "rejected"].includes(status)) {
-          return json({ error: "invalid_review_status", message: "اختر الموافقة أو الرفض." }, 400);
-        }
         const appId = reviewMatch[1];
+        if (!["approved", "rejected"].includes(status)) return json({ error: "invalid_review_status" }, 400);
         try {
-          const app = await env.DB.prepare(
-            "SELECT id,name,object_key,status FROM apps WHERE id=? LIMIT 1"
-          ).bind(appId).first();
+          const app = await env.DB.prepare("SELECT id,name,object_key,status FROM apps WHERE id=? LIMIT 1").bind(appId).first();
           if (!app) return json({ error: "not_found" }, 404);
-          if (app.status !== "pending_review") {
-            return json({ error: "not_pending", message: "هذا التطبيق ليس بانتظار المراجعة." }, 409);
-          }
+          if (app.status !== "pending_review") return json({ error: "not_pending", message: "هذا التطبيق ليس بانتظار المراجعة." }, 409);
           if (status === "approved") {
             const storage = getAppFiles(env);
-            if (!app.object_key || !storage?.head) {
-              return json({ error: "storage_unavailable", message: "لا يمكن الموافقة قبل التأكد من وجود ملف التطبيق في Tigris." }, 503);
-            }
-            const stored = await storage.head(app.object_key);
-            if (!stored) return json({ error: "file_not_found", message: "ملف APK غير موجود في مساحة التخزين." }, 409);
+            if (!app.object_key || !storage?.head || !(await storage.head(app.object_key))) return json({ error: "file_not_found", message: "ملف APK غير موجود في التخزين السحابي." }, 409);
           }
-          await env.DB.prepare(
-            "UPDATE apps SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending_review'"
-          ).bind(status, appId).run();
-          await env.DB.prepare(
-            "INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)"
-          ).bind(crypto.randomUUID(), uid, status === "approved" ? "app_approved" : "app_rejected", "app", appId, JSON.stringify({ note })).run();
-          return json({ ok: true, app: { id: appId, name: app.name, status }, message: status === "approved" ? "تمت الموافقة على التطبيق وأصبح مؤهلاً للظهور." : "تم رفض التطبيق." });
-        } catch {
-          return json({ error: "review_failed", message: "تعذرت معالجة المراجعة. تحقق من قاعدة البيانات ثم حاول مجدداً." }, 500);
-        }
+          await env.DB.prepare("UPDATE apps SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending_review'").bind(status, appId).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "app_approved" : "app_rejected", "app", appId, JSON.stringify({ note })).run();
+          return json({ ok: true, app: { id: appId, name: app.name, status }, message: status === "approved" ? "تمت الموافقة ونشر التطبيق." : "تم رفض التطبيق." });
+        } catch { return json({ error: "review_failed", message: "تعذرت معالجة المراجعة." }, 500); }
+      }
+
+      const statusMatch = url.pathname.match(/^\/api\/owner\/apps\/([0-9a-f-]{36})\/status$/i);
+      if (statusMatch && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const status = body?.status;
+        const appId = statusMatch[1];
+        if (!["approved", "suspended"].includes(status)) return json({ error: "invalid_status" }, 400);
+        try {
+          const app = await env.DB.prepare("SELECT id,object_key FROM apps WHERE id=? LIMIT 1").bind(appId).first();
+          if (!app) return json({ error: "not_found" }, 404);
+          if (status === "approved") {
+            const storage = getAppFiles(env);
+            if (!app.object_key || !storage?.head || !(await storage.head(app.object_key))) return json({ error: "file_not_found" }, 409);
+          }
+          await env.DB.prepare("UPDATE apps SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(status, appId).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "suspended" ? "app_suspended" : "app_reactivated", "app", appId, "{}").run();
+          return json({ ok: true, message: status === "suspended" ? "تم إيقاف التطبيق." : "تم إعادة نشر التطبيق." });
+        } catch { return json({ error: "status_update_failed" }, 500); }
+      }
+
+      if (url.pathname === "/api/owner/ads" && request.method === "GET") {
+        const status = cleanText(url.searchParams.get("status"), 24) || "pending";
+        if (!["pending", "approved", "rejected"].includes(status)) return json({ error: "invalid_status" }, 400);
+        try {
+          const { results } = await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
+          return json({ inquiries: results || [] });
+        } catch { return json({ error: "database_error" }, 500); }
+      }
+
+      const adReview = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/review$/i);
+      if (adReview && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const status = body?.status;
+        if (!["approved", "rejected"].includes(status)) return json({ error: "invalid_status" }, 400);
+        try {
+          const result = await env.DB.prepare("UPDATE ad_inquiries SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(status, uid, adReview[1]).run();
+          if (!result.meta?.changes) return json({ error: "not_pending" }, 409);
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "ad_inquiry_approved" : "ad_inquiry_rejected", "ad_inquiry", adReview[1], "{}").run();
+          return json({ ok: true, message: status === "approved" ? "تم قبول طلب الإعلان مبدئياً." : "تم رفض طلب الإعلان." });
+        } catch { return json({ error: "ad_review_failed" }, 500); }
+      }
+
+      if (url.pathname === "/api/owner/users" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare("SELECT u.uid,u.display_name,u.role,u.status,u.created_at,a.email FROM users u LEFT JOIN auth_accounts a ON a.uid=u.uid ORDER BY u.created_at DESC LIMIT 200").all();
+          return json({ users: results || [] });
+        } catch { return json({ error: "database_error" }, 500); }
+      }
+
+      const userStatus = url.pathname.match(/^\/api\/owner\/users\/([0-9a-f-]{36})\/status$/i);
+      if (userStatus && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const status = body?.status;
+        const targetUid = userStatus[1];
+        if (!["active", "suspended"].includes(status) || targetUid === uid) return json({ error: "invalid_status" }, 400);
+        try {
+          const target = await env.DB.prepare("SELECT role FROM users WHERE uid=?").bind(targetUid).first();
+          if (!target || target.role === "owner") return json({ error: "not_allowed" }, 403);
+          await env.DB.prepare("UPDATE users SET status=? WHERE uid=?").bind(status, targetUid).run();
+          if (status === "suspended") await env.DB.prepare("DELETE FROM auth_sessions WHERE uid=?").bind(targetUid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "suspended" ? "user_suspended" : "user_reactivated", "user", targetUid, "{}").run();
+          return json({ ok: true, message: status === "suspended" ? "تم إيقاف الحساب." : "تم تفعيل الحساب." });
+        } catch { return json({ error: "user_update_failed" }, 500); }
       }
 
       return json({ error: "not_found" }, 404);
