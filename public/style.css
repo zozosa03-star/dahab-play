@@ -197,6 +197,7 @@ html,body{background:#fff!important;color:#202124!important}
 .store-menu{position:absolute;inset:0 auto 0 0;width:min(330px,88vw);overflow:auto;background:#fff;color:#202124;padding:18px;box-shadow:12px 0 40px #0002;display:flex;flex-direction:column;gap:7px}
 .menu-heading{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #eceff2;margin-bottom:8px;color:#805a10}.menu-heading button{font-size:22px}
 .menu-link{display:block;width:100%;padding:12px 14px;text-align:right;text-decoration:none;border:1px solid transparent;border-radius:10px;background:#fff;color:#30343a;font:inherit}
+.menu-link[hidden]{display:none!important}
 .menu-link:hover,.menu-link.active{background:#fff8e8;border-color:#eadbb8;color:#805a10}
 .bottom-nav{position:fixed;z-index:12;bottom:0;inset-inline:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px max(10px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e8ebef;box-shadow:0 -6px 24px #1720330d}
 .bottom-nav .view-button{min-height:44px;border-radius:10px;padding:8px 4px;text-align:center;font-size:13px}
