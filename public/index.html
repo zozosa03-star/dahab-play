@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="دهب بلاي">
   <meta name="description" content="دهب بلاي متجر تطبيقات مستقل بواجهة عربية وتنزيلات APK موثوقة.">
   <title>دهب بلاي | Dahab Play</title>
-  <link rel="stylesheet" href="/style.css?v=20261130-12">
+  <link rel="stylesheet" href="/style.css?v=20261130-13">
 </head>
 <body>
-<header class="top"><div class="brand">✦ دهب بلاي</div><input id="search" type="search" placeholder="ابحث عن تطبيق أو لعبة..." aria-label="البحث عن تطبيق"><button id="login" type="button">تسجيل الدخول</button><button id="install-app" type="button">ثبّت دهب بلاي</button><a class="download-btn" href="/developer.html">انشر تطبيقك</a></header>
-<div class="store-layout"><aside class="store-sidebar"><div class="sidebar-title">القائمة</div><button class="view-button active" type="button" data-view="home">الرئيسية</button><button class="view-button" type="button" data-view="library">مكتبتي</button><button class="view-button" type="button" data-view="updates">التحديثات</button><div class="sidebar-title">الأقسام</div><nav class="cats" id="categories" aria-label="أقسام التطبيقات"><button class="active" data-category="تواصل" aria-pressed="true">تواصل</button><button data-category="ألعاب" aria-pressed="false">ألعاب</button><button data-category="أدوات" aria-pressed="false">أدوات</button><button data-category="تعليم" aria-pressed="false">تعليم</button><button data-category="تعديل" aria-pressed="false">تعديل</button><button data-category="ترفيه" aria-pressed="false">ترفيه</button><button data-category="كتب" aria-pressed="false">كتب</button><button data-category="تسوق" aria-pressed="false">تسوق</button><button data-category="خدمات" aria-pressed="false">خدمات</button><button data-category="سفر" aria-pressed="false">سفر</button><button data-category="رياضة" aria-pressed="false">رياضة</button></nav></aside><div class="store-content">
-<main>
+<header class="top"><button id="menu-toggle" class="menu-toggle" type="button" aria-controls="store-menu" aria-expanded="false" aria-label="فتح القائمة">☰</button><div class="brand">✦ دهب بلاي</div><input id="search" type="search" placeholder="ابحث عن تطبيق أو لعبة..." aria-label="البحث عن تطبيق"><button id="install-app" type="button">ثبّت دهب بلاي</button><a class="download-btn" href="/developer.html">انشر تطبيقك</a></header>
+<div class="menu-backdrop" id="menu-backdrop" hidden><aside class="store-menu" id="store-menu" aria-label="القائمة الرئيسية"><div class="menu-heading"><strong>قائمة دهب بلاي</strong><button id="menu-close" type="button" aria-label="إغلاق القائمة">×</button></div><button id="login" class="menu-link" type="button">الحساب / تسجيل الدخول</button><button class="menu-link view-button" type="button" data-view="library">مكتبتي</button><button class="menu-link view-button" type="button" data-view="updates">التحديثات</button><button class="menu-link view-button" type="button" data-view="points">النقاط</button><a class="menu-link" href="#banner-top">الإعلانات وطلب إعلان</a><a class="menu-link" data-owner-only hidden href="/admin.html">الإدارة</a><a class="menu-link" href="/developer.html">المطورون</a><a class="menu-link" href="/terms.html">الشروط والأحكام</a><a class="menu-link" href="/privacy.html">سياسة الخصوصية</a><a class="menu-link" href="/rights.html">الملكية الفكرية</a><a class="menu-link" href="/licenses.html">التراخيص ومصادر التطبيقات</a><a class="menu-link" href="/contact.html">مراسلة الإدارة</a><a class="menu-link" href="#settings">الإعدادات</a></aside></div><div class="store-layout"><div class="store-content">
+<main><nav class="cats category-tabs" id="categories" aria-label="أقسام التطبيقات"><button class="active" data-category="تواصل" aria-pressed="true">تواصل</button><button data-category="ألعاب" aria-pressed="false">ألعاب</button><button data-category="أدوات" aria-pressed="false">أدوات</button><button data-category="تعليم" aria-pressed="false">تعليم</button><button data-category="تعديل" aria-pressed="false">تعديل</button><button data-category="ترفيه" aria-pressed="false">ترفيه</button><button data-category="كتب" aria-pressed="false">كتب</button><button data-category="تسوق" aria-pressed="false">تسوق</button><button data-category="خدمات" aria-pressed="false">خدمات</button><button data-category="سفر" aria-pressed="false">سفر</button><button data-category="رياضة" aria-pressed="false">رياضة</button></nav>
 <section class="hero"><div><small>متجرك المستقل للتطبيقات والألعاب</small><h1>كل تطبيقاتك بمكان واحد</h1><p>ابحث واكتشف داخل دهب بلاي. ننشر روابط التنزيل فقط بعد توفير ملف APK والتحقق منه.</p></div><div class="coin">D</div></section>
 <section class="network-ad-slot" id="adsterra-top" aria-label="إعلان الناشر"><small>إعلان الناشر</small><script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/0884557947fee2bb89c42cfe51de4b93"></script><div id="container-0884557947fee2bb89c42cfe51de4b93"></div></section>
 <section class="banner-slot" id="banner-top" aria-label="مساحة بنر إعلاني"><span>مساحة بنر إعلاني — أضف محتواك هنا</span><button id="advertise-open" type="button">اطلب إعلانك</button></section>
@@ -35,8 +35,10 @@
 <section id="apps" class="apps"><article class="empty">عم نحمل التطبيقات...</article></section>
 <section id="library-panel" class="view-panel" hidden><div class="section-head"><h2>مكتبتي</h2><span id="library-count">0 تطبيق</span></div><p class="panel-note">التطبيقات التي تحفظها هنا ضمن حساب المتصفح.</p><div id="library-apps" class="apps"><article class="empty">لم تحفظ أي تطبيق بعد.</article></div></section>
 <section id="updates-panel" class="view-panel" hidden><div class="section-head"><h2>تحديثات التطبيقات</h2></div><p class="panel-note">سنقارن إصدارات التطبيقات التي حفظتها في مكتبتك. فحص التطبيقات المثبتة فعلياً على الهاتف يحتاج تطبيق دهب بلاي المرافق لنظام أندرويد وإذن منك.</p><div id="updates-apps" class="apps"><article class="empty">لا توجد تحديثات محفوظة حالياً.</article></div></section>
+<section id="points-panel" class="view-panel" hidden><div class="section-head"><h2>نقاط دهب</h2></div><p class="panel-note">تُضاف نقطتان فقط بعد اكتمال تنزيل ملف APK حقيقي بنجاح والتحقق من العملية. الضغط على زر التنزيل وحده لا يمنح نقاطاً.</p><p class="panel-note">رصيد النقاط وسجلّها سيظهران بعد ربط لوحة الحساب بواجهة النقاط الآمنة.</p></section>
 <section class="banner-slot" id="banner-bottom" aria-label="مساحة بنر إعلاني"><span>مساحة بنر إعلاني — أعلن عن تطبيقك أو خدمتك</span><button id="advertise-open-bottom" type="button">اطلب إعلانك</button></section>
 </main></div></div>
+<nav class="bottom-nav" aria-label="التنقل الرئيسي"><button class="view-button active" type="button" data-view="home">الرئيسية</button><button class="view-button" type="button" data-view="library">المكتبة</button><button class="view-button" type="button" data-view="updates">التحديثات</button><button class="view-button" type="button" data-view="points">النقاط</button></nav>
 
 <dialog id="app-detail-dialog" aria-labelledby="app-detail-title">
   <div class="app-detail-content">
@@ -83,7 +85,7 @@
   <form id="chat-form" class="chat-form"><input id="chat-input" maxlength="1000" placeholder="اكتب سؤالك..." autocomplete="off" aria-label="رسالتك"><button type="submit">إرسال</button></form>
 </section>
 <button id="bot-open" class="bot-open" type="button" aria-controls="assistant" aria-expanded="false">✦ اسأل دهب</button>
-<footer><strong>دهب بلاي © <span id="year"></span> — جميع الحقوق محفوظة</strong><br><span>المطوّر ومالك المشروع: raaddeeb · GitHub: zozosa03-star</span><br><a href="/rights.html">الملكية الفكرية وحقوق النشر</a> · <a href="/admin.html">لوحة الإدارة</a></footer>
+<footer><strong>دهب بلاي © <span id="year"></span> — جميع الحقوق محفوظة</strong><br><span>المطوّر ومالك المشروع: raaddeeb · GitHub: zozosa03-star</span><br><a href="/terms.html">الشروط</a> · <a href="/privacy.html">الخصوصية</a> · <a href="/rights.html">الملكية الفكرية</a> · <a href="/licenses.html">التراخيص</a> · <a href="/contact.html">مراسلة الإدارة</a> · <a data-owner-only hidden href="/admin.html">لوحة الإدارة</a></footer>
 <script>
   let installPrompt = null;
   const installButton = document.getElementById("install-app");
@@ -104,5 +106,5 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {}));
   }
 </script>
-<script src="/app.js?v=20261130-44"></script>
+<script src="/app.js?v=20261130-45"></script>
 </body></html>
