@@ -276,7 +276,9 @@ async function loadApps() {
       String(a.category || "").localeCompare(String(b.category || ""), "ar") ||
       String(a.name || "").localeCompare(String(b.name || ""), "ar")
     );
+    window.dahabCatalog = visibleApps;
     count.textContent = `${visibleApps.length} تطبيق`;
+    renderLibrary();
     root.innerHTML = visibleApps.length ? visibleApps.map(app => {
       const internalDownload = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
       const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
@@ -299,7 +301,7 @@ async function loadApps() {
           </div>
           <p class="app-description">${escapeHtml(app.description || "لا يوجد وصف بعد")}</p>
           <div class="meta app-meta">الإصدار: ${escapeHtml(app.version || "—")} · التنزيلات: ${(Number(app.downloads) || 0)} · التقييم: ${(app.rating || "—")}</div>
-          <div class="app-actions"><button type="button" class="details-btn" data-app="${appPayload}">التفاصيل والتقييمات</button>${action}<div class="download-progress" hidden><div class="progress-ring"><span class="progress-value">0%</span></div><span class="progress-status">جاري التنزيل</span></div></div>
+          <div class="app-actions"><button type="button" class="details-btn" data-app="${appPayload}">التفاصيل والتقييمات</button><button type="button" class="save-app-btn" data-save-app="${appPayload}">أضف إلى مكتبتي</button>${action}<div class="download-progress" hidden><div class="progress-ring"><span class="progress-value">0%</span></div><span class="progress-status">جاري التنزيل</span></div></div>
         </article>`;
     }).join("") : '<article class="empty">ما في تطبيقات منشورة بهالقسم حالياً.</article>';
   } catch {
@@ -592,6 +594,76 @@ chatForm?.addEventListener("submit", async event => {
     chatInput.focus();
   }
 });
+
+
+const LIBRARY_KEY = "dahab-play-library-v1";
+function readLibrary() {
+  try {
+    const value = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
+function writeLibrary(items) {
+  try { localStorage.setItem(LIBRARY_KEY, JSON.stringify(items)); } catch {}
+}
+function renderLibrary() {
+  const saved = readLibrary();
+  const catalog = Array.isArray(window.dahabCatalog) ? window.dahabCatalog : [];
+  const libraryRoot = document.querySelector("#library-apps");
+  const updatesRoot = document.querySelector("#updates-apps");
+  const libraryCount = document.querySelector("#library-count");
+  if (libraryCount) libraryCount.textContent = saved.length + " تطبيق";
+  const rows = saved.map(item => {
+    const latest = catalog.find(app => (item.id && app.id === item.id) || app.name === item.name);
+    return {item,latest,hasUpdate:!!(latest && latest.version && item.version && latest.version !== item.version)};
+  });
+  if (libraryRoot) libraryRoot.innerHTML = rows.length ? rows.map(({item,latest,hasUpdate}) =>
+    '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">نسختك المحفوظة: ' + escapeHtml(item.version || "غير محدد") + '</p>' +
+    (hasUpdate ? '<p class="update-available">يتوفر إصدار أحدث: ' + escapeHtml(latest.version) + '</p>' : '<p class="meta">لا يوجد تحديث معروف لهذا التطبيق ضمن كتالوج المتجر.</p>') +
+    '<button type="button" class="remove-saved-btn" data-remove-app="' + escapeHtml(item.name) + '">إزالة من مكتبتي</button></article>'
+  ).join("") : '<article class="empty">لم تحفظ أي تطبيق بعد. استخدم زر «أضف إلى مكتبتي» من بطاقة التطبيق.</article>';
+  if (updatesRoot) {
+    const updates = rows.filter(row => row.hasUpdate);
+    updatesRoot.innerHTML = updates.length ? updates.map(({item,latest}) =>
+      '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p>الإصدار المحفوظ: ' + escapeHtml(item.version) + '</p><p class="update-available">الإصدار المتوفر في المتجر: ' + escapeHtml(latest.version) + '</p></article>'
+    ).join("") : '<article class="empty">لا توجد تحديثات للتطبيقات المحفوظة حالياً.</article>';
+  }
+}
+root?.addEventListener("click", event => {
+  const saveButton = event.target.closest("button[data-save-app]");
+  const removeButton = event.target.closest("button[data-remove-app]");
+  if (saveButton) {
+    try {
+      const app = JSON.parse(saveButton.dataset.saveApp);
+      const items = readLibrary().filter(item => item.name !== app.name);
+      items.push({id:app.id || "",name:app.name,version:app.version || "",saved_at:new Date().toISOString()});
+      writeLibrary(items);
+      renderLibrary();
+      saveButton.textContent = "أُضيف إلى مكتبتي";
+    } catch {}
+  }
+  if (removeButton) {
+    writeLibrary(readLibrary().filter(item => item.name !== removeButton.dataset.removeApp));
+    renderLibrary();
+  }
+});
+document.querySelectorAll(".view-button[data-view]").forEach(button => {
+  button.addEventListener("click", () => {
+    const view = button.dataset.view;
+    const main = document.querySelector(".store-content main");
+    const library = document.querySelector("#library-panel");
+    const updates = document.querySelector("#updates-panel");
+    if (!main) return;
+    [...main.children].forEach(child => {
+      if (child === library) child.hidden = view !== "library";
+      else if (child === updates) child.hidden = view !== "updates";
+      else child.hidden = view !== "home";
+    });
+    document.querySelectorAll(".view-button").forEach(item => item.classList.toggle("active", item === button));
+    if (view === "library" || view === "updates") renderLibrary();
+  });
+});
+renderLibrary();
 
 loadApps();
 
