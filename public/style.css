@@ -317,3 +317,5 @@ footer{padding:28px 16px calc(28px + env(safe-area-inset-bottom));line-height:2}
  .app-icon{width:43px;height:43px;flex-basis:43px}
  .app{padding:9px}
 }
+
+@media(max-width:760px){.category-tabs{top:112px}}
