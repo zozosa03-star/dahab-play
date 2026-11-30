@@ -8,7 +8,8 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:local": "wrangler d1 execute dahab-play --local --file=./schema.sql",
-    "db:apply": "wrangler d1 execute dahab-play --remote --file=./schema.sql"
+    "db:apply": "wrangler d1 execute dahab-play --remote --file=./schema.sql",
+    "test": "node --test"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
