@@ -3,7 +3,7 @@ const count = document.querySelector("#count");
 const searchInput = document.querySelector("#search");
 const categories = document.querySelector("#categories");
 const year = document.querySelector("#year");
-let activeCategory = "";
+let activeCategory = "تواصل";
 
 if (year) year.textContent = new Date().getFullYear();
 
