@@ -843,20 +843,28 @@ root?.addEventListener("click", event => {
     renderLibrary();
   }
 });
+function closeStoreMenu(){const backdrop=document.querySelector("#menu-backdrop");const toggle=document.querySelector("#menu-toggle");if(backdrop)backdrop.hidden=true;toggle?.setAttribute("aria-expanded","false");}
+document.querySelector("#menu-toggle")?.addEventListener("click",()=>{const backdrop=document.querySelector("#menu-backdrop");if(backdrop)backdrop.hidden=false;document.querySelector("#menu-toggle")?.setAttribute("aria-expanded","true");});
+document.querySelector("#menu-close")?.addEventListener("click",closeStoreMenu);
+document.querySelector("#menu-backdrop")?.addEventListener("click",event=>{if(event.target.id==="menu-backdrop")closeStoreMenu();});
 document.querySelectorAll(".view-button[data-view]").forEach(button => {
   button.addEventListener("click", () => {
     const view = button.dataset.view;
     const main = document.querySelector(".store-content main");
     const library = document.querySelector("#library-panel");
     const updates = document.querySelector("#updates-panel");
+    const points = document.querySelector("#points-panel");
     if (!main) return;
     [...main.children].forEach(child => {
       if (child === library) child.hidden = view !== "library";
       else if (child === updates) child.hidden = view !== "updates";
+      else if (child === points) child.hidden = view !== "points";
       else child.hidden = view !== "home";
     });
-    document.querySelectorAll(".view-button").forEach(item => item.classList.toggle("active", item === button));
+    document.querySelectorAll(".view-button[data-view]").forEach(item => item.classList.toggle("active", item.dataset.view === view));
     if (view === "library" || view === "updates") renderLibrary();
+    closeStoreMenu();
+    window.scrollTo({top:0,behavior:"smooth"});
   });
 });
 renderLibrary();
