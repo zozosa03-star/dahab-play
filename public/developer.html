@@ -47,6 +47,16 @@
 <button type="submit" id="upload-submit">إرسال التطبيق للمراجعة</button>
 </form>
 </section>
+<section class="publish-panel" id="update-panel" hidden>
+<h2>تحديث تطبيق منشور</h2>
+<p class="hint">ارفع إصداراً جديداً لتطبيقك. سيبقى الإصدار الحالي متاحاً حتى موافقة الإدارة.</p>
+<form id="update-form" class="publish-form">
+<label>التطبيق <select name="app_id" id="update-app-select" required></select></label>
+<label>رقم الإصدار الجديد <input name="version" required maxlength="40" placeholder="مثال: 1.1.0"></label>
+<label>ملف APK الجديد <input name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required></label>
+<button type="submit" id="update-submit">إرسال التحديث للمراجعة</button>
+</form></section>
+<section class="publish-panel" id="my-apps-panel" hidden><h2>تطبيقاتي</h2><div id="my-apps"></div></section>
 <p id="status" role="status" aria-live="polite"></p>
 </main>
 <script>
@@ -76,8 +86,8 @@ document.querySelector("#login").addEventListener("click",async()=>{
  try{
   const r=await fetch("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({email:b.email,password:b.password})});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تسجيل الدخول");
-  user=d.user;uploadPanel.hidden=user?.role!=="developer";
-  statusEl.textContent=user?.role==="developer"?"تم تسجيل الدخول. يمكنك رفع تطبيقك.":"هذا الحساب ليس حساب مطوّر.";
+  user=d.user;uploadPanel.hidden=user?.role!=="developer";document.querySelector("#update-panel").hidden=user?.role!=="developer";document.querySelector("#my-apps-panel").hidden=user?.role!=="developer";
+  statusEl.textContent=user?.role==="developer"?"تم تسجيل الدخول. يمكنك رفع تطبيقك.":"هذا الحساب ليس حساب مطوّر.";if(user?.role==="developer")await loadDeveloperApps();
  }catch(err){statusEl.textContent=err.message;}
 });
 document.querySelector("#upload").addEventListener("submit",async e=>{
@@ -88,7 +98,7 @@ document.querySelector("#upload").addEventListener("submit",async e=>{
  try{
   const r=await fetch("/api/developer/apps",{method:"POST",credentials:"same-origin",body:new FormData(form)});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر رفع التطبيق");
-  statusEl.textContent=d.message||"تم إرسال التطبيق للمراجعة.";form.reset();
+  statusEl.textContent=d.message||"تم إرسال التطبيق للمراجعة.";form.reset();await loadDeveloperApps();
  }catch(err){statusEl.textContent=err.message;}
  finally{button.disabled=false;}
 });
