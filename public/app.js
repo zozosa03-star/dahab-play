@@ -298,8 +298,8 @@ async function loadApps() {
         ? `<img src="${escapeHtml(app.icon_url)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
         : `<span>${escapeHtml(initial)}</span>`;
       const action = internalDownload
-        ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a><span class="link-note">ملف APK مستضاف ضمن دهب بلاي</span>`
-        : '<span class="link-note unavailable-download">ملف APK غير متوفر بعد في دهب بلاي</span>';
+        ? `<a class="download-btn install-btn" href="${escapeHtml(app.download_url)}">تثبيت</a><span class="link-note">ملف APK مستضاف داخل دهب بلاي</span>`
+        : '<button type="button" class="download-btn install-btn install-unavailable" disabled aria-disabled="true">غير متوفر حالياً</button><span class="link-note unavailable-download">بانتظار رفع ملف APK واعتماده داخل دهب بلاي</span>';
       const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||""}));
       return `
         <article class="app">
@@ -423,8 +423,8 @@ async function openAppDetails(app) {
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
   download.innerHTML = app.download_url && app.download_url.startsWith("/api/apps/")
-    ? '<a class="download-btn" href="' + escapeHtml(app.download_url) + '">تنزيل من دهب بلاي</a>'
-    : '<span class="unavailable-download">ملف APK غير متوفر حالياً داخل دهب بلاي.</span>';
+    ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تثبيت</a>'
+    : '<button type="button" class="download-btn install-btn install-unavailable" disabled aria-disabled="true">غير متوفر حالياً</button><p class="unavailable-download">ملف APK غير مرفوع أو غير معتمد داخل دهب بلاي بعد.</p>';
   const form = document.querySelector("#app-review-form");
   const loginNote = document.querySelector("#app-review-login-note");
   const message = document.querySelector("#app-review-message");
