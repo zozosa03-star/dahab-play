@@ -19,6 +19,122 @@ async function requireOwner(request, env) {
   return uid;
 }
 
+const MAX_APK_BYTES = 100 * 1024 * 1024;
+const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+$/;
+
+async function requireDeveloper(request, env) {
+  const header = request.headers.get("authorization") || "";
+  if (!header.startsWith("Bearer ") || !env.AUTH_ADAPTER?.verifyIdToken || !env.DB) return null;
+  try {
+    const uid = await env.AUTH_ADAPTER.verifyIdToken(header.slice(7));
+    if (!uid) return null;
+    const user = await env.DB.prepare(
+      "SELECT uid FROM users WHERE uid=? AND role='developer' AND status='active' LIMIT 1"
+    ).bind(uid).first();
+    return user?.uid || null;
+  } catch {
+    return null;
+  }
+}
+
+async function uploadDeveloperApp(request, env) {
+  const uid = await requireDeveloper(request, env);
+  if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب مطوّر مفعّل." }, 401);
+  if (!env.APP_FILES?.put || !env.APP_FILES?.delete) {
+    return json({ error: "storage_not_configured", message: "تخزين ملفات APK غير مربوط بعد. يلزم إعداد مساحة R2 أولاً." }, 503);
+  }
+
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > MAX_APK_BYTES + 1024 * 1024) {
+    return json({ error: "file_too_large", message: "الحد الأقصى لحجم ملف APK هو 100 ميغابايت." }, 413);
+  }
+
+  let form;
+  try {
+    form = await request.formData();
+  } catch {
+    return json({ error: "invalid_form", message: "تعذر قراءة بيانات التطبيق." }, 400);
+  }
+
+  const name = cleanText(form.get("name"), 80);
+  const description = cleanText(form.get("description"), 1000);
+  const category = cleanText(form.get("category"), 40) || "أخرى";
+  const version = cleanText(form.get("version"), 40);
+  const packageName = cleanText(form.get("package_name"), 160);
+  const file = form.get("apk");
+
+  if (name.length < 2 || !version || !PACKAGE_NAME.test(packageName)) {
+    return json({ error: "invalid_metadata", message: "أدخل اسم التطبيق والإصدار واسم الحزمة بصيغة صحيحة." }, 400);
+  }
+  if (!file || typeof file.arrayBuffer !== "function" || !String(file.name || "").toLowerCase().endsWith(".apk")) {
+    return json({ error: "invalid_apk", message: "ارفع ملفاً بامتداد APK فقط." }, 400);
+  }
+  if (!file.size || file.size > MAX_APK_BYTES) {
+    return json({ error: "file_too_large", message: "ملف APK فارغ أو يتجاوز الحد الأقصى 100 ميغابايت." }, 413);
+  }
+
+  const bytes = await file.arrayBuffer();
+  const signature = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
+  if (signature.length < 4 || signature[0] !== 0x50 || signature[1] !== 0x4b ||
+      signature[2] !== 0x03 || signature[3] !== 0x04) {
+    return json({ error: "invalid_apk_signature", message: "الملف لا يبدو كحزمة APK/ZIP صالحة." }, 400);
+  }
+
+  const id = crypto.randomUUID();
+  const objectKey = `apps/${id}.apk`;
+  try {
+    await env.APP_FILES.put(objectKey, bytes, {
+      httpMetadata: { contentType: "application/vnd.android.package-archive" },
+      customMetadata: { appId: id, developerUid: uid }
+    });
+    await env.DB.prepare(
+      "INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,status) VALUES (?,?,?,?,?,?,?,?, 'pending_review')"
+    ).bind(id, uid, name, description, category, version, packageName, objectKey).run();
+  } catch {
+    try { await env.APP_FILES.delete(objectKey); } catch {}
+    return json({ error: "upload_failed", message: "ما قدرنا نحفظ التطبيق. جرّب مرة ثانية لاحقاً." }, 500);
+  }
+
+  return json({
+    ok: true,
+    app: { id, name, status: "pending_review" },
+    message: "وصل التطبيق للمراجعة. لن يظهر للتحميل قبل موافقة الإدارة."
+  }, 201);
+}
+
+async function downloadApprovedApp(appId, env) {
+  if (!/^[0-9a-f-]{36}$/i.test(appId)) return json({ error: "not_found" }, 404);
+  if (!env.DB || !env.APP_FILES?.get) return json({ error: "storage_unavailable" }, 503);
+  let app;
+  try {
+    app = await env.DB.prepare(
+      "SELECT id,name,object_key FROM apps WHERE id=? AND status='approved' LIMIT 1"
+    ).bind(appId).first();
+  } catch {
+    return json({ error: "database_error" }, 500);
+  }
+  if (!app?.object_key) return json({ error: "not_found" }, 404);
+
+  let object;
+  try { object = await env.APP_FILES.get(app.object_key); } catch {}
+  if (!object?.body) return json({ error: "file_not_found" }, 404);
+
+  try {
+    await env.DB.prepare("UPDATE apps SET downloads=downloads+1 WHERE id=? AND status='approved'").bind(appId).run();
+  } catch {
+    // A successful file delivery should not be blocked by a download-counter failure.
+  }
+  const safeName = String(app.name || "application").replace(/[^\\p{L}\\p{N}._-]/gu, "_").slice(0, 80) || "application";
+  return new Response(object.body, {
+    headers: {
+      "content-type": "application/vnd.android.package-archive",
+      "content-disposition": `attachment; filename="${safeName}.apk"`,
+      "cache-control": "public, max-age=3600",
+      "x-content-type-options": "nosniff"
+    }
+  });
+}
+
 async function answerBot(message, env) {
   const lower = message.toLowerCase();
   let faqResults = [];
@@ -103,12 +219,21 @@ export default {
         const q = cleanText(url.searchParams.get("q"), 80);
         const category = cleanText(url.searchParams.get("category"), 60);
         const { results } = await env.DB.prepare(
-          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.downloads,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND (?='' OR a.name LIKE '%' || ? || '%' OR a.description LIKE '%' || ? || '%') GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 100"
+          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND (?='' OR a.name LIKE '%' || ? || '%' OR a.description LIKE '%' || ? || '%') GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 100"
         ).bind(category, category, category, q, q, q).all();
         return json({ apps: results || [] });
       } catch {
         return json({ error: "database_error", message: "قاعدة البيانات غير جاهزة. طبّق ملف schema.sql أولاً." }, 500);
       }
+    }
+
+    if (url.pathname === "/api/developer/apps" && request.method === "POST") {
+      return uploadDeveloperApp(request, env);
+    }
+
+    const downloadMatch = url.pathname.match(/^\\/api\\/apps\\/([^/]+)\\/download$/);
+    if (downloadMatch && request.method === "GET") {
+      return downloadApprovedApp(downloadMatch[1], env);
     }
 
     if (url.pathname === "/api/bot" && request.method === "POST") {
