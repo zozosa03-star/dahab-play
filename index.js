@@ -346,6 +346,33 @@ export default {
       return downloadApprovedApp(downloadMatch[1], env);
     }
 
+    if (url.pathname === "/api/advertising/inquiries" && request.method === "POST") {
+      if (!env.DB) return json({ error: "database_unavailable", message: "الخدمة غير متاحة حالياً." }, 503);
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const advertiser = cleanText(body?.advertiser, 100);
+      const contact = cleanText(body?.contact, 160);
+      const title = cleanText(body?.title, 100);
+      const description = cleanText(body?.description, 700);
+      const targetUrl = cleanText(body?.target_url, 500);
+      if (advertiser.length < 2 || contact.length < 4 || title.length < 3 || description.length < 10) {
+        return json({ error: "invalid_fields", message: "عبّي الاسم ووسيلة التواصل واسم الإعلان ووصفه بشكل صحيح." }, 400);
+      }
+      if (targetUrl) {
+        try { if (new URL(targetUrl).protocol !== "https:") throw new Error("invalid"); }
+        catch { return json({ error: "invalid_url", message: "رابط الإعلان لازم يبدأ بـ https://." }, 400); }
+      }
+      try {
+        const id = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status) VALUES (?,?,?,?,?,?,'pending')")
+          .bind(id, advertiser, contact, title, description, targetUrl || null).run();
+        return json({ ok: true, id, message: "وصل طلبك، وسيتم التواصل معك بعد مراجعته. إرسال الطلب لا يعني قبول الإعلان أو تحصيل أي مبلغ." }, 201);
+      } catch {
+        return json({ error: "save_failed", message: "تعذر حفظ الطلب حالياً. جرّب لاحقاً." }, 500);
+      }
+    }
+
     if (url.pathname === "/api/bot" && request.method === "POST") {
       try {
         const body = await request.json();
