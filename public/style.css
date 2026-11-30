@@ -32,3 +32,108 @@
 .app-actions .external-store{background:#29271f;color:var(--gold)!important;border:1px solid #80652e}
 .link-note{display:block;color:var(--muted);font-size:11px;text-align:center}
 @media(max-width:600px){.apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.app{padding:12px;gap:8px}.app-icon{width:52px;height:52px;flex-basis:52px;border-radius:14px}.app-heading h3{font-size:14px}.app-description{font-size:12px;min-height:48px}.app-meta{font-size:10px}.app-actions .download-btn{padding:9px 6px;font-size:12px}}
+
+
+/* Independent marketplace download states */
+.unavailable-download{display:block;padding:10px 8px;border:1px dashed #62583b;border-radius:10px;color:#c7bfae;background:#211f1a;font-size:12px;text-align:center}
+.app-actions .download-btn{min-height:42px;display:flex!important;align-items:center;justify-content:center}
+.hero p{max-width:620px;line-height:1.9;color:#e1d7c1}
+
+
+/* Circular 1–100% APK download indicator */
+.download-progress{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px;margin-top:8px;border:1px solid #514225;border-radius:12px;background:#211f1a}
+.download-progress[hidden]{display:none}
+.progress-ring{--progress:0%;width:58px;height:58px;flex:0 0 58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--gold) var(--progress),#494332 var(--progress));position:relative}
+.progress-ring:before{content:"";position:absolute;inset:5px;border-radius:50%;background:#211f1a}
+.progress-value{position:relative;z-index:1;color:#ffe3a0;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.progress-status{font-size:12px;color:#e6d7b8}
+.download-btn[aria-disabled="true"]{opacity:.7;pointer-events:none}
+
+/* App details and community reviews */
+.details-btn{width:100%;padding:10px;border:1px solid #80652e;border-radius:10px;background:#29271f;color:var(--gold);font:inherit;font-weight:700;cursor:pointer}
+#app-detail-dialog{width:min(620px,calc(100% - 24px));max-height:88vh;overflow:auto;border:1px solid #67532d;border-radius:18px;background:#1b1a17;color:#f8f5ed;padding:20px}
+#app-detail-dialog::backdrop{background:#000b}
+.app-detail-content{display:grid;gap:12px}
+.dialog-close{justify-self:start;border:1px solid #62583b;border-radius:8px;background:#29271f;color:#f8f5ed;padding:7px 12px}
+.app-detail-heading{display:flex;align-items:center;gap:14px}
+.app-detail-heading h2{margin:0 0 5px}
+#app-detail-description{line-height:1.9;white-space:pre-wrap}
+#app-detail-download .download-btn{display:block;text-align:center}
+.review-list{display:grid;gap:9px}
+.review-item{padding:12px;border:1px solid #494332;border-radius:10px;background:#211f1a}
+.review-item p{margin:7px 0;line-height:1.7;white-space:pre-wrap}
+.review-item small{color:var(--muted)}
+#app-review-form{margin-top:8px}
+#app-review-form select{width:100%;padding:11px;border-radius:9px;background:#24241e;color:#f8f5ed;border:1px solid #62583b;font:inherit}
+#app-detail-dialog hr{width:100%;border:0;border-top:1px solid #494332}
+
+
+/* Dahab Play clean white storefront */
+:root{color-scheme:light;--bg:#fff;--panel:#fff;--gold:#9a6b13;--muted:#687078}
+body{background:#fff;color:#202124}
+.top{background:#ffffffed;border-bottom:1px solid #e7e9ec;box-shadow:0 3px 14px #1720330a}
+.brand,h1{color:#946812}
+input{background:#fff;color:#202124;border:1px solid #d8dde3}
+button{background:#fff;color:#30343a;border:1px solid #d8dde3}
+.cats{background:#fff}
+.cats button.active,.top button{border-color:#d8bd7d;color:#805a10;background:#fffaf0}
+main{background:#fff}
+.hero{background:linear-gradient(120deg,#fffdf7,#f6f8fb);border:1px solid #eadfca;color:#252525}
+.hero p{color:#555f68}
+.hero small,.ad small{color:#687078}
+.coin{box-shadow:0 6px 22px #9a6b1322}
+.ad{border-color:#e5d7b8;color:#805a10;background:#fffdf8}
+.section-head span,.app p,.app .meta{color:#687078}
+.app,.empty{background:#fff;border:1px solid #e4e7eb;box-shadow:0 5px 18px #1720330a}
+.app:hover{border-color:#d4bd8d;box-shadow:0 12px 26px #17203312}
+.app-icon{background:#f5f6f8;border:1px solid #e3e6eb;color:#916712}
+.app-actions .details-btn,.details-btn{background:#fffaf0;color:#805a10;border-color:#e4d3ac}
+.unavailable-download{background:#f7f8fa;color:#687078;border-color:#dfe3e8}
+.download-progress{background:#f7f8fa;border-color:#e1e5e9}
+.progress-ring:before{background:#f7f8fa}
+.progress-status,.progress-value{color:#454b52}
+.assistant{background:#fff;border-color:#e0d5bd;box-shadow:0 18px 60px #17203322}
+.assistant-head{background:#fffaf0;border-color:#eee3cb}
+.assistant-head strong{color:#805a10}
+.bot-message{background:#f1f3f5;color:#202124}
+.user-message{background:#8a6416;color:#fff}
+.chat-form{border-color:#e6e8eb}
+.chat-form button,.bot-open{background:#9a6b13;color:#fff}
+.network-ad-slot{background:#fafbfc;border-color:#e1e5e9;color:#687078}
+.network-ad-slot small{color:#805a10}
+#auth-dialog,#advertise-dialog,#app-detail-dialog{background:#fff;color:#202124;border-color:#e0d5bd;box-shadow:0 18px 50px #17203322}
+#auth-dialog::backdrop,#advertise-dialog::backdrop,#app-detail-dialog::backdrop{background:#17203366}
+.auth-form input,#advertise-form textarea,#app-review-form select{background:#fff;color:#202124;border-color:#d8dde3}
+.dialog-close{background:#f7f8fa;color:#30343a;border-color:#d8dde3}
+.review-item{background:#f8f9fa;border-color:#e4e7eb}
+#app-detail-dialog hr{border-color:#e4e7eb}
+footer{color:#687078;border-top:1px solid #eef0f2}
+footer a{color:#805a10}
+
+
+/* Sidebar layout and responsive navigation */
+.store-layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;max-width:1440px;margin:0 auto;padding:18px max(2vw,12px);align-items:start}
+.store-sidebar{position:sticky;top:82px;display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #e5e7eb;border-radius:16px;background:#fff;max-height:calc(100vh - 100px);overflow:auto}
+.sidebar-title{font-size:12px;font-weight:800;color:#8a6416;padding:8px 10px 2px}
+.view-button{width:100%;text-align:right;background:#fff;border:1px solid transparent;color:#30343a}
+.view-button.active,.view-button:hover{background:#fff8e8;border-color:#eadbb8;color:#805a10}
+.store-sidebar .cats{display:grid;grid-template-columns:1fr;gap:5px;padding:0;overflow:visible}
+.store-sidebar .cats button{text-align:right;background:#fff;border:1px solid transparent;color:#4c535a}
+.store-sidebar .cats button.active{background:#fff8e8;border-color:#eadbb8;color:#805a10}
+.store-content{min-width:0}
+.store-content main{max-width:none;margin:0;padding:0}
+.view-panel{min-height:260px;margin:18px 0}
+.view-panel[hidden]{display:none}
+.panel-note{color:#687078;font-size:13px}
+@media(max-width:760px){
+ .store-layout{grid-template-columns:1fr;gap:12px;padding:12px}
+ .store-sidebar{position:static;max-height:none;display:block;padding:10px}
+ .sidebar-title{display:none}
+ .view-button{display:inline-block;width:auto;margin:2px;padding:8px 12px}
+ .store-sidebar .cats{display:flex;overflow-x:auto;padding-top:8px}
+ .store-sidebar .cats button{white-space:nowrap}
+ .store-content main{padding:0}
+}
+
+.save-app-btn,.remove-saved-btn{width:100%;padding:10px;border:1px solid #e3d3ad;border-radius:10px;background:#fffaf0;color:#805a10;font:inherit;font-weight:700;cursor:pointer}
+.update-available{padding:10px;border-radius:10px;background:#fff8e8;color:#805a10;font-weight:700;font-size:13px}

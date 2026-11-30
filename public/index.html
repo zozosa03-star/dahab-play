@@ -2,20 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#11110f">
+  <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="دهب بلاي">
-  <meta name="description" content="دهب بلاي متجر عربي لاكتشاف التطبيقات والألعاب.">
+  <meta name="description" content="دهب بلاي متجر تطبيقات مستقل بواجهة عربية وتنزيلات APK موثوقة.">
   <title>دهب بلاي | Dahab Play</title>
-  <link rel="stylesheet" href="/style.css?v=20261130-4">
+  <link rel="stylesheet" href="/style.css?v=20261130-7">
 </head>
 <body>
 <header class="top"><div class="brand">✦ دهب بلاي</div><input id="search" type="search" placeholder="ابحث عن تطبيق أو لعبة..." aria-label="البحث عن تطبيق"><button id="login" type="button">تسجيل الدخول</button><button id="install-app" type="button">ثبّت دهب بلاي</button><a class="download-btn" href="/developer.html">انشر تطبيقك</a></header>
-<nav class="cats" id="categories" aria-label="أقسام التطبيقات"><button class="active" data-category="">الكل</button><button data-category="ألعاب">ألعاب</button><button data-category="تواصل">تواصل</button><button data-category="أدوات">أدوات</button><button data-category="تعليم">تعليم</button><button data-category="تعديل">تعديل</button><button data-category="ترفيه">ترفيه</button><button data-category="كتب">كتب</button><button data-category="تسوق">تسوق</button><button data-category="خدمات">خدمات</button><button data-category="سفر">سفر</button><button data-category="رياضة">رياضة</button></nav>
+<div class="store-layout"><aside class="store-sidebar"><div class="sidebar-title">القائمة</div><button class="view-button active" type="button" data-view="home">الرئيسية</button><button class="view-button" type="button" data-view="library">مكتبتي</button><button class="view-button" type="button" data-view="updates">التحديثات</button><div class="sidebar-title">الأقسام</div><nav class="cats" id="categories" aria-label="أقسام التطبيقات"><button class="active" data-category="">الكل</button><button data-category="ألعاب">ألعاب</button><button data-category="تواصل">تواصل</button><button data-category="أدوات">أدوات</button><button data-category="تعليم">تعليم</button><button data-category="تعديل">تعديل</button><button data-category="ترفيه">ترفيه</button><button data-category="كتب">كتب</button><button data-category="تسوق">تسوق</button><button data-category="خدمات">خدمات</button><button data-category="سفر">سفر</button><button data-category="رياضة">رياضة</button></nav></aside><div class="store-content">
 <main>
-<section class="hero"><div><small>متجر التطبيقات العربي</small><h1>اكتشف تطبيقك القادم</h1><p>تطبيقات وألعاب في مكان واحد، مع مراجعة قبل النشر.</p></div><div class="coin">D</div></section>
+<section class="hero"><div><small>متجرك المستقل للتطبيقات والألعاب</small><h1>كل تطبيقاتك بمكان واحد</h1><p>ابحث واكتشف داخل دهب بلاي. ننشر روابط التنزيل فقط بعد توفير ملف APK والتحقق منه.</p></div><div class="coin">D</div></section>
 <section class="network-ad-slot" id="adsterra-top" aria-label="إعلان"><small>إعلان</small><script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/0884557947fee2bb89c42cfe51de4b93"></script><div id="container-0884557947fee2bb89c42cfe51de4b93"></div></section>
 <section class="ad"><div><strong>مساحة إعلانية</strong><small>فرص ترويج للتطبيقات والمتاجر والشركات</small></div><button id="advertise-open" type="button">اطلب إعلانك</button></section>
 <dialog id="advertise-dialog" aria-labelledby="advertise-title">
@@ -31,10 +31,38 @@
     <button id="advertise-cancel" type="button">إغلاق</button>
   </form>
 </dialog>
-<div class="section-head"><h2>التطبيقات المميزة</h2><span id="count">جارٍ التحميل...</span></div>
+<div class="section-head"><h2>اكتشف التطبيقات</h2><span id="count">جارٍ التحميل...</span></div>
 <section id="apps" class="apps"><article class="empty">عم نحمل التطبيقات...</article></section>
+<section id="library-panel" class="view-panel" hidden><div class="section-head"><h2>مكتبتي</h2><span id="library-count">0 تطبيق</span></div><p class="panel-note">التطبيقات التي تحفظها هنا ضمن حساب المتصفح.</p><div id="library-apps" class="apps"><article class="empty">لم تحفظ أي تطبيق بعد.</article></div></section>
+<section id="updates-panel" class="view-panel" hidden><div class="section-head"><h2>تحديثات التطبيقات</h2></div><p class="panel-note">سنقارن إصدارات التطبيقات التي حفظتها في مكتبتك. فحص التطبيقات المثبتة فعلياً على الهاتف يحتاج تطبيق دهب بلاي المرافق لنظام أندرويد وإذن منك.</p><div id="updates-apps" class="apps"><article class="empty">لا توجد تحديثات محفوظة حالياً.</article></div></section>
 <section class="network-ad-slot" id="adsterra-bottom" aria-label="مساحة إعلانات الشبكة"><small>إعلانات دهب بلاي</small><span>سيتم عرض الإعلانات هنا بعد تفعيل حساب الناشر.</span></section>
-</main>
+</main></div></div>
+
+<dialog id="app-detail-dialog" aria-labelledby="app-detail-title">
+  <div class="app-detail-content">
+    <button type="button" id="app-detail-close" class="dialog-close">إغلاق</button>
+    <div class="app-detail-heading"><div id="app-detail-icon" class="app-icon">ت</div><div><h2 id="app-detail-title">تفاصيل التطبيق</h2><p id="app-detail-category" class="meta"></p></div></div>
+    <p id="app-detail-description"></p>
+    <p id="app-detail-version" class="meta"></p>
+    <div id="app-detail-download"></div>
+    <hr>
+    <h3>آراء وتقييمات المستخدمين</h3>
+    <p id="app-review-summary" class="meta">جارٍ تحميل التقييمات…</p>
+    <div id="app-review-list" class="review-list"></div>
+    <form id="app-review-form" class="auth-form" hidden>
+      <h3>أضف تقييمك</h3>
+      <label>التقييم
+        <select id="app-review-rating" required>
+          <option value="5">★★★★★ ممتاز</option><option value="4">★★★★ جيد جداً</option><option value="3">★★★ جيد</option><option value="2">★★ مقبول</option><option value="1">★ ضعيف</option>
+        </select>
+      </label>
+      <label>رأيك (اختياري) <textarea id="app-review-text" rows="3" maxlength="1000" placeholder="شارك تجربتك مع التطبيق"></textarea></label>
+      <p id="app-review-message" role="status" aria-live="polite"></p>
+      <button type="submit" id="app-review-submit">نشر التقييم</button>
+    </form>
+    <p id="app-review-login-note" class="meta"></p>
+  </div>
+</dialog>
 
 <dialog id="auth-dialog" aria-labelledby="auth-title">
   <form id="auth-form" method="dialog" class="auth-form">
@@ -55,7 +83,7 @@
   <form id="chat-form" class="chat-form"><input id="chat-input" maxlength="1000" placeholder="اكتب سؤالك..." autocomplete="off" aria-label="رسالتك"><button type="submit">إرسال</button></form>
 </section>
 <button id="bot-open" class="bot-open" type="button" aria-controls="assistant" aria-expanded="false">✦ اسأل دهب</button>
-<footer>دهب بلاي © <span id="year"></span> · <a href="#privacy">سياسة الخصوصية</a> · <a href="#terms">شروط الاستخدام</a></footer>
+<footer><strong>دهب بلاي © <span id="year"></span> — جميع الحقوق محفوظة</strong><br><span>المطوّر ومالك المشروع: raaddeeb · GitHub: zozosa03-star</span><br><a href="/rights.html">الملكية الفكرية وحقوق النشر</a></footer>
 <script>
   let installPrompt = null;
   const installButton = document.getElementById("install-app");
@@ -76,5 +104,5 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {}));
   }
 </script>
-<script src="/app.js?v=20261130-6"></script>
+<script src="/app.js?v=20261130-9"></script>
 </body></html>
