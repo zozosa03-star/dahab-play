@@ -29,7 +29,7 @@ Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Worker
 - `GET /api/apps?q=...&category=...`
 - `POST /api/bot` with JSON body `{"message":"..."}`
 - `POST /api/developer/apps` with a Bearer token and multipart fields `name`, `description`, `category`, `version`, `package_name`, and `apk`.
-- `GET /api/apps/{id}/download` for approved apps that have an R2 object.
+- `GET /api/apps/{id}/download` for approved apps that have an object stored in Tigris.
 
 ## APK storage and developer upload setup
 - Create the private Tigris bucket `dahab-play-apks` and configure `TIGRIS_BUCKET_NAME` and `TIGRIS_ENDPOINT` in the Cloudflare Worker environment. The repository's `wrangler.toml` sets these non-secret values for deployment.
