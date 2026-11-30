@@ -32,7 +32,7 @@ async function loadApps() {
     const socialApps = [
       { name: "فيسبوك", category: "تواصل", description: "تواصل مع الأصدقاء والعائلة وشارك المنشورات.", version: "رسمي", icon_url: "https://www.facebook.com/images/fb_icon_325x325.png", download_url: "https://play.google.com/store/apps/details?id=com.facebook.katana" },
       { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي - APK مباشر", icon_url: "https://telegram.org/img/t_logo.png", download_url: "https://telegram.org/dl/android/apk" },
-      { name: "واتساب", category: "تواصل", description: "مراسلة ومكالمات صوتية ومرئية.", version: "رسمي", icon_url: "https://www.whatsapp.com/favicon.ico", download_url: "https://play.google.com/store/apps/details?id=com.whatsapp" },
+      { name: "واتساب", category: "تواصل", description: "مراسلة ومكالمات صوتية ومرئية.", version: "رسمي", icon_url: "https://www.whatsapp.com/favicon.ico", download_url: "https://www.whatsapp.com/download/android" },
       { name: "ببجي موبايل", category: "ألعاب", description: "لعبة باتل رويال متعددة اللاعبين من Level Infinite.", version: "رسمي", icon_url: "https://www.pubgmobile.com/common/images/icon_logo.jpg", download_url: "https://play.google.com/store/apps/details?id=com.tencent.ig" },
       { name: "Google Play Games", category: "أدوات", description: "إدارة ألعاب الهاتف والإنجازات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.play.games" },
       { name: "Amazon Kindle", category: "أدوات", description: "قراءة الكتب الإلكترونية.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.amazon.kindle" },
