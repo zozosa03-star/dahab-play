@@ -10,6 +10,10 @@ database_id = "476a77eb-559c-47a1-80e4-9f8771243dd1"
 [ai]
 binding = "AI"
 
+[[r2_buckets]]
+binding = "APP_FILES"
+bucket_name = "dahab-play-apks"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
