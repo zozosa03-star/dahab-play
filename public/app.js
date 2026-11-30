@@ -304,7 +304,7 @@ async function loadApps() {
           </div>
           <p class="app-description">${escapeHtml(app.description || "لا يوجد وصف بعد")}</p>
           <div class="meta app-meta">الإصدار: ${escapeHtml(app.version || "—")} · التنزيلات: ${(Number(app.downloads) || 0)} · التقييم: ${(app.rating || "—")}</div>
-          <div class="app-actions">${action}</div>
+          <div class="app-actions">${action}<div class="download-progress" hidden><div class="progress-ring"><span class="progress-value">0%</span></div><span class="progress-status">جاري التنزيل</span></div></div>
         </article>`;
     }).join("") : '<article class="empty">ما في تطبيقات منشورة بهالقسم حالياً.</article>';
   } catch {
@@ -312,6 +312,82 @@ async function loadApps() {
     root.innerHTML = '<article class="empty">واجهة المتجر جاهزة. تأكد من تجهيز قاعدة البيانات وربط خدمة API.</article>';
   }
 }
+
+
+function setDownloadProgress(card, percent, label) {
+  const wrap = card.querySelector(".download-progress");
+  if (!wrap) return;
+  const ring = wrap.querySelector(".progress-ring");
+  const value = wrap.querySelector(".progress-value");
+  const status = wrap.querySelector(".progress-status");
+  const p = Math.max(0, Math.min(100, Math.round(percent)));
+  ring?.style.setProperty("--progress", p + "%");
+  if (value) value.textContent = p + "%";
+  if (status) status.textContent = label || "جاري التنزيل";
+  wrap.hidden = false;
+}
+root?.addEventListener("click", async event => {
+  const link = event.target.closest('a.download-btn[href^="/api/apps/"]');
+  if (!link) return;
+  event.preventDefault();
+  if (link.dataset.downloading === "1") return;
+  const card = link.closest(".app");
+  if (!card) return;
+  link.dataset.downloading = "1";
+  link.setAttribute("aria-disabled", "true");
+  link.textContent = "جاري تجهيز التنزيل…";
+  let objectUrl = null;
+  try {
+    const response = await fetch(link.href);
+    if (!response.ok) throw new Error("download_failed");
+    const total = Number(response.headers.get("Content-Length")) || 0;
+    if (!response.body?.getReader) {
+      const blob = await response.blob();
+      objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = (card.querySelector("h3")?.textContent || "app") + ".apk";
+      document.body.appendChild(a); a.click(); a.remove();
+      setDownloadProgress(card, 100, "اكتمل التنزيل");
+      return;
+    }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+    setDownloadProgress(card, 0, "جاري التنزيل");
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      if (total > 0) setDownloadProgress(card, received / total * 100, "جاري التنزيل");
+      else {
+        const status = card.querySelector(".progress-status");
+        if (status) status.textContent = "جاري التنزيل · " + (received / 1048576).toFixed(1) + " MB";
+      }
+    }
+    const blob = new Blob(chunks, { type: response.headers.get("Content-Type") || "application/vnd.android.package-archive" });
+    objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = (card.querySelector("h3")?.textContent || "app").replace(/[^\\w\\u0600-\\u06FF-]+/g, "_") + ".apk";
+    document.body.appendChild(a); a.click(); a.remove();
+    setDownloadProgress(card, 100, "اكتمل التنزيل");
+  } catch {
+    const status = card.querySelector(".progress-status");
+    if (status) status.textContent = "تعذّر التنزيل؛ حاول مرة ثانية";
+    link.textContent = "إعادة المحاولة";
+    delete link.dataset.downloading;
+    link.removeAttribute("aria-disabled");
+  } finally {
+    if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    if (link.dataset.downloading === "1") {
+      link.textContent = "تنزيل مرة أخرى";
+      delete link.dataset.downloading;
+      link.removeAttribute("aria-disabled");
+    }
+  }
+});
 
 searchInput?.addEventListener("input", loadApps);
 categories?.addEventListener("click", event => {
