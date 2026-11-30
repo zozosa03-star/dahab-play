@@ -289,14 +289,10 @@ async function loadApps() {
         ? `<img src="${escapeHtml(app.icon_url)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
         : `<span>${escapeHtml(initial)}</span>`;
       const action = internalDownload
-        ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a>`
+        ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a><span class="link-note">ملف APK مستضاف ضمن دهب بلاي</span>`
         : directApk
-          ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل APK مباشر</a><span class="link-note">ملف APK رسمي من Telegram؛ يبدأ التنزيل مباشرة</span>`
-          : googlePlayLink
-            ? '<span class="link-note">التثبيت الداخلي غير متاح حالياً؛ نحتاج ملف APK رسمي من الناشر.</span>'
-            : externalStore
-              ? `<a class="download-btn external-store" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">تنزيل من المصدر الرسمي</a><span class="link-note">سيُفتح مصدر التنزيل الخارجي</span>`
-              : '<span class="link-note">رابط التنزيل غير متوفر حالياً</span>';
+          ? `<a class="download-btn" href="${escapeHtml(app.download_url)}" download>تنزيل ملف APK</a><span class="link-note">تنزيل مباشر من الموقع الرسمي للناشر</span>`
+          : '<span class="link-note unavailable-download">ملف APK غير متوفر بعد في دهب بلاي</span>';
       return `
         <article class="app">
           <div class="app-card-top">
