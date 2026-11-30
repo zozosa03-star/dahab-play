@@ -84,7 +84,7 @@ test("developer upload stores a valid APK as pending review", async () => {
     APP_FILES
   });
   assert.equal(response.status, 201);
-  assert.match(storedKey, /^apps\\/[0-9a-f-]+\\.apk$/i);
+  assert.match(storedKey, /^apps\/[0-9a-f-]+\.apk$/i);
   const body = await response.json();
   assert.equal(body.app.status, "pending_review");
 });
