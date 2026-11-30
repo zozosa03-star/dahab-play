@@ -77,6 +77,35 @@ CREATE TABLE IF NOT EXISTS ads (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Owner-managed fixed fees. Amounts are stored in minor currency units.
+CREATE TABLE IF NOT EXISTS commission_settings (
+  fee_key TEXT PRIMARY KEY CHECK(fee_key IN ('app_submission','ad_campaign')),
+  amount_minor INTEGER NOT NULL DEFAULT 0 CHECK(amount_minor >= 0),
+  currency TEXT NOT NULL DEFAULT 'SYP',
+  updated_by TEXT,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- A submitted reference is a payment claim, not proof of payment.
+-- Only a trusted owner/admin verification process may change status to verified.
+CREATE TABLE IF NOT EXISTS payment_requests (
+  id TEXT PRIMARY KEY,
+  payer_uid TEXT NOT NULL,
+  purpose TEXT NOT NULL CHECK(purpose IN ('app_submission','ad_campaign')),
+  target_id TEXT,
+  amount_minor INTEGER NOT NULL CHECK(amount_minor >= 0),
+  currency TEXT NOT NULL DEFAULT 'SYP',
+  provider TEXT NOT NULL DEFAULT 'sham_cash' CHECK(provider IN ('sham_cash')),
+  provider_reference TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK(status IN ('pending','verified','rejected')),
+  submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_by TEXT,
+  reviewed_at TEXT,
+  review_note TEXT,
+  FOREIGN KEY(payer_uid) REFERENCES users(uid)
+);
+
 CREATE TABLE IF NOT EXISTS points_ledger (
   id TEXT PRIMARY KEY,
   uid TEXT NOT NULL,
@@ -120,6 +149,8 @@ CREATE INDEX IF NOT EXISTS idx_apps_developer ON apps(developer_uid);
 CREATE INDEX IF NOT EXISTS idx_reviews_app ON app_reviews(app_id);
 CREATE INDEX IF NOT EXISTS idx_points_uid ON points_ledger(uid);
 CREATE INDEX IF NOT EXISTS idx_bot_faq_enabled ON bot_faq(enabled);
+CREATE INDEX IF NOT EXISTS idx_payment_requests_status ON payment_requests(status, submitted_at);
+CREATE INDEX IF NOT EXISTS idx_payment_requests_payer ON payment_requests(payer_uid, submitted_at);
 
 INSERT OR IGNORE INTO categories (id,name,slug,icon,sort_order) VALUES
  ('games','ألعاب','games','🎮',1),
