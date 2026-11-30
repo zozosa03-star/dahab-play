@@ -145,7 +145,7 @@ function getAppFiles(env) {
     region: "auto",
     retries: 2
   });
-  const endpoint = String(env.TIGRIS_ENDPOINT || "https://t3.storage.dev").replace(/\\/+$/, "");
+  const endpoint = String(env.TIGRIS_ENDPOINT || "https://t3.storage.dev").replace(/\/+$/, "");
   const objectUrl = key => `https://${bucket}.${new URL(endpoint).host}/${String(key).split("/").map(encodeURIComponent).join("/")}`;
 
   return {
