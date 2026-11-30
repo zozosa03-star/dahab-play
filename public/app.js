@@ -270,9 +270,69 @@ categories?.addEventListener("click", event => {
   loadApps();
 });
 
-document.querySelector("#login")?.addEventListener("click", () =>
-  alert("تسجيل الدخول سيتم ربطه بمزوّد مصادقة موثوق قبل الإطلاق.")
-);
+
+const authDialog = document.querySelector("#auth-dialog");
+const authForm = document.querySelector("#auth-form");
+const authNameWrap = document.querySelector("#auth-name-wrap");
+const authTitle = document.querySelector("#auth-title");
+const authSwitch = document.querySelector("#auth-switch");
+const authMessage = document.querySelector("#auth-message");
+const authSubmit = document.querySelector("#auth-submit");
+let authMode = "login";
+function setAuthMode(mode) {
+  authMode = mode;
+  const registering = mode === "register";
+  authTitle.textContent = registering ? "إنشاء حساب" : "تسجيل الدخول";
+  authNameWrap.hidden = !registering;
+  document.querySelector("#auth-password").autocomplete = registering ? "new-password" : "current-password";
+  authSubmit.textContent = registering ? "إنشاء الحساب" : "دخول";
+  authSwitch.textContent = registering ? "عندي حساب — تسجيل الدخول" : "إنشاء حساب جديد";
+  authMessage.textContent = "";
+}
+document.querySelector("#login")?.addEventListener("click", async () => {
+  try {
+    const response = await fetch("/api/auth/session");
+    const data = await response.json();
+    if (data.user) {
+      authMessage.textContent = "أهلاً " + (data.user.display_name || "بك") + " — " + data.user.role;
+      setAuthMode("login");
+      authDialog?.showModal();
+      return;
+    }
+  } catch {}
+  setAuthMode("login");
+  authDialog?.showModal();
+});
+authSwitch?.addEventListener("click", () => setAuthMode(authMode === "login" ? "register" : "login"));
+document.querySelector("#auth-cancel")?.addEventListener("click", () => authDialog?.close());
+authForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+  authMessage.textContent = "لحظة...";
+  authSubmit.disabled = true;
+  const payload = {
+    email: document.querySelector("#auth-email").value.trim(),
+    password: document.querySelector("#auth-password").value,
+    display_name: document.querySelector("#auth-name").value.trim()
+  };
+  try {
+    const response = await fetch("/api/auth/" + authMode, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "تعذر تسجيل الدخول.");
+    authMessage.textContent = "تم " + (authMode === "register" ? "إنشاء الحساب" : "تسجيل الدخول") + " بنجاح.";
+    document.querySelector("#login").textContent = data.user?.display_name || "حسابي";
+    setTimeout(() => authDialog?.close(), 900);
+  } catch (error) {
+    authMessage.textContent = error.message || "صار خطأ. جرّب مرة ثانية.";
+  } finally {
+    authSubmit.disabled = false;
+  }
+});
+
 
 const assistant = document.querySelector("#assistant");
 const openBot = document.querySelector("#bot-open");
