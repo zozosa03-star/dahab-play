@@ -2,18 +2,18 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#11110f"><title>نشر تطبيقك | دهب بلاي</title>
+<meta name="theme-color" content="#ffffff"><title>نشر تطبيقك | دهب بلاي</title>
 <link rel="stylesheet" href="/style.css">
 <style>
 .publish-wrap{max-width:760px;margin:28px auto;padding:18px}
-.publish-panel{background:#1b1a17;border:1px solid #5d4923;border-radius:18px;padding:22px;margin:16px 0}
-.publish-panel h1,.publish-panel h2{color:#e7b84f}
+.publish-panel{background:#fff;color:#202124;border:1px solid #e5e7eb;border-radius:18px;padding:22px;margin:16px 0;box-shadow:0 4px 18px #17203308}
+.publish-panel h1,.publish-panel h2{color:#946812}
 .publish-form{display:grid;gap:13px}
-.publish-form label{display:grid;gap:7px;color:#eee}
-.publish-form input,.publish-form textarea,.publish-form select{width:100%;padding:12px;border-radius:10px;border:1px solid #62583b;background:#24241e;color:white;font:inherit}
-.publish-form button{background:#e7b84f;color:#19140a;font-weight:800}
+.publish-form label{display:grid;gap:7px;color:#30343a}
+.publish-form input,.publish-form textarea,.publish-form select{width:100%;padding:12px;border-radius:10px;border:1px solid #d8dde3;background:#fff;color:#202124;font:inherit}
+.publish-form button{background:#946812;color:#fff;border:1px solid #946812;font-weight:800}
 #status{min-height:1.5em;line-height:1.7}
-.hint{color:#aaa69b;font-size:13px;line-height:1.7}
+.hint{color:#687078;font-size:13px;line-height:1.7}\n#status{color:#6b5a32}\n.dev-app{padding:12px;border:1px solid #e5e7eb;border-radius:12px;margin:8px 0;background:#fff}\n.dev-app small{color:#687078}
 </style>
 </head>
 <body>
@@ -57,7 +57,7 @@ async function refreshSession(){
  try{
   const r=await fetch("/api/auth/session",{credentials:"same-origin"});
   const d=await r.json(); user=d.user;
-  if(user?.role==="developer"){uploadPanel.hidden=false;statusEl.textContent="أهلاً "+user.display_name+"، حساب المطوّر جاهز للرفع.";}
+  if(user?.role==="developer"){uploadPanel.hidden=false;document.querySelector("#update-panel").hidden=false;document.querySelector("#my-apps-panel").hidden=false;statusEl.textContent="أهلاً "+user.display_name+"، حساب المطوّر جاهز للرفع.";await loadDeveloperApps();}
   else if(user){statusEl.textContent="أنت مسجل الدخول، لكن حسابك ليس حساب مطوّر. سجّل الخروج وأنشئ حساب مطوّر جديد.";}
  }catch{}
 }
@@ -67,7 +67,7 @@ document.querySelector("#auth").addEventListener("submit",async e=>{
  try{
   const r=await fetch("/api/auth/register",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({...b,account_type:"developer"})});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر إنشاء الحساب");
-  user=d.user;uploadPanel.hidden=user?.role!=="developer";statusEl.textContent="تم إنشاء حساب المطوّر بنجاح.";
+  user=d.user;uploadPanel.hidden=user?.role!=="developer";document.querySelector("#update-panel").hidden=user?.role!=="developer";document.querySelector("#my-apps-panel").hidden=user?.role!=="developer";statusEl.textContent="تم إنشاء حساب المطوّر بنجاح.";if(user?.role==="developer")await loadDeveloperApps();
  }catch(err){statusEl.textContent=err.message;}
 });
 document.querySelector("#login").addEventListener("click",async()=>{
@@ -91,6 +91,23 @@ document.querySelector("#upload").addEventListener("submit",async e=>{
   statusEl.textContent=d.message||"تم إرسال التطبيق للمراجعة.";form.reset();
  }catch(err){statusEl.textContent=err.message;}
  finally{button.disabled=false;}
+});
+async function loadDeveloperApps(){
+ try{
+  const r=await fetch("/api/developer/apps",{credentials:"same-origin"});const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تحميل تطبيقاتك");
+  const apps=d.apps||[],select=document.querySelector("#update-app-select"),list=document.querySelector("#my-apps");
+  select.replaceChildren();apps.filter(a=>a.status==="approved").forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — الإصدار "+(a.version||"؟");select.append(o)});
+  list.innerHTML=apps.length?apps.map(a=>'<article class="dev-app"><strong>'+String(a.name).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</strong><br><small>الإصدار: '+String(a.version||"—")+' · الحالة: '+String(a.status)+'</small></article>').join(""):"لم ترفع أي تطبيق بعد.";
+  if(!select.options.length)document.querySelector("#update-form").querySelector("button").disabled=true;
+ }catch(e){statusEl.textContent=e.message}
+}
+document.querySelector("#update-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=document.querySelector("#update-submit"),file=form.elements.apk.files[0];
+ if(!file||file.size>100*1024*1024){statusEl.textContent="اختر ملف APK لا يتجاوز 100 ميغابايت.";return}
+ if(!form.elements.app_id.value){statusEl.textContent="لا يوجد تطبيق منشور لتحديثه.";return}
+ button.disabled=true;statusEl.textContent="جارٍ رفع التحديث...";
+ try{const id=form.elements.app_id.value;const r=await fetch("/api/developer/apps/"+encodeURIComponent(id)+"/updates",{method:"POST",credentials:"same-origin",body:new FormData(form)});const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر رفع التحديث");statusEl.textContent=d.message||"تم إرسال التحديث للمراجعة.";form.reset()}
+ catch(err){statusEl.textContent=err.message}finally{button.disabled=false}
 });
 refreshSession();
 </script>
