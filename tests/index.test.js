@@ -113,7 +113,7 @@ test("owner can list apps awaiting review", async () => {
   assert.equal(body.apps[0].status, "pending_review");
 });
 
-test("owner approval checks R2 object and records the decision", async () => {
+test("owner approval checks Tigris object and records the decision", async () => {
   const statements = [];
   const DB = {
     prepare(sql) {
@@ -144,7 +144,7 @@ test("owner approval checks R2 object and records the decision", async () => {
   assert.match(statements[1].sql, /INSERT INTO audit_log/);
 });
 
-test("owner cannot approve an app when its APK is missing from R2", async () => {
+test("owner cannot approve an app when its APK is missing from Tigris", async () => {
   const DB = {
     prepare() {
       return { bind: (...values) => ({
