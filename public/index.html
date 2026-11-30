@@ -16,6 +16,20 @@
 <div class="section-head"><h2>التطبيقات المميزة</h2><span id="count">جارٍ التحميل...</span></div>
 <section id="apps" class="apps"><article class="empty">عم نحمل التطبيقات...</article></section>
 </main>
+
+<dialog id="auth-dialog" aria-labelledby="auth-title">
+  <form id="auth-form" method="dialog" class="auth-form">
+    <h2 id="auth-title">تسجيل الدخول</h2>
+    <label id="auth-name-wrap" hidden>الاسم <input id="auth-name" name="display_name" minlength="2" maxlength="80" autocomplete="name"></label>
+    <label>البريد الإلكتروني <input id="auth-email" name="email" type="email" required maxlength="254" autocomplete="email"></label>
+    <label>كلمة المرور <input id="auth-password" name="password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></label>
+    <p id="auth-message" role="status" aria-live="polite"></p>
+    <button id="auth-submit" type="submit">دخول</button>
+    <button id="auth-switch" type="button">إنشاء حساب جديد</button>
+    <button id="auth-cancel" type="button">إغلاق</button>
+  </form>
+</dialog>
+
 <section class="assistant" id="assistant" aria-label="مساعد دهب بلاي">
   <div class="assistant-head"><div><strong>مساعد دهب الذكي</strong><small>اسألني عن التطبيقات والمتجر</small></div><button id="bot-close" type="button" aria-label="إغلاق المساعد">×</button></div>
   <div class="chat-messages" id="chat-messages" aria-live="polite"><p class="bot-message">أهلاً فيك! كيف فيني ساعدك اليوم؟</p></div>
