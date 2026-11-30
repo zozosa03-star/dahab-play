@@ -243,7 +243,7 @@ async function loadApps() {
       { name: "Strava Routes", category: "رياضة", description: "اكتشاف مسارات النشاط الرياضي عبر Strava.", version: "رابط المتجر" }
     ];
 
-    // أيقونات أصلية مأخوذة من صور صفحات التطبيقات الرسمية على Google Play.
+    // أيقونات التطبيقات المعتمدة.
     const verifiedPlayIcons = {
       "واتساب": "https://play-lh.googleusercontent.com/Gqxk4T0uZsDwFp07DE-508hkyvcNmgFuRwPiwTEfF7D7OzGv1FdHDzEyMxNsSBZLOJlGpe3ULvVM2RgrRAlBqA=w240-h480",
       "إنستغرام": "https://play-lh.googleusercontent.com/yHi59jmO_lVamcyJ1i3rM1_E8bAiAspShnGjjURq05ipQQSUksO3QVEsXTegRSqul038-4YNA7O644XAcx251Q=w240-h480",
@@ -470,10 +470,9 @@ async function loadApps() {
       const iconMarkup = safeIcon
         ? `<img src="${escapeHtml(app.icon_url)}" alt="أيقونة ${escapeHtml(app.name || "التطبيق")}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
         : `<span class="icon-pending" title="الشعار الأصلي قيد الإضافة">${escapeHtml(initial)}</span>`;
-      const playStoreUrl = "https://play.google.com/store/search?q=" + encodeURIComponent(app.name || "") + "&c=apps";
       const action = internalDownload
-        ? `<a class="download-btn install-btn" href="${escapeHtml(app.download_url)}">تثبيت من دهب بلاي</a><span class="link-note">ملف APK مستضاف داخل دهب بلاي</span>`
-        : `<a class="download-btn install-btn external-install-btn" href="${escapeHtml(playStoreUrl)}" target="_blank" rel="noopener noreferrer">تنزيل من Google Play</a><span class="link-note">التطبيق غير مستضاف عنا؛ اضغط للانتقال إلى Google Play</span>`;
+        ? `<a class="download-btn install-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a><span class="link-note">تنزيل مباشر داخل دهب بلاي</span>`
+        : `<span class="unavailable-download">غير متاح للتنزيل حالياً</span>`;
       const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||""}));
       return `
         <article class="app">
@@ -508,14 +507,6 @@ function setDownloadProgress(card, percent, label) {
   if (status) status.textContent = label || "جاري التنزيل";
   wrap.hidden = false;
 }
-root?.addEventListener("click", event => {
-  const externalLink = event.target.closest("a.external-install-btn");
-  if (!externalLink) return;
-  if (!window.confirm("ملف التطبيق غير متوفر داخل دهب بلاي. هل تريد الانتقال إلى Google Play؟")) {
-    event.preventDefault();
-  }
-});
-
 root?.addEventListener("click", async event => {
   const link = event.target.closest('a.download-btn[href^="/api/apps/"]');
   if (!link) return;
@@ -605,10 +596,9 @@ async function openAppDetails(app) {
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
-  const playStoreUrl = "https://play.google.com/store/search?q=" + encodeURIComponent(app.name || "") + "&c=apps";
   download.innerHTML = hasInternalApk
-    ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تثبيت من دهب بلاي</a><p class="link-note">ملف APK مستضاف داخل دهب بلاي</p>'
-    : '<a class="download-btn install-btn external-install-btn" href="' + escapeHtml(playStoreUrl) + '" target="_blank" rel="noopener noreferrer">تنزيل من Google Play</a><p class="link-note">التطبيق غير مستضاف عنا؛ سيتم توجيهك إلى Google Play</p>';
+    ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تنزيل من دهب بلاي</a><p class="link-note">تنزيل مباشر داخل دهب بلاي</p>'
+    : '<span class="unavailable-download">غير متاح للتنزيل حالياً</span>';
   const form = document.querySelector("#app-review-form");
   const loginNote = document.querySelector("#app-review-login-note");
   const message = document.querySelector("#app-review-message");
