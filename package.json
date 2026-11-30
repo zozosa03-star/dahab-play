@@ -9,7 +9,9 @@
     "deploy": "wrangler deploy",
     "db:local": "wrangler d1 execute dahab-play --local --file=./schema.sql",
     "db:apply": "wrangler d1 execute dahab-play --remote --file=./schema.sql",
-    "test": "node --test"
+    "test": "node --test",
+    "db:auth:local": "wrangler d1 execute dahab-play --local --file=./migrations/0002_auth.sql",
+    "db:auth:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0002_auth.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
