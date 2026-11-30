@@ -412,7 +412,16 @@ async function loadApps() {
       "Crossy Road": "https://play-lh.googleusercontent.com/LX__Y8tKCvkvEgboZtQfDsvYiNFa6kwWSpqObipZI2MLK5rFVd5tEU8xgMNoMj1ICOf9TO7PFoFmiKGeIpf1=w240-h480",
       "Lords Mobile": "https://play-lh.googleusercontent.com/9gTDGNC_Ly7dWNWcfZtnBKdIY8a9REzuWMCC89ycYugXGvWgAPDo4GgnyitrX2LpMqE-1yb_2CDFugre9QVKfg=w240-h480",
       "Rise of Kingdoms": "https://play-lh.googleusercontent.com/HD0DeTH3uY8-4xKW54eH4yViYQtdLMtGKv_EYdAnH75a2-SdRLKZVZOJgxS1BfAug4eqVsVgDs3eoL3YfMU9lg=w240-h480",
-      "Whiteout Survival": "https://play-lh.googleusercontent.com/tNMaMiJ4wTQy_TeZSWHdSlP5qH0PGig9g9sDJu2QFvCHdnrbo2u17pX55W4i6KITo56v_ZyICkqLgA2svH9ycQ=w240-h480",
+      "Whiteout Survival": "https://play-lh.googleusercontent.com/tNMaMiJ4wTQy_TeZSWHdSlP5qH0PGig9g9sDJu2QFvCHdnrbo2u17pX55W4i6KITo56v_ZyICkqLgA2svH9ycQ=w240-h480",,
+      "Bitwarden": "https://play-lh.googleusercontent.com/ezsPZ5JtRMkMd6DtbUOZghm4m-EbYcZSzXAIxJMumYOaDP9sI8o-DN8-tZpds0HJUXb-ur7F-oB9rFH78Jy2lA=w240-h480",
+      "1Password": "https://play-lh.googleusercontent.com/3ckBn4bE0VULcacvvTJxnC4nHLIgMa81ZaQOCvZ0K4ygNir1VoArIlnrAPcSZhh2BwPLbQrJrxuMJO-SYEnjcB4=w240-h480",
+      "CCleaner": "https://play-lh.googleusercontent.com/4TzP6UEY4IJCNntREn5fm1eojCC1MeBvR5B2Hl2-IICBAtU8HT5HrM1wcruwtLbVCQbfezTbonVbv-pgf8-UUg=w240-h480",
+      "MiXplorer Silver": "https://play-lh.googleusercontent.com/x_Ljwv77Ti6WW9I8fBI_Xxi5xGpyUOyezFRoVgiNuAryF8CQTb94VUxhkNVKlvZeiU-kz3S9TmIe0V3DfFHByg=w240-h480",
+      "AZ Screen Recorder": "https://play-lh.googleusercontent.com/OGAwJ4ExW76Y73F2KFszYY7uNLApmGIlQBgffKxi6JOpvuFcML86xXSlToW2VLMRUOMK_RU_HJ-2Uassi6Im7DY=w240-h480",
+      "XRecorder": "https://play-lh.googleusercontent.com/bfewUxobdHumF6r7pj6teHAPnLWXWpRapcgipF4-WjU8ziVwQpm5nyOhM9FNq2-G2axH74JiDU9z3Fc_5FeS=w240-h480",
+      "Duet Cats": "https://play-lh.googleusercontent.com/lvXdiEP9Jrpaz3BLETQj8mJD4-8EwPHSwKtaS6l3Y_27y3sQ3TJdbUGX7ot9BjhCm0ljQ5NudRB0Laj8diR-1Q=w240-h480",
+      "Geometry Dash Lite": "https://play-lh.googleusercontent.com/StEbdIF-rV4EoYfIdaP07zClA50KSs-i9o12kceyecfw8R0nwYfzqV64h3UlEzh_fCqxyNCj7Bb7ro86pfYDsSU=w240-h480",
+      "Plants vs Zombies Heroes": "https://play-lh.googleusercontent.com/B0G4J3QhWC4z5xKKgUa4rUcWklYJqqWDycWgCu17uB7G8a3iyMv63KTe7UtT6HZrpFzkk2xzk7GaavqUyALV=w240-h480",
     };
     for (const app of socialApps) {
       if (verifiedPlayIcons[app.name]) app.icon_url = verifiedPlayIcons[app.name];
