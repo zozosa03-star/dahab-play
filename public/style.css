@@ -32,3 +32,9 @@
 .app-actions .external-store{background:#29271f;color:var(--gold)!important;border:1px solid #80652e}
 .link-note{display:block;color:var(--muted);font-size:11px;text-align:center}
 @media(max-width:600px){.apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.app{padding:12px;gap:8px}.app-icon{width:52px;height:52px;flex-basis:52px;border-radius:14px}.app-heading h3{font-size:14px}.app-description{font-size:12px;min-height:48px}.app-meta{font-size:10px}.app-actions .download-btn{padding:9px 6px;font-size:12px}}
+
+
+/* Independent marketplace download states */
+.unavailable-download{display:block;padding:10px 8px;border:1px dashed #62583b;border-radius:10px;color:#c7bfae;background:#211f1a;font-size:12px;text-align:center}
+.app-actions .download-btn{min-height:42px;display:flex!important;align-items:center;justify-content:center}
+.hero p{max-width:620px;line-height:1.9;color:#e1d7c1}
