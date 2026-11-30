@@ -180,7 +180,10 @@ async function loadApps() {
       { name: "TeamViewer Remote Control", category: "أدوات", description: "الدعم والتحكم عن بعد.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.teamviewer.remote.market" },
       { name: "Firefox", category: "أدوات", description: "متصفح إنترنت من Mozilla.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=org.mozilla.firefox" },
       { name: "Opera Browser", category: "أدوات", description: "متصفح ويب مع أدوات توفير البيانات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.opera.browser" },
-      { name: "Brave Browser", category: "أدوات", description: "متصفح يركز على الخصوصية وحجب المتتبعات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.brave.browser" }
+      { name: "Brave Browser", category: "أدوات", description: "متصفح يركز على الخصوصية وحجب المتتبعات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.brave.browser" },
+      { name: "Google Earth", category: "أدوات", description: "استكشاف الكرة الأرضية والصور الجغرافية.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.earth" },
+      { name: "Waze", category: "أدوات", description: "خرائط وملاحة ومعلومات حركة المرور.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.waze" },
+      { name: "YouTube Kids", category: "تعليم", description: "محتوى فيديو مخصص للأطفال مع أدوات للوالدين.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.youtube.kids" }
     ];
 
     const query = searchInput?.value.trim().toLocaleLowerCase() || "";
