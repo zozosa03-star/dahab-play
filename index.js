@@ -93,7 +93,8 @@ async function authRoute(request, env, url) {
       uid = crypto.randomUUID();
       const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
       const hash = await passwordHash(password, salt);
-      await env.DB.prepare("INSERT INTO users (uid,display_name,role,status) VALUES (?,?, 'user','active')").bind(uid, displayName).run();
+      const requestedRole = body?.account_type === "developer" ? "developer" : "user";
+      await env.DB.prepare("INSERT INTO users (uid,display_name,role,status) VALUES (?,?,?,'active')").bind(uid, displayName, requestedRole).run();
       try {
         await env.DB.prepare("INSERT INTO auth_accounts (uid,email,password_hash,salt) VALUES (?,?,?,?)").bind(uid, email, hash, salt).run();
       } catch (error) {
