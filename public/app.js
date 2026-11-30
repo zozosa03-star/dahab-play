@@ -22,14 +22,31 @@ async function loadApps() {
     const response = await fetch("/api/apps?" + params.toString());
     if (!response.ok) throw new Error("API unavailable");
     const { apps = [] } = await response.json();
-    count.textContent = `${apps.length} تطبيق`;
-    root.innerHTML = apps.length ? apps.map(app => `
+    const socialApps = [
+      { name: "فيسبوك", category: "تواصل", description: "تواصل مع الأصدقاء والعائلة وشارك المنشورات.", version: "رسمي", icon_url: "https://www.facebook.com/images/fb_icon_325x325.png", download_url: "https://play.google.com/store/apps/details?id=com.facebook.katana" },
+      { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي", icon_url: "https://telegram.org/img/t_logo.png", download_url: "https://play.google.com/store/apps/details?id=org.telegram.messenger" },
+      { name: "واتساب", category: "تواصل", description: "مراسلة ومكالمات صوتية ومرئية.", version: "رسمي", icon_url: "https://www.whatsapp.com/favicon.ico", download_url: "https://play.google.com/store/apps/details?id=com.whatsapp" }
+    ];
+    const query = searchInput?.value.trim().toLocaleLowerCase() || "";
+    const curated = socialApps.filter(app =>
+      (!activeCategory || activeCategory === app.category) &&
+      (!query || (app.name + " " + app.description).toLocaleLowerCase().includes(query))
+    );
+    const databaseApps = apps.filter(app =>
+      !socialApps.some(item => item.name === app.name) &&
+      (!activeCategory || app.category === activeCategory)
+    );
+    const visibleApps = [...curated, ...databaseApps];
+    count.textContent = `${visibleApps.length} تطبيق`;
+    root.innerHTML = visibleApps.length ? visibleApps.map(app => `
+
       <article class="app">
         ${app.icon_url ? `<img src="${escapeHtml(app.icon_url)}" alt="" loading="lazy" width="56" height="56">` : ""}
         <div class="meta">${escapeHtml(app.category || "أخرى")}</div>
         <h3>${escapeHtml(app.name)}</h3>
         <p>${escapeHtml(app.description || "لا يوجد وصف بعد")}</p>
         <div class="meta">الإصدار: ${escapeHtml(app.version || "—")} · التنزيلات: ${Number(app.downloads)||0} · التقييم: ${app.rating || "—"}</div>
+        ${app.download_url ? `<a class="download-btn" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">تنزيل رسمي</a>` : ""}
       </article>`).join("") : '<article class="empty">ما في تطبيقات منشورة بهالقسم حالياً.</article>';
   } catch {
     count.textContent = "وضع المعاينة";
