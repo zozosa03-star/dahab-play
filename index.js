@@ -552,6 +552,29 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/contact/messages" && request.method === "POST") {
+      if (!env.DB) return json({ error: "database_unavailable", message: "خدمة المراسلة غير متاحة حالياً." }, 503);
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const name = cleanText(body?.name, 80);
+      const email = cleanText(body?.email, 254).toLowerCase();
+      const kind = cleanText(body?.kind, 24);
+      const subject = cleanText(body?.subject, 120);
+      const message = cleanText(body?.message, 3000);
+      if (name.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !["inquiry","complaint","app_report","ad_report","copyright"].includes(kind) || subject.length < 3 || message.length < 10) {
+        return json({ error: "invalid_fields", message: "تأكد من الاسم والبريد ونوع الرسالة والعنوان والتفاصيل." }, 400);
+      }
+      try {
+        const user = await currentUser(request, env);
+        const id = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO support_messages (id,uid,sender_name,sender_email,kind,subject,message,status) VALUES (?,?,?,?,?,?,?,'open')")
+          .bind(id, user?.uid || null, name, email, kind, subject, message).run();
+        return json({ ok: true, id, message: "وصلت رسالتك للإدارة، وسيتم مراجعتها والرد عليها." }, 201);
+      } catch {
+        return json({ error: "message_save_failed", message: "تعذر حفظ الرسالة. تأكد من تطبيق تحديث قاعدة البيانات ثم حاول مجدداً." }, 500);
+      }
+    }
+
     if (url.pathname === "/api/bot" && request.method === "POST") {
       try {
         const body = await request.json();
@@ -569,6 +592,28 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/messages" && request.method === "GET") {
+        try {
+          const status = cleanText(url.searchParams.get("status"), 16) || "all";
+          if (!["all","open","replied","closed"].includes(status)) return json({ error: "invalid_status" }, 400);
+          const { results } = await env.DB.prepare("SELECT id,sender_name,sender_email,kind,subject,message,status,reply_text,created_at,replied_at FROM support_messages WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 200").bind(status,status).all();
+          return json({ messages: results || [] });
+        } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0004 أولاً." }, 500); }
+      }
+
+      const supportReply = url.pathname.match(/^\\/api\\/owner\\/messages\\/([0-9a-f-]{36})\\/reply$/i);
+      if (supportReply && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const reply = cleanText(body?.reply, 3000);
+        if (reply.length < 2) return json({ error: "invalid_reply", message: "اكتب الرد قبل الإرسال." }, 400);
+        try {
+          const result = await env.DB.prepare("UPDATE support_messages SET reply_text=?,status='replied',replied_by=?,replied_at=CURRENT_TIMESTAMP WHERE id=? AND status<>'closed'").bind(reply,uid,supportReply[1]).run();
+          if (!result.meta?.changes) return json({ error: "not_found_or_closed", message: "الرسالة غير موجودة أو مغلقة." }, 404);
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"support_message_replied","support_message",supportReply[1],"{}").run();
+          return json({ ok: true, message: "تم حفظ الرد." });
+        } catch { return json({ error: "reply_failed", message: "تعذر حفظ الرد. تأكد من تطبيق تحديث قاعدة البيانات." }, 500); }
+      }
 
       if (url.pathname === "/api/owner/overview" && request.method === "GET") {
         try {
