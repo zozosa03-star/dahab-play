@@ -31,7 +31,7 @@ async function loadApps() {
     }
     const socialApps = [
       { name: "فيسبوك", category: "تواصل", description: "تواصل مع الأصدقاء والعائلة وشارك المنشورات.", version: "رسمي", icon_url: "https://www.facebook.com/images/fb_icon_325x325.png", download_url: "https://play.google.com/store/apps/details?id=com.facebook.katana" },
-      { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي", icon_url: "https://telegram.org/img/t_logo.png", download_url: "https://play.google.com/store/apps/details?id=org.telegram.messenger" },
+      { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي - APK مباشر", icon_url: "https://telegram.org/img/t_logo.png", download_url: "https://telegram.org/dl/android/apk" },
       { name: "واتساب", category: "تواصل", description: "مراسلة ومكالمات صوتية ومرئية.", version: "رسمي", icon_url: "https://www.whatsapp.com/favicon.ico", download_url: "https://play.google.com/store/apps/details?id=com.whatsapp" },
       { name: "ببجي موبايل", category: "ألعاب", description: "لعبة باتل رويال متعددة اللاعبين من Level Infinite.", version: "رسمي", icon_url: "https://www.pubgmobile.com/common/images/icon_logo.jpg", download_url: "https://play.google.com/store/apps/details?id=com.tencent.ig" },
       { name: "Google Play Games", category: "أدوات", description: "إدارة ألعاب الهاتف والإنجازات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.play.games" },
@@ -250,6 +250,7 @@ async function loadApps() {
     count.textContent = `${visibleApps.length} تطبيق`;
     root.innerHTML = visibleApps.length ? visibleApps.map(app => {
       const internalDownload = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
+      const directApk = typeof app.download_url === "string" && /^https:\/\/telegram\.org\/dl\/android\/apk(?:[?#].*)?$/i.test(app.download_url);
       const externalStore = typeof app.download_url === "string" && /^https:\/\//i.test(app.download_url);
       const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
       const initial = String(app.name || "ت").trim().charAt(0) || "ت";
@@ -258,9 +259,11 @@ async function loadApps() {
         : `<span>${escapeHtml(initial)}</span>`;
       const action = internalDownload
         ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a>`
-        : externalStore
-          ? `<a class="download-btn external-store" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">التثبيت عبر المتجر الرسمي</a><span class="link-note">سيُفتح مصدر التطبيق الخارجي</span>`
-          : '<span class="link-note">رابط التنزيل غير متوفر حالياً</span>';
+        : directApk
+          ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل APK مباشر</a><span class="link-note">ملف APK رسمي من Telegram؛ يبدأ التنزيل مباشرة</span>`
+          : externalStore
+            ? `<a class="download-btn external-store" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">التثبيت عبر المتجر الرسمي</a><span class="link-note">سيُفتح مصدر التطبيق الخارجي</span>`
+            : '<span class="link-note">رابط التنزيل غير متوفر حالياً</span>';
       return `
         <article class="app">
           <div class="app-card-top">
