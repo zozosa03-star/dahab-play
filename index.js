@@ -78,6 +78,50 @@ async function authRoute(request, env, url) {
     }
     return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie("", 0) } });
   }
+  if (url.pathname === "/api/auth/bootstrap-owner") {
+    if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+    if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+    const expected = String(env.OWNER_BOOTSTRAP_SECRET || "");
+    const supplied = String(request.headers.get("x-owner-bootstrap-secret") || "");
+    if (expected.length < 32 || supplied.length !== expected.length) {
+      return json({ error: "bootstrap_unavailable", message: "إعداد التأسيس غير متاح." }, 403);
+    }
+    let mismatch = 0;
+    for (let i = 0; i < expected.length; i++) mismatch |= expected.charCodeAt(i) ^ supplied.charCodeAt(i);
+    if (mismatch !== 0) return json({ error: "bootstrap_unavailable", message: "إعداد التأسيس غير متاح." }, 403);
+
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+    const email = cleanText(body?.email, 254).toLowerCase();
+    const displayName = cleanText(body?.display_name, 80);
+    const password = String(body?.password || "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || displayName.length < 2 || password.length < 12 || password.length > 128) {
+      return json({ error: "invalid_credentials", message: "أدخل اسماً وبريداً صحيحاً وكلمة مرور من 12 إلى 128 خانة." }, 400);
+    }
+    try {
+      const existing = await env.DB.prepare("SELECT uid FROM users WHERE role='owner' LIMIT 1").first();
+      if (existing) return json({ error: "owner_already_exists", message: "تم إعداد حساب المالك مسبقاً." }, 409);
+      const uid = crypto.randomUUID();
+      const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+      const hash = await passwordHash(password, salt);
+      await env.DB.prepare("INSERT INTO users (uid,display_name,role,status) VALUES (?,?, 'owner','active')").bind(uid, displayName).run();
+      try {
+        await env.DB.prepare("INSERT INTO auth_accounts (uid,email,password_hash,salt) VALUES (?,?,?,?)").bind(uid, email, hash, salt).run();
+        const token = await createSession(uid, env);
+        const user = await env.DB.prepare("SELECT uid,display_name,role FROM users WHERE uid=?").bind(uid).first();
+        return new Response(JSON.stringify({ ok: true, user }), {
+          status: 201,
+          headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie(token) }
+        });
+      } catch (error) {
+        await env.DB.prepare("DELETE FROM users WHERE uid=?").bind(uid).run();
+        throw error;
+      }
+    } catch (error) {
+      if (String(error?.message || "").includes("UNIQUE")) return json({ error: "owner_already_exists", message: "تم إعداد حساب المالك مسبقاً أو البريد مستخدم." }, 409);
+      return json({ error: "owner_bootstrap_failed", message: "تعذر إنشاء حساب المالك. تأكد من تطبيق تحديثات قاعدة البيانات." }, 500);
+    }
+  }
   if (url.pathname !== "/api/auth/register" && url.pathname !== "/api/auth/login") return null;
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   let body;

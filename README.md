@@ -9,7 +9,7 @@ Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Worker
 - Smart assistant API at `POST /api/bot`, using Workers AI when enabled and a built-in FAQ fallback.
 - Public health, categories and approved-app catalog endpoints.
 - Built-in email/password registration and login using PBKDF2 password hashes and hashed, expiring HttpOnly sessions; new accounts are regular users by default.
-- Authenticated developer APK upload endpoint with a 100 MiB cap, basic ZIP/APK signature check, private R2 storage and pending-review status.
+- Authenticated developer APK upload endpoint with a 100 MiB cap, basic ZIP/APK signature check, private Tigris S3-compatible storage and pending-review status.
 - Public download route for approved apps stored in R2; download counts are incremented after retrieval.
 - Fixed commission settings for app submissions and ad campaigns.
 - Sham Cash payment request records with a transaction reference and pending/verified/rejected review status.
@@ -34,7 +34,7 @@ Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Worker
 ## APK storage and developer upload setup
 - Create an R2 bucket named `dahab-play-apks` before deploying; `wrangler.toml` binds it as `APP_FILES`.
 - Local auth uses `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/session` and `POST /api/auth/logout`. For a new database, apply `schema.sql`. For an existing database, back it up and apply `migrations/0002_auth.sql` with `npm run db:auth:apply` to add `auth_accounts` and `auth_sessions`. Registration creates regular users only; never allow public owner registration. Promote a trusted developer/owner through a private, authenticated database administration process. Existing `AUTH_ADAPTER` bearer-token support remains optional for compatibility.
-- Uploaded files are stored privately in R2 and inserted into D1 as `pending_review`. They are not downloadable until an owner review changes the app status to `approved`.
+- Uploaded files are stored privately in Tigris and inserted into D1 as `pending_review`. They are not downloadable until an owner review changes the app status to `approved`.
 - The upload check validates the `.apk` extension, package-name format, size and ZIP local-file signature. This is not malware scanning or a full Android package validation; review and malware scanning are still required before approval.
 - A polished in-browser account form and owner approval screen are still pending; the authentication API is available, but no owner account is created automatically.
 
@@ -52,5 +52,7 @@ Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Worker
 - No direct Sham Cash API integration has been verified; transaction references require manual checking against the account's official transaction history.
 - Workers AI requires the account binding/feature to be available; otherwise the bot uses FAQ fallback.
 - Ad spaces are placeholders only. No ad network is connected and no revenue is generated yet.
-- Malware scanning, rate limiting, privacy/terms pages and production security review are still required. The upload/download API is implemented but requires the R2 bucket and authentication integration above.
+- Malware scanning, rate limiting, privacy/terms pages and production security review are still required. The upload/download API is implemented but requires the Tigris bucket credentials and authentication integration above.
 - Confirm current Cloudflare plan limits and the availability of every third-party advertising/payment provider in the publisher's country.
+
+\n## One-time owner account setup\n- Apply `migrations/0004_owner_bootstrap.sql` to the production D1 database after confirming `0002_auth.sql` and `0003_app_updates.sql` are applied.\n- Set a random `OWNER_BOOTSTRAP_SECRET` of at least 32 characters as a Cloudflare Worker secret. Never commit it or share it in chat.\n- Send one POST request to `/api/auth/bootstrap-owner` from the same site with header `x-owner-bootstrap-secret` and JSON fields `display_name`, `email`, and `password`. The endpoint creates the first owner only, hashes the password, and starts a secure session. It permanently refuses setup once an owner exists.\n- After successful setup, remove the `OWNER_BOOTSTRAP_SECRET` Worker secret. Public registration still cannot create owner accounts.\n
