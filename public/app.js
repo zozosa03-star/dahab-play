@@ -243,35 +243,8 @@ async function loadApps() {
       { name: "Strava Routes", category: "رياضة", description: "اكتشاف مسارات النشاط الرياضي عبر Strava.", version: "رابط المتجر" }
     ];
 
-    // شعارات التطبيقات من نطاقات الناشرين الرسمية، مع رمز بديل عند تعذر التحميل.
-    const officialIconDomains = {
-      "فيسبوك":"facebook.com","تلغرام":"telegram.org","واتساب":"whatsapp.com","ببجي موبايل":"pubgmobile.com",
-      "Amazon Kindle":"amazon.com","Duolingo":"duolingo.com","Photomath":"photomath.com",
-      "Khan Academy":"khanacademy.org","ماسنجر":"messenger.com","إنستغرام":"instagram.com","سناب شات":"snapchat.com",
-      "تيك توك":"tiktok.com","ديسكورد":"discord.com","إكس":"x.com","فري فاير":"ff.garena.com",
-      "كلاش أوف كلانس":"supercell.com","كلاش رويال":"supercell.com","روبلوكس":"roblox.com",
-      "كول أوف ديوتي موبايل":"callofduty.com","صب واي سيرفرز":"sybogames.com","كاندي كراش":"king.com",
-      "إي فوتبول":"konami.com","كروم":"google.com","خرائط Google":"google.com","جيميل":"gmail.com",
-      "Google Drive":"google.com","VLC":"videolan.org","Files من Google":"google.com",
-      "Adobe Acrobat Reader":"adobe.com","ChatGPT":"chatgpt.com","زووم":"zoom.us","كانفا":"canva.com",
-      "كاب كت":"capcut.com","إنشوت":"inshot.com","سنابسيد":"snapseed.online","لايت روم":"adobe.com",
-      "بيكس آرت":"picsart.com","كين ماستر":"kinemaster.com","فيسبوك لايت":"facebook.com",
-      "واتساب للأعمال":"whatsapp.com","Truecaller":"truecaller.com","Google Gemini":"gemini.google.com",
-      "Wattpad":"wattpad.com","Audible":"audible.com","Amazon Shopping":"amazon.com","eBay":"ebay.com",
-      "AliExpress":"aliexpress.com","Temu":"temu.com","Uber":"uber.com","Uber Eats":"ubereats.com",
-      "Booking.com":"booking.com","Airbnb":"airbnb.com","Google Translate":"translate.google.com",
-      "Coursera":"coursera.org","Udemy":"udemy.com","Quizlet":"quizlet.com","Busuu":"busuu.com",
-      "Memrise":"memrise.com","Duolingo ABC":"duolingo.com","Trello":"trello.com","Notion":"notion.so",
-      "Evernote":"evernote.com","Todoist":"todoist.com","Dropbox":"dropbox.com","MEGA":"mega.io",
-      "Proton Mail":"proton.me","Windy":"windy.com","Strava":"strava.com","Spotify":"spotify.com",
-      "SoundCloud":"soundcloud.com","Shazam":"shazam.com","Anghami":"anghami.com","YouTube":"youtube.com",
-      "IKEA":"ikea.com","Nike":"nike.com","adidas":"adidas.com","Komoot":"komoot.com",
-      "Nike Run Club":"nike.com","Fitbit":"fitbit.com","Strava Routes":"strava.com"
-    };
-    for (const app of socialApps) {
-      const domain = officialIconDomains[app.name];
-      if (domain) app.icon_url = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
-    }
+    // لا نستبدل صورة التطبيق المرفوعة أو المحددة بمفضلة الموقع؛ نعتمد الأصل المحدد فقط.
+    // التطبيقات التي لا تملك أصلاً موثقاً تعرض حالة واضحة بدلاً من شعار مضلل.
 
     const query = searchInput?.value.trim().toLocaleLowerCase() || "";
     const curated = socialApps.filter(app =>
@@ -295,8 +268,8 @@ async function loadApps() {
       const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
       const initial = String(app.name || "ت").trim().charAt(0) || "ت";
       const iconMarkup = safeIcon
-        ? `<img src="${escapeHtml(app.icon_url)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
-        : `<span>${escapeHtml(initial)}</span>`;
+        ? `<img src="${escapeHtml(app.icon_url)}" alt="أيقونة ${escapeHtml(app.name || "التطبيق")}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
+        : `<span class="icon-pending" title="الشعار الأصلي قيد الإضافة">${escapeHtml(initial)}</span>`;
       const playStoreUrl = "https://play.google.com/store/search?q=" + encodeURIComponent(app.name || "") + "&c=apps";
       const action = internalDownload
         ? `<a class="download-btn install-btn" href="${escapeHtml(app.download_url)}">تثبيت من دهب بلاي</a><span class="link-note">ملف APK مستضاف داخل دهب بلاي</span>`
