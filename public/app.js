@@ -32,10 +32,10 @@ async function loadApps() {
     const socialApps = [
       { name: "فيسبوك", category: "تواصل", description: "تواصل مع الأصدقاء والعائلة وشارك المنشورات.", version: "رسمي", icon_url: "https://www.facebook.com/images/fb_icon_325x325.png", download_url: "https://play.google.com/store/apps/details?id=com.facebook.katana" },
       { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي - APK مباشر", icon_url: "https://telegram.org/img/t_logo.png", download_url: "https://telegram.org/dl/android/apk" },
-      { name: "AntennaPod", category: "ترفيه", description: "مشغل بودكاست مجاني ومفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=antennapod.org&sz=128", download_url: "https://f-droid.org/packages/de.danoeh.antennapod/" },
-      { name: "KeePassDX", category: "أدوات", description: "مدير كلمات مرور مفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=keepassdx.com&sz=128", download_url: "https://f-droid.org/packages/com.kunzisoft.keepass.libre/" },
-      { name: "Fossify Gallery", category: "صور", description: "معرض صور بسيط ومفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=fossify.org&sz=128", download_url: "https://f-droid.org/packages/org.fossify.gallery/" },
-      { name: "Syncthing-Fork", category: "أدوات", description: "مزامنة الملفات بين أجهزتك بشكل مفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=github.com&sz=128", download_url: "https://f-droid.org/packages/com.github.catfriend1.syncthingandroid/" },
+      { name: "AntennaPod", category: "ترفيه", description: "مشغل بودكاست مجاني ومفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=antennapod.org&sz=128", download_url: "https://f-droid.org/repo/de.danoeh.antennapod_3130095.apk" },
+      { name: "KeePassDX", category: "أدوات", description: "مدير كلمات مرور مفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=keepassdx.com&sz=128", download_url: "https://f-droid.org/repo/com.kunzisoft.keepass.libre_45900.apk" },
+      { name: "Fossify Gallery", category: "صور", description: "معرض صور بسيط ومفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=fossify.org&sz=128", download_url: "https://f-droid.org/repo/org.fossify.gallery_50.apk" },
+      { name: "Syncthing-Fork", category: "أدوات", description: "مزامنة الملفات بين أجهزتك بشكل مفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=github.com&sz=128", download_url: "https://f-droid.org/repo/com.github.catfriend1.syncthingfork_2010701.apk" },
       { name: "واتساب", category: "تواصل", description: "مراسلة ومكالمات صوتية ومرئية.", version: "رسمي", icon_url: "https://www.whatsapp.com/favicon.ico", download_url: "https://www.whatsapp.com/download/android" },
       { name: "ببجي موبايل", category: "ألعاب", description: "لعبة باتل رويال متعددة اللاعبين من Level Infinite.", version: "رسمي", icon_url: "https://www.pubgmobile.com/common/images/icon_logo.jpg", download_url: "https://play.google.com/store/apps/details?id=com.tencent.ig" },
       { name: "Google Play Games", category: "أدوات", description: "إدارة ألعاب الهاتف والإنجازات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.play.games" },
@@ -61,7 +61,7 @@ async function loadApps() {
       { name: "خرائط Google", category: "أدوات", description: "خرائط وملاحة والبحث عن الأماكن.", version: "رسمي", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.maps" },
       { name: "جيميل", category: "أدوات", description: "إدارة البريد الإلكتروني.", version: "رسمي", download_url: "https://play.google.com/store/apps/details?id=com.google.android.gm" },
       { name: "Google Drive", category: "أدوات", description: "حفظ الملفات ومزامنتها ومشاركتها.", version: "رسمي", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.docs" },
-      { name: "VLC", category: "أدوات", description: "مشغل فيديو وصوت مفتوح المصدر؛ صفحة التنزيل على F-Droid.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=videolan.org&sz=128", download_url: "https://f-droid.org/packages/org.videolan.vlc/" },
+      { name: "VLC", category: "أدوات", description: "مشغل فيديو وصوت مفتوح المصدر؛ صفحة التنزيل على F-Droid.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=videolan.org&sz=128", download_url: "https://f-droid.org/repo/org.videolan.vlc_13070206.apk" },
       { name: "Files من Google", category: "أدوات", description: "إدارة الملفات وتنظيف مساحة الهاتف.", version: "رسمي", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.nbu.files" },
       { name: "Adobe Acrobat Reader", category: "أدوات", description: "قراءة ملفات PDF والتعليق عليها.", version: "رسمي", download_url: "https://play.google.com/store/apps/details?id=com.adobe.reader" },
       { name: "ChatGPT", category: "أدوات", description: "مساعد ذكي للكتابة والتعلّم والأفكار.", version: "رسمي", download_url: "https://play.google.com/store/apps/details?id=com.openai.chatgpt" },
@@ -284,7 +284,9 @@ async function loadApps() {
     count.textContent = `${visibleApps.length} تطبيق`;
     root.innerHTML = visibleApps.length ? visibleApps.map(app => {
       const internalDownload = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
-      const directApk = typeof app.download_url === "string" && /^https:\/\/telegram\.org\/dl\/android\/apk(?:[?#].*)?$/i.test(app.download_url);
+      const telegramApk = typeof app.download_url === "string" && /^https:\/\/telegram\.org\/dl\/android\/apk(?:[?#].*)?$/i.test(app.download_url);
+      const fdroidApk = typeof app.download_url === "string" && /^https:\/\/f-droid\.org\/repo\/[a-zA-Z0-9._-]+\.apk$/i.test(app.download_url);
+      const directApk = telegramApk || fdroidApk;
       const externalStore = typeof app.download_url === "string" && /^https:\/\//i.test(app.download_url);
       const googlePlayLink = externalStore && /^https:\/\/play\.google\.com\/store\/apps\//i.test(app.download_url);
       const fdroidLink = externalStore && /^https:\/\/f-droid\.org\/packages\/[a-zA-Z0-9._]+\/?$/i.test(app.download_url);
@@ -296,7 +298,7 @@ async function loadApps() {
       const action = internalDownload
         ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a>`
         : directApk
-          ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل APK مباشر</a><span class="link-note">ملف APK رسمي من Telegram؛ يبدأ التنزيل مباشرة</span>`
+          ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل APK مباشر</a><span class="link-note">${fdroidApk ? "ملف APK مباشر من مستودع F-Droid" : "ملف APK رسمي من Telegram"}؛ يبدأ التنزيل مباشرة</span>`
           : googlePlayLink
             ? '<span class="link-note">التثبيت الداخلي غير متاح حالياً؛ نحتاج ملف APK رسمي من الناشر.</span>'
             : fdroidLink
