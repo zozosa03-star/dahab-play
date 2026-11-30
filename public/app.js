@@ -32,6 +32,11 @@ async function loadApps() {
     const socialApps = [
       { name: "فيسبوك", category: "تواصل", description: "تواصل مع الأصدقاء والعائلة وشارك المنشورات.", version: "رسمي", icon_url: "https://www.facebook.com/images/fb_icon_325x325.png", download_url: "https://play.google.com/store/apps/details?id=com.facebook.katana" },
       { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي - APK مباشر", icon_url: "https://telegram.org/img/t_logo.png", download_url: "https://telegram.org/dl/android/apk" },
+      { name: "VLC", category: "أدوات", description: "مشغل فيديو وصوت مفتوح المصدر؛ صفحة التنزيل على F-Droid.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=videolan.org&sz=128", download_url: "https://f-droid.org/packages/org.videolan.vlc/" },
+      { name: "AntennaPod", category: "ترفيه", description: "مشغل بودكاست مجاني ومفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=antennapod.org&sz=128", download_url: "https://f-droid.org/packages/de.danoeh.antennapod/" },
+      { name: "KeePassDX", category: "أدوات", description: "مدير كلمات مرور مفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=keepassdx.com&sz=128", download_url: "https://f-droid.org/packages/com.kunzisoft.keepass.libre/" },
+      { name: "Fossify Gallery", category: "صور", description: "معرض صور بسيط ومفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=fossify.org&sz=128", download_url: "https://f-droid.org/packages/org.fossify.gallery/" },
+      { name: "Syncthing-Fork", category: "أدوات", description: "مزامنة الملفات بين أجهزتك بشكل مفتوح المصدر.", version: "F-Droid", icon_url: "https://www.google.com/s2/favicons?domain=github.com&sz=128", download_url: "https://f-droid.org/packages/com.github.catfriend1.syncthingandroid/" },
       { name: "واتساب", category: "تواصل", description: "مراسلة ومكالمات صوتية ومرئية.", version: "رسمي", icon_url: "https://www.whatsapp.com/favicon.ico", download_url: "https://www.whatsapp.com/download/android" },
       { name: "ببجي موبايل", category: "ألعاب", description: "لعبة باتل رويال متعددة اللاعبين من Level Infinite.", version: "رسمي", icon_url: "https://www.pubgmobile.com/common/images/icon_logo.jpg", download_url: "https://play.google.com/store/apps/details?id=com.tencent.ig" },
       { name: "Google Play Games", category: "أدوات", description: "إدارة ألعاب الهاتف والإنجازات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.play.games" },
@@ -283,6 +288,7 @@ async function loadApps() {
       const directApk = typeof app.download_url === "string" && /^https:\/\/telegram\.org\/dl\/android\/apk(?:[?#].*)?$/i.test(app.download_url);
       const externalStore = typeof app.download_url === "string" && /^https:\/\//i.test(app.download_url);
       const googlePlayLink = externalStore && /^https:\/\/play\.google\.com\/store\/apps\//i.test(app.download_url);
+      const fdroidLink = externalStore && /^https:\/\/f-droid\.org\/packages\/[a-zA-Z0-9._]+\/?$/i.test(app.download_url);
       const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
       const initial = String(app.name || "ت").trim().charAt(0) || "ت";
       const iconMarkup = safeIcon
@@ -294,8 +300,10 @@ async function loadApps() {
           ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل APK مباشر</a><span class="link-note">ملف APK رسمي من Telegram؛ يبدأ التنزيل مباشرة</span>`
           : googlePlayLink
             ? '<span class="link-note">التثبيت الداخلي غير متاح حالياً؛ نحتاج ملف APK رسمي من الناشر.</span>'
-            : externalStore
-              ? `<a class="download-btn external-store" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">تنزيل من المصدر الرسمي</a><span class="link-note">سيُفتح مصدر التنزيل الخارجي</span>`
+            : fdroidLink
+              ? `<a class="download-btn external-store" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">فتح صفحة التطبيق في F-Droid</a><span class="link-note">مصدر خارجي موثوق؛ التنزيل لا يزال خارج دهب بلاي</span>`
+              : externalStore
+                ? `<a class="download-btn external-store" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">تنزيل من المصدر الرسمي</a><span class="link-note">سيُفتح مصدر التنزيل الخارجي</span>`
               : '<span class="link-note">رابط التنزيل غير متوفر حالياً</span>';
       return `
         <article class="app">
