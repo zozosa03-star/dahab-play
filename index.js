@@ -394,7 +394,7 @@ export default {
     }
 
 
-    const reviewsMatch = url.pathname.match(/^\\/api\\/apps\\/([0-9a-f-]{36})\\/reviews$/i);
+    const reviewsMatch = url.pathname.match(/^\/api\/apps\/([0-9a-f-]{36})\/reviews$/i);
     if (reviewsMatch && (request.method === "GET" || request.method === "POST")) {
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       const appId = reviewsMatch[1];
