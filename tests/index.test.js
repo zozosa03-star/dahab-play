@@ -40,7 +40,7 @@ test("assistant falls back when D1 queries fail", async () => {
 });
 
 test("owner routes reject requests without a verified owner token", async () => {
-  const response = await worker.fetch(request("/api/owner/apps"), {});
+  const response = await worker.fetch(request("/api/owner/apps", { headers: { authorization: "Bearer owner-token" } }), {});
   assert.equal(response.status, 401);
 });
 
