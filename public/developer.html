@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#11110f"><title>نشر تطبيقك | دهب بلاي</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+.publish-wrap{max-width:760px;margin:28px auto;padding:18px}
+.publish-panel{background:#1b1a17;border:1px solid #5d4923;border-radius:18px;padding:22px;margin:16px 0}
+.publish-panel h1,.publish-panel h2{color:#e7b84f}
+.publish-form{display:grid;gap:13px}
+.publish-form label{display:grid;gap:7px;color:#eee}
+.publish-form input,.publish-form textarea,.publish-form select{width:100%;padding:12px;border-radius:10px;border:1px solid #62583b;background:#24241e;color:white;font:inherit}
+.publish-form button{background:#e7b84f;color:#19140a;font-weight:800}
+#status{min-height:1.5em;line-height:1.7}
+.hint{color:#aaa69b;font-size:13px;line-height:1.7}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="/">✦ دهب بلاي</a><strong>بوابة المطوّرين</strong></header>
+<main class="publish-wrap">
+<section class="publish-panel">
+<h1>انشر تطبيقك في دهب بلاي</h1>
+<p class="hint">أنشئ حساب مطوّر أو سجّل دخولك، ثم ارفع ملف APK. كل تطبيق يمرّ بمراجعة الإدارة قبل ظهوره للزوار. الحد الأقصى للملف 100 ميغابايت.</p>
+</section>
+<section class="publish-panel">
+<h2>حساب المطوّر</h2>
+<form id="auth" class="publish-form">
+<label>الاسم <input name="display_name" minlength="2" maxlength="80" required></label>
+<label>البريد الإلكتروني <input name="email" type="email" maxlength="254" required></label>
+<label>كلمة المرور (12 خانة على الأقل) <input name="password" type="password" minlength="12" maxlength="128" required></label>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" data-mode="register">إنشاء حساب مطوّر</button><button type="button" id="login">لدي حساب — تسجيل الدخول</button></div>
+</form>
+</section>
+<section class="publish-panel" id="upload-panel" hidden>
+<h2>رفع تطبيق جديد</h2>
+<form id="upload" class="publish-form">
+<label>اسم التطبيق <input name="name" required minlength="2" maxlength="80"></label>
+<label>الوصف <textarea name="description" rows="3" maxlength="1000"></textarea></label>
+<label>القسم
+<select name="category"><option>ألعاب</option><option>تواصل</option><option>أدوات</option><option>تعليم</option><option>ترفيه</option><option>تعديل</option><option>أخرى</option></select>
+</label>
+<label>رقم الإصدار <input name="version" required maxlength="40" placeholder="مثال: 1.0.0"></label>
+<label>اسم الحزمة (Package name) <input name="package_name" required maxlength="160" placeholder="com.example.app"></label>
+<label>ملف APK <input name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required></label>
+<p class="hint">ارفع فقط تطبيقاً تملك حقوق نشره أو لديك إذن بتوزيعه. التحقق من توقيع APK ومحتواه الأمني يحتاج مراجعة إضافية.</p>
+<button type="submit" id="upload-submit">إرسال التطبيق للمراجعة</button>
+</form>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+</main>
+<script>
+const statusEl=document.querySelector("#status");
+const uploadPanel=document.querySelector("#upload-panel");
+let user=null;
+async function refreshSession(){
+ try{
+  const r=await fetch("/api/auth/session",{credentials:"same-origin"});
+  const d=await r.json(); user=d.user;
+  if(user?.role==="developer"){uploadPanel.hidden=false;statusEl.textContent="أهلاً "+user.display_name+"، حساب المطوّر جاهز للرفع.";}
+  else if(user){statusEl.textContent="أنت مسجل الدخول، لكن حسابك ليس حساب مطوّر. سجّل الخروج وأنشئ حساب مطوّر جديد.";}
+ }catch{}
+}
+document.querySelector("#auth").addEventListener("submit",async e=>{
+ e.preventDefault();const f=new FormData(e.currentTarget);const b=Object.fromEntries(f.entries());
+ statusEl.textContent="جارٍ إنشاء الحساب...";
+ try{
+  const r=await fetch("/api/auth/register",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({...b,account_type:"developer"})});
+  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر إنشاء الحساب");
+  user=d.user;uploadPanel.hidden=user?.role!=="developer";statusEl.textContent="تم إنشاء حساب المطوّر بنجاح.";
+ }catch(err){statusEl.textContent=err.message;}
+});
+document.querySelector("#login").addEventListener("click",async()=>{
+ const f=new FormData(document.querySelector("#auth"));const b=Object.fromEntries(f.entries());
+ statusEl.textContent="جارٍ تسجيل الدخول...";
+ try{
+  const r=await fetch("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({email:b.email,password:b.password})});
+  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تسجيل الدخول");
+  user=d.user;uploadPanel.hidden=user?.role!=="developer";
+  statusEl.textContent=user?.role==="developer"?"تم تسجيل الدخول. يمكنك رفع تطبيقك.":"هذا الحساب ليس حساب مطوّر.";
+ }catch(err){statusEl.textContent=err.message;}
+});
+document.querySelector("#upload").addEventListener("submit",async e=>{
+ e.preventDefault();if(user?.role!=="developer"){statusEl.textContent="سجّل الدخول بحساب مطوّر أولاً.";return;}
+ const form=e.currentTarget;const file=form.elements.apk.files[0];
+ if(!file||file.size>100*1024*1024){statusEl.textContent="اختر ملف APK لا يتجاوز 100 ميغابايت.";return;}
+ const button=document.querySelector("#upload-submit");button.disabled=true;statusEl.textContent="جارٍ رفع الملف...";
+ try{
+  const r=await fetch("/api/developer/apps",{method:"POST",credentials:"same-origin",body:new FormData(form)});
+  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر رفع التطبيق");
+  statusEl.textContent=d.message||"تم إرسال التطبيق للمراجعة.";form.reset();
+ }catch(err){statusEl.textContent=err.message;}
+ finally{button.disabled=false;}
+});
+refreshSession();
+</script>
+</body>
+</html>
