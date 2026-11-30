@@ -42,9 +42,9 @@ async function loadApps() {
     }
     const socialApps = [
       { name: "فيسبوك", category: "تواصل", description: "تواصل مع الأصدقاء والعائلة وشارك المنشورات.", version: "رسمي", icon_url: "https://www.facebook.com/images/fb_icon_325x325.png" },
-      { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي - APK مباشر", icon_url: "https://telegram.org/img/t_logo.png" },
+      { name: "تلغرام", category: "تواصل", description: "مراسلة سريعة ومكالمات ومجموعات وقنوات.", version: "رسمي - APK مباشر", icon_url: "https://telegram.org/img/t_logo.png", direct_download_url: "https://telegram.org/dl/android/apk", download_source: "موقع Telegram الرسمي" },
       { name: "واتساب", category: "تواصل", description: "مراسلة ومكالمات صوتية ومرئية.", version: "رسمي", icon_url: "https://www.whatsapp.com/favicon.ico" },
-      { name: "ببجي موبايل", category: "ألعاب", description: "لعبة باتل رويال متعددة اللاعبين من Level Infinite.", version: "رسمي", icon_url: "https://www.pubgmobile.com/common/images/icon_logo.jpg" },
+      { name: "ببجي موبايل", category: "ألعاب", description: "لعبة باتل رويال متعددة اللاعبين من Level Infinite.", version: "رسمي - APK مباشر", icon_url: "https://www.pubgmobile.com/common/images/icon_logo.jpg", direct_download_url: "https://f.gbcass.com/", download_source: "خادم APK المرتبط من موقع PUBG MOBILE الرسمي" },
       { name: "Amazon Kindle", category: "أدوات", description: "قراءة الكتب الإلكترونية.", version: "رابط المتجر" },
       { name: "Duolingo", category: "تعليم", description: "تعلم اللغات عبر دروس قصيرة.", version: "رابط المتجر" },
       { name: "Photomath", category: "تعليم", description: "المساعدة في فهم وحل مسائل الرياضيات.", version: "رابط المتجر" },
@@ -55,7 +55,7 @@ async function loadApps() {
       { name: "تيك توك", category: "تواصل", description: "مشاهدة وإنشاء مقاطع فيديو قصيرة.", version: "رسمي" },
       { name: "ديسكورد", category: "تواصل", description: "محادثات صوتية ونصية ومجتمعات.", version: "رسمي" },
       { name: "إكس", category: "تواصل", description: "متابعة الأخبار والمنشورات والمحادثات.", version: "رسمي" },
-      { name: "فري فاير", category: "ألعاب", description: "لعبة باتل رويال من Garena.", version: "رسمي" },
+      { name: "فري فاير", category: "ألعاب", description: "لعبة باتل رويال من Garena.", version: "رسمي - APK مباشر", direct_download_url: "https://ffodownload.freefiremobile.com/?lang=en", download_source: "موقع Garena الرسمي" },
       { name: "كلاش أوف كلانس", category: "ألعاب", description: "ابنِ قريتك ودرّب جيشك وخض المعارك.", version: "رسمي" },
       { name: "كلاش رويال", category: "ألعاب", description: "معارك استراتيجية سريعة بالبطاقات.", version: "رسمي" },
       { name: "روبلوكس", category: "ألعاب", description: "العب تجارب متنوعة واصنع عوالمك.", version: "رسمي" },
@@ -488,7 +488,7 @@ async function loadApps() {
         ? `<img src="${escapeHtml(app.icon_url)}" alt="أيقونة ${escapeHtml(app.name || "التطبيق")}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
         : `<span class="icon-pending" title="الشعار الأصلي قيد الإضافة">${escapeHtml(initial)}</span>`;
       // Download controls are intentionally shown only inside the app details dialog.
-      const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||""}));
+      const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||"",direct_download_url:app.direct_download_url||"",download_source:app.download_source||""}));
       return `
         <article class="app">
           <div class="app-card-top">
@@ -611,9 +611,13 @@ async function openAppDetails(app) {
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
+  const directUrl = typeof app.direct_download_url === "string" ? app.direct_download_url : "";
+  const allowedDirectHost = /^https:\/\/(?:telegram\.org|ffodownload\.freefiremobile\.com|f\.gbcass\.com)\//i.test(directUrl);
   download.innerHTML = hasInternalApk
     ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تنزيل من دهب بلاي</a><p class="link-note">تنزيل مباشر داخل دهب بلاي</p>'
-    : '<span class="unavailable-download">غير متاح للتنزيل حالياً</span>';
+    : allowedDirectHost
+      ? '<a class="download-btn install-btn" href="' + escapeHtml(directUrl) + '">تنزيل مباشر</a><p class="link-note">مصدر التحميل: ' + escapeHtml(app.download_source || "الموقع الرسمي") + '</p>'
+      : '<span class="unavailable-download">لا يوجد رابط APK مباشر رسمي موثّق حالياً</span>';
   const form = document.querySelector("#app-review-form");
   const loginNote = document.querySelector("#app-review-login-note");
   const message = document.querySelector("#app-review-message");
