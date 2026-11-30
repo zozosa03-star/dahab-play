@@ -393,6 +393,37 @@ export default {
       }
     }
 
+
+    const reviewsMatch = url.pathname.match(/^\\/api\\/apps\\/([0-9a-f-]{36})\\/reviews$/i);
+    if (reviewsMatch && (request.method === "GET" || request.method === "POST")) {
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      const appId = reviewsMatch[1];
+      try {
+        const app = await env.DB.prepare("SELECT id FROM apps WHERE id=? AND status='approved' LIMIT 1").bind(appId).first();
+        if (!app) return json({ error: "not_found" }, 404);
+        if (request.method === "GET") {
+          const [summary, reviews] = await Promise.all([
+            env.DB.prepare("SELECT ROUND(AVG(rating),1) AS rating,COUNT(*) AS review_count FROM app_reviews WHERE app_id=? AND status='published'").bind(appId).first(),
+            env.DB.prepare("SELECT r.rating,r.review_text,r.created_at,u.display_name FROM app_reviews r JOIN users u ON u.uid=r.uid WHERE r.app_id=? AND r.status='published' ORDER BY r.created_at DESC LIMIT 50").bind(appId).all()
+          ]);
+          return json({ rating: summary?.rating || null, review_count: summary?.review_count || 0, reviews: reviews.results || [] });
+        }
+        if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+        const user = await currentUser(request, env);
+        if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً لإضافة تقييم." }, 401);
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const rating = Number(body?.rating);
+        const reviewText = cleanText(body?.review_text, 1000);
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) return json({ error: "invalid_rating", message: "اختر تقييماً من نجمة إلى خمس نجوم." }, 400);
+        await env.DB.prepare("INSERT INTO app_reviews (id,app_id,uid,rating,review_text,status) VALUES (?,?,?,?,?,'published') ON CONFLICT(app_id,uid) DO UPDATE SET rating=excluded.rating,review_text=excluded.review_text,status='published',created_at=CURRENT_TIMESTAMP")
+          .bind(crypto.randomUUID(), appId, user.uid, rating, reviewText).run();
+        return json({ ok: true, message: "تم حفظ تقييمك." });
+      } catch {
+        return json({ error: "review_failed", message: "تعذر حفظ أو تحميل التقييمات حالياً." }, 500);
+      }
+    }
+
     if (url.pathname === "/api/developer/apps" && request.method === "POST") {
       return uploadDeveloperApp(request, env);
     }
