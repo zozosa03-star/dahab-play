@@ -42,7 +42,7 @@ jobs:
           const TIGRIS_ACCESS_KEY_ID = rawAccessKeyId.trim();
           const TIGRIS_SECRET_ACCESS_KEY = rawSecretAccessKey.trim();
           const TIGRIS_BUCKET_NAME = (process.env.TIGRIS_BUCKET_NAME || "").trim();
-          const TIGRIS_ENDPOINT = (process.env.TIGRIS_ENDPOINT || "").trim().replace(/\\/+$/, "");
+          const TIGRIS_ENDPOINT = (process.env.TIGRIS_ENDPOINT || "").trim();
           if (!TIGRIS_ACCESS_KEY_ID || !TIGRIS_SECRET_ACCESS_KEY || !TIGRIS_BUCKET_NAME || !TIGRIS_ENDPOINT) {
             throw new Error("Tigris credentials or bucket configuration are missing after whitespace normalization.");
           }
