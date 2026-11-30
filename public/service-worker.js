@@ -1,9 +1,9 @@
-const CACHE_NAME = "dahab-play-shell-v4";
+const CACHE_NAME = "dahab-play-shell-v5";
 const APP_SHELL = [
   "/",
   "/index.html",
-  "/style.css",
-  "/app.js",
+  "/style.css?v=20261130-10",
+  "/app.js?v=20261130-13",
   "/developer.html",
   "/manifest.webmanifest",
   "/icon.svg"
@@ -45,7 +45,8 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match("/") || caches.match("/index.html"))
+        .catch(() => caches.match("/")
+          .then((cached) => cached || caches.match("/index.html")))
     );
     return;
   }

@@ -482,7 +482,8 @@ document.querySelector("#app-review-form")?.addEventListener("submit", async eve
   finally { submit.disabled = false; }
 });
 
-\nconst authDialog = document.querySelector("#auth-dialog");
+
+const authDialog = document.querySelector("#auth-dialog");
 const authForm = document.querySelector("#auth-form");
 const authNameWrap = document.querySelector("#auth-name-wrap");
 const authTitle = document.querySelector("#auth-title");
