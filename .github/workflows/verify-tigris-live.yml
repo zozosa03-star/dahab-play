@@ -20,7 +20,9 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install
+        run: |
+          npm install
+          npm install --no-save @aws-sdk/client-s3
 
       - name: Test private Tigris bucket (PUT, HEAD, GET, DELETE)
         env:
@@ -32,7 +34,7 @@ jobs:
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           node --input-type=module <<'NODE'
-          import { AwsClient } from "aws4fetch";
+          import { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
           import { randomUUID } from "node:crypto";
 
           const { TIGRIS_ACCESS_KEY_ID, TIGRIS_SECRET_ACCESS_KEY, TIGRIS_BUCKET_NAME, TIGRIS_ENDPOINT } = process.env;
@@ -40,56 +42,70 @@ jobs:
             throw new Error("Tigris credentials or bucket configuration are missing.");
           }
 
-          const client = new AwsClient({
-            accessKeyId: TIGRIS_ACCESS_KEY_ID,
-            secretAccessKey: TIGRIS_SECRET_ACCESS_KEY,
-            service: "s3",
+          const client = new S3Client({
             region: "auto",
-            retries: 1
+            endpoint: TIGRIS_ENDPOINT,
+            forcePathStyle: false,
+            credentials: {
+              accessKeyId: TIGRIS_ACCESS_KEY_ID,
+              secretAccessKey: TIGRIS_SECRET_ACCESS_KEY
+            }
           });
-          const endpoint = new URL(TIGRIS_ENDPOINT);
           const key = `health-check/${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}-${randomUUID()}.txt`;
-          const url = `https://${TIGRIS_BUCKET_NAME}.${endpoint.host}/${key}`;
           const payload = `dahab-play-tigris-check-${randomUUID()}`;
           let uploaded = false;
 
-          async function assertOk(response, operation) {
-            if (response.ok) return;
-            const body = (await response.text()).slice(0, 4000);
-            const requestId = response.headers.get("x-amz-request-id") || response.headers.get("x-tigris-request-id") || "not-provided";
-            const hostId = response.headers.get("x-amz-id-2") || "not-provided";
-            console.error(`Tigris ${operation} diagnostic: status=${response.status}; request-id=${requestId}; host-id=${hostId}`);
-            console.error(`Tigris ${operation} response body (max 4000 chars): ${body || "(empty)"}`);
-            throw new Error(`Tigris ${operation} failed: HTTP ${response.status}; see diagnostic response above.`);
+          function logFailure(operation, error) {
+            const metadata = error?.$metadata || {};
+            console.error(`Tigris ${operation} diagnostic: name=${error?.name || "unknown"}; httpStatus=${metadata.httpStatusCode || "unknown"}; request-id=${metadata.requestId || "not-provided"}`);
+            console.error(`Tigris ${operation} message: ${String(error?.message || error).slice(0, 2000)}`);
           }
 
-          console.log(`Tigris target: endpoint=${endpoint.origin}; bucket=${TIGRIS_BUCKET_NAME}; region=auto; key-prefix=health-check/`);
+          console.log(`Tigris target: endpoint=${TIGRIS_ENDPOINT}; bucket=${TIGRIS_BUCKET_NAME}; region=auto; addressing=virtual-hosted`);
           console.log(`Access key identifier present: ${Boolean(TIGRIS_ACCESS_KEY_ID)}; secret present: ${Boolean(TIGRIS_SECRET_ACCESS_KEY)}`);
 
           try {
-            const put = await client.fetch(url, {
-              method: "PUT",
-              headers: { "content-type": "text/plain; charset=utf-8" },
-              body: payload
-            });
-            await assertOk(put, "PUT");
-            uploaded = true;
-            console.log("PUT: passed");
+            try {
+              await client.send(new PutObjectCommand({
+                Bucket: TIGRIS_BUCKET_NAME,
+                Key: key,
+                Body: payload,
+                ContentType: "text/plain; charset=utf-8"
+              }));
+              uploaded = true;
+              console.log("PUT: passed");
+            } catch (error) {
+              logFailure("PUT", error);
+              throw error;
+            }
 
-            const head = await client.fetch(url, { method: "HEAD" });
-            await assertOk(head, "HEAD");
-            console.log("HEAD: passed");
+            try {
+              await client.send(new HeadObjectCommand({ Bucket: TIGRIS_BUCKET_NAME, Key: key }));
+              console.log("HEAD: passed");
+            } catch (error) {
+              logFailure("HEAD", error);
+              throw error;
+            }
 
-            const get = await client.fetch(url, { method: "GET" });
-            await assertOk(get, "GET");
-            const received = await get.text();
-            if (received !== payload) throw new Error("Tigris GET content did not match the uploaded test payload.");
-            console.log("GET: passed; payload matched");
+            try {
+              const result = await client.send(new GetObjectCommand({ Bucket: TIGRIS_BUCKET_NAME, Key: key }));
+              const received = await result.Body.transformToString();
+              if (received !== payload) throw new Error("Tigris GET content did not match the uploaded test payload.");
+              console.log("GET: passed; payload matched");
+            } catch (error) {
+              logFailure("GET", error);
+              throw error;
+            }
           } finally {
             if (uploaded) {
-              const del = await client.fetch(url, { method: "DELETE" });
-              await assertOk(del, "DELETE cleanup");
-              console.log("DELETE cleanup: passed");
+              try {
+                await client.send(new DeleteObjectCommand({ Bucket: TIGRIS_BUCKET_NAME, Key: key }));
+                console.log("DELETE cleanup: passed");
+              } catch (error) {
+                logFailure("DELETE cleanup", error);
+                throw error;
+              }
             }
+            client.destroy();
           }
           NODE
