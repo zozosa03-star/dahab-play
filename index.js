@@ -1,3 +1,5 @@
+import { AwsClient } from "aws4fetch";
+
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: {
@@ -127,6 +129,57 @@ async function requireOwner(request, env) {
   return uid;
 }
 
+
+function getAppFiles(env) {
+  // Keep the injectable binding for tests and local adapters; production uses private Tigris.
+  if (env.APP_FILES) return env.APP_FILES;
+  const accessKeyId = env.TIGRIS_ACCESS_KEY_ID;
+  const secretAccessKey = env.TIGRIS_SECRET_ACCESS_KEY;
+  const bucket = env.TIGRIS_BUCKET_NAME;
+  if (!accessKeyId || !secretAccessKey || !bucket) return null;
+
+  const client = new AwsClient({
+    accessKeyId,
+    secretAccessKey,
+    service: "s3",
+    region: "auto",
+    retries: 2
+  });
+  const endpoint = String(env.TIGRIS_ENDPOINT || "https://t3.storage.dev").replace(/\\/+$/, "");
+  const objectUrl = key => `https://${bucket}.${new URL(endpoint).host}/${String(key).split("/").map(encodeURIComponent).join("/")}`;
+
+  return {
+    async put(key, body, options = {}) {
+      const headers = {
+        "content-type": options.httpMetadata?.contentType || "application/octet-stream"
+      };
+      for (const [name, value] of Object.entries(options.customMetadata || {})) {
+        headers[`x-amz-meta-${name.toLowerCase()}`] = String(value);
+      }
+      const response = await client.fetch(objectUrl(key), { method: "PUT", headers, body });
+      if (!response.ok) throw new Error(`Tigris PUT failed: ${response.status}`);
+      return { key };
+    },
+    async get(key) {
+      const response = await client.fetch(objectUrl(key), { method: "GET" });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`Tigris GET failed: ${response.status}`);
+      return { body: response.body };
+    },
+    async head(key) {
+      const response = await client.fetch(objectUrl(key), { method: "HEAD" });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`Tigris HEAD failed: ${response.status}`);
+      return { size: Number(response.headers.get("content-length") || 0) };
+    },
+    async delete(key) {
+      const response = await client.fetch(objectUrl(key), { method: "DELETE" });
+      if (!response.ok && response.status !== 404) throw new Error(`Tigris DELETE failed: ${response.status}`);
+      return { key };
+    }
+  };
+}
+
 const MAX_APK_BYTES = 100 * 1024 * 1024;
 const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
 
@@ -189,7 +242,7 @@ async function uploadDeveloperApp(request, env) {
   const id = crypto.randomUUID();
   const objectKey = `apps/${id}.apk`;
   try {
-    await env.APP_FILES.put(objectKey, bytes, {
+    await storage.put(objectKey, bytes, {
       httpMetadata: { contentType: "application/vnd.android.package-archive" },
       customMetadata: { appId: id, developerUid: uid }
     });
@@ -197,7 +250,7 @@ async function uploadDeveloperApp(request, env) {
       "INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,status) VALUES (?,?,?,?,?,?,?,?, 'pending_review')"
     ).bind(id, uid, name, description, category, version, packageName, objectKey).run();
   } catch {
-    try { await env.APP_FILES.delete(objectKey); } catch {}
+    try { await storage.delete(objectKey); } catch {}
     return json({ error: "upload_failed", message: "ما قدرنا نحفظ التطبيق. جرّب مرة ثانية لاحقاً." }, 500);
   }
 
@@ -210,7 +263,7 @@ async function uploadDeveloperApp(request, env) {
 
 async function downloadApprovedApp(appId, env) {
   if (!/^[0-9a-f-]{36}$/i.test(appId)) return json({ error: "not_found" }, 404);
-  if (!env.DB || !env.APP_FILES?.get) return json({ error: "storage_unavailable" }, 503);
+  const storage = getAppFiles(env);\n  if (!env.DB || !storage?.get) return json({ error: "storage_unavailable" }, 503);
   let app;
   try {
     app = await env.DB.prepare(
@@ -222,7 +275,7 @@ async function downloadApprovedApp(appId, env) {
   if (!app?.object_key) return json({ error: "not_found" }, 404);
 
   let object;
-  try { object = await env.APP_FILES.get(app.object_key); } catch {}
+  try { object = await storage.get(app.object_key); } catch {}
   if (!object?.body) return json({ error: "file_not_found" }, 404);
 
   try {
