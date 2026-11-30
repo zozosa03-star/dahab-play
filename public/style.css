@@ -319,3 +319,40 @@ footer{padding:28px 16px calc(28px + env(safe-area-inset-bottom));line-height:2}
 }
 
 @media(max-width:760px){.category-tabs{top:112px}}
+
+
+/* Mobile clarity pass: larger type, tighter spacing, details-only download */
+.app-meta{font-size:12px!important;line-height:1.65}
+.app-heading h3{font-size:16px!important}
+.app-description{font-size:13px!important;line-height:1.7;min-height:0}
+.app-actions .details-btn,.app-actions .save-app-btn{font-size:14px!important;min-height:44px}
+.section-head h2{font-size:20px}
+.section-head span{font-size:13px}
+.menu-link{font-size:15px;min-height:44px;padding:13px 14px}
+.store-menu{width:min(290px,82vw);padding:18px 14px calc(18px + env(safe-area-inset-bottom))}
+.menu-heading{font-size:18px}
+.link-note{font-size:13px;line-height:1.7}
+@media(max-width:600px){
+  .store-layout{padding:10px 12px}
+  .store-content main{gap:10px}
+  .hero{min-height:104px;padding:14px}
+  .hero h1{font-size:22px}
+  .hero p{font-size:13px;line-height:1.65}
+  .network-ad-slot{min-height:68px}
+  .banner-slot{min-height:66px;font-size:13px}
+  .section-head h2{font-size:19px}
+  .apps{grid-template-columns:minmax(0,1fr);gap:10px}
+  .app{display:grid;grid-template-columns:1fr;gap:8px;padding:13px;border-radius:16px}
+  .app-card-top{min-height:58px;gap:12px}
+  .app-icon{width:54px;height:54px;flex-basis:54px}
+  .app-heading h3{font-size:16px!important}
+  .app-description{font-size:13px!important;min-height:0}
+  .app-meta{font-size:12px!important}
+  .app-actions{grid-template-columns:1fr 1fr;gap:8px}
+  .app-actions .details-btn,.app-actions .save-app-btn{font-size:13px!important;min-height:44px;padding:9px 6px}
+  .category-tabs button{font-size:14px;min-height:40px}
+  .store-menu{width:min(290px,82vw)}
+}
+@media(max-width:360px){
+  .app-actions{grid-template-columns:1fr}
+}
