@@ -282,6 +282,7 @@ async function loadApps() {
       const internalDownload = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
       const directApk = typeof app.download_url === "string" && /^https:\/\/telegram\.org\/dl\/android\/apk(?:[?#].*)?$/i.test(app.download_url);
       const externalStore = typeof app.download_url === "string" && /^https:\/\//i.test(app.download_url);
+      const googlePlayLink = externalStore && /^https:\/\/play\.google\.com\/store\/apps\//i.test(app.download_url);
       const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
       const initial = String(app.name || "ت").trim().charAt(0) || "ت";
       const iconMarkup = safeIcon
@@ -291,9 +292,11 @@ async function loadApps() {
         ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a>`
         : directApk
           ? `<a class="download-btn" href="${escapeHtml(app.download_url)}">تنزيل APK مباشر</a><span class="link-note">ملف APK رسمي من Telegram؛ يبدأ التنزيل مباشرة</span>`
-          : externalStore
-            ? `<a class="download-btn external-store" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">التثبيت عبر المتجر الرسمي</a><span class="link-note">سيُفتح مصدر التطبيق الخارجي</span>`
-            : '<span class="link-note">رابط التنزيل غير متوفر حالياً</span>';
+          : googlePlayLink
+            ? '<span class="link-note">التثبيت الداخلي غير متاح حالياً؛ نحتاج ملف APK رسمي من الناشر.</span>'
+            : externalStore
+              ? `<a class="download-btn external-store" href="${escapeHtml(app.download_url)}" target="_blank" rel="noopener noreferrer">تنزيل من المصدر الرسمي</a><span class="link-note">سيُفتح مصدر التنزيل الخارجي</span>`
+              : '<span class="link-note">رابط التنزيل غير متوفر حالياً</span>';
       return `
         <article class="app">
           <div class="app-card-top">
