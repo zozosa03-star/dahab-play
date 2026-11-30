@@ -1,11 +1,12 @@
-name: Verify Dahab Play Cloudflare resources
+name: Verify Dahab Play build and tests
 
 on:
   push:
     branches:
       - feature/app-database-smart-bot
-    paths:
-      - ".github/workflows/verify-cloudflare-resources.yml"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -26,15 +27,8 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: List D1 databases (read-only)
-        run: npx wrangler d1 list
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Build check
+        run: npm run build
 
-      - name: List R2 buckets (read-only)
-        if: always()
-        run: npx wrangler r2 bucket list
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Run tests
+        run: npm test
