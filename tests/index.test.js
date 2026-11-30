@@ -101,7 +101,9 @@ test("owner can list apps awaiting review", async () => {
       return { bind: (...values) => ({ all: async () => ({ results: [{ id: "11111111-1111-4111-8111-111111111111", status: values[0] }] }) }) };
     }
   };
-  const response = await worker.fetch(request("/api/owner/apps"), {
+  const response = await worker.fetch(request("/api/owner/apps", {
+    headers: { authorization: "Bearer test-owner-token" }
+  }), {
     AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
     OWNER_UID: "owner-1",
     DB
