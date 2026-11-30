@@ -3,18 +3,25 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#11110f">
+  <meta name="description" content="دهب بلاي متجر عربي لاكتشاف التطبيقات والألعاب.">
   <title>دهب بلاي | Dahab Play</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="top"><div class="brand">✦ دهب بلاي</div><input id="search" placeholder="ابحث عن تطبيق أو لعبة..."><button id="login">تسجيل الدخول</button></header>
-<nav class="cats"><button class="active">الكل</button><button>ألعاب</button><button>تواصل</button><button>أدوات</button><button>تعليم</button></nav>
+<header class="top"><div class="brand">✦ دهب بلاي</div><input id="search" type="search" placeholder="ابحث عن تطبيق أو لعبة..." aria-label="البحث عن تطبيق"><button id="login" type="button">تسجيل الدخول</button></header>
+<nav class="cats" id="categories" aria-label="أقسام التطبيقات"><button class="active" data-category="">الكل</button><button data-category="ألعاب">ألعاب</button><button data-category="تواصل">تواصل</button><button data-category="أدوات">أدوات</button><button data-category="تعليم">تعليم</button></nav>
 <main>
 <section class="hero"><div><small>متجر التطبيقات العربي</small><h1>اكتشف تطبيقك القادم</h1><p>تطبيقات وألعاب في مكان واحد، مع مراجعة قبل النشر.</p></div><div class="coin">D</div></section>
 <section class="ad"><span>مساحة إعلانية</span><small>إعلانات آمنة يديرها مالك المتجر</small></section>
 <div class="section-head"><h2>التطبيقات المميزة</h2><span id="count">جارٍ التحميل...</span></div>
 <section id="apps" class="apps"><article class="empty">عم نحمل التطبيقات...</article></section>
 </main>
-<footer>دهب بلاي © <span id="year"></span> · <a href="#">سياسة الخصوصية</a> · <a href="#">شروط الاستخدام</a></footer>
+<section class="assistant" id="assistant" aria-label="مساعد دهب بلاي">
+  <div class="assistant-head"><div><strong>مساعد دهب الذكي</strong><small>اسألني عن التطبيقات والمتجر</small></div><button id="bot-close" type="button" aria-label="إغلاق المساعد">×</button></div>
+  <div class="chat-messages" id="chat-messages" aria-live="polite"><p class="bot-message">أهلاً فيك! كيف فيني ساعدك اليوم؟</p></div>
+  <form id="chat-form" class="chat-form"><input id="chat-input" maxlength="1000" placeholder="اكتب سؤالك..." autocomplete="off" aria-label="رسالتك"><button type="submit">إرسال</button></form>
+</section>
+<button id="bot-open" class="bot-open" type="button" aria-controls="assistant" aria-expanded="false">✦ اسأل دهب</button>
+<footer>دهب بلاي © <span id="year"></span> · <a href="#privacy">سياسة الخصوصية</a> · <a href="#terms">شروط الاستخدام</a></footer>
 <script src="/app.js"></script>
 </body></html>
