@@ -20,7 +20,7 @@ async function requireOwner(request, env) {
 }
 
 const MAX_APK_BYTES = 100 * 1024 * 1024;
-const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+$/;
+const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
 
 async function requireDeveloper(request, env) {
   const header = request.headers.get("authorization") || "";
@@ -124,7 +124,7 @@ async function downloadApprovedApp(appId, env) {
   } catch {
     // A successful file delivery should not be blocked by a download-counter failure.
   }
-  const safeName = String(app.name || "application").replace(/[^\\p{L}\\p{N}._-]/gu, "_").slice(0, 80) || "application";
+  const safeName = String(app.name || "application").replace(/[^\p{L}\p{N}._-]/gu, "_").slice(0, 80) || "application";
   return new Response(object.body, {
     headers: {
       "content-type": "application/vnd.android.package-archive",
@@ -231,7 +231,7 @@ export default {
       return uploadDeveloperApp(request, env);
     }
 
-    const downloadMatch = url.pathname.match(/^\\/api\\/apps\\/([^/]+)\\/download$/);
+    const downloadMatch = url.pathname.match(/^\/api\/apps\/([^/]+)\/download$/);
     if (downloadMatch && request.method === "GET") {
       return downloadApprovedApp(downloadMatch[1], env);
     }
