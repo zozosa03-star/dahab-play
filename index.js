@@ -11,7 +11,114 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 const cleanText = (value, max = 1000) =>
   String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
 
+
+const SESSION_COOKIE = "dahab_session";
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;
+const PASSWORD_ITERATIONS = 310000;
+
+function bytesToHex(bytes) {
+  return [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, "0")).join("");
+}
+function hexToBytes(value) {
+  return new Uint8Array((value.match(/.{2}/g) || []).map(part => parseInt(part, 16)));
+}
+async function sha256(value) {
+  return bytesToHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+}
+async function passwordHash(password, saltHex) {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: hexToBytes(saltHex), iterations: PASSWORD_ITERATIONS }, material, 256);
+  return bytesToHex(bits);
+}
+function cookieValue(request, name) {
+  const cookies = request.headers.get("cookie") || "";
+  const entry = cookies.split(";").map(part => part.trim()).find(part => part.startsWith(name + "="));
+  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : "";
+}
+function sessionCookie(token, maxAge = SESSION_TTL_SECONDS) {
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+}
+function sameOrigin(request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
+}
+async function currentUser(request, env) {
+  if (!env.DB) return null;
+  const token = cookieValue(request, SESSION_COOKIE);
+  if (!token || token.length > 200) return null;
+  try {
+    const tokenHash = await sha256(token);
+    return await env.DB.prepare(
+      "SELECT u.uid,u.display_name,u.role,u.status FROM auth_sessions s JOIN users u ON u.uid=s.uid WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND u.status='active' LIMIT 1"
+    ).bind(tokenHash).first();
+  } catch { return null; }
+}
+async function createSession(uid, env) {
+  const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = bytesToHex(tokenBytes);
+  const tokenHash = await sha256(token);
+  await env.DB.prepare("INSERT INTO auth_sessions (id,uid,token_hash,expires_at) VALUES (?,?,?,datetime('now', '+14 days'))")
+    .bind(crypto.randomUUID(), uid, tokenHash).run();
+  return token;
+}
+async function authRoute(request, env, url) {
+  if (!env.DB) return json({ error: "database_unavailable", message: "قاعدة البيانات غير جاهزة." }, 503);
+  if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+  if (url.pathname === "/api/auth/session" && request.method === "GET") {
+    const user = await currentUser(request, env);
+    return json({ user: user ? { uid: user.uid, display_name: user.display_name, role: user.role } : null });
+  }
+  if (url.pathname === "/api/auth/logout" && request.method === "POST") {
+    const token = cookieValue(request, SESSION_COOKIE);
+    if (token) {
+      try { await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await sha256(token)).run(); } catch {}
+    }
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie("", 0) } });
+  }
+  if (url.pathname !== "/api/auth/register" && url.pathname !== "/api/auth/login") return null;
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+  const email = cleanText(body?.email, 254).toLowerCase();
+  const password = String(body?.password || "");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 128) {
+    return json({ error: "invalid_credentials", message: "أدخل بريداً صحيحاً وكلمة مرور من 12 إلى 128 خانة." }, 400);
+  }
+  try {
+    let uid;
+    if (url.pathname === "/api/auth/register") {
+      const displayName = cleanText(body?.display_name, 80);
+      if (displayName.length < 2) return json({ error: "invalid_name", message: "اكتب اسمك (خانتين على الأقل)." }, 400);
+      uid = crypto.randomUUID();
+      const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+      const hash = await passwordHash(password, salt);
+      await env.DB.prepare("INSERT INTO users (uid,display_name,role,status) VALUES (?,?, 'user','active')").bind(uid, displayName).run();
+      try {
+        await env.DB.prepare("INSERT INTO auth_accounts (uid,email,password_hash,salt) VALUES (?,?,?,?)").bind(uid, email, hash, salt).run();
+      } catch (error) {
+        await env.DB.prepare("DELETE FROM users WHERE uid=?").bind(uid).run();
+        throw error;
+      }
+    } else {
+      const account = await env.DB.prepare("SELECT a.uid,a.password_hash,a.salt,u.status FROM auth_accounts a JOIN users u ON u.uid=a.uid WHERE a.email=? LIMIT 1").bind(email).first();
+      if (!account || account.status !== "active") return json({ error: "invalid_login", message: "البريد أو كلمة المرور غير صحيحة." }, 401);
+      const candidate = await passwordHash(password, account.salt);
+      if (candidate !== account.password_hash) return json({ error: "invalid_login", message: "البريد أو كلمة المرور غير صحيحة." }, 401);
+      uid = account.uid;
+    }
+    const token = await createSession(uid, env);
+    const user = await env.DB.prepare("SELECT uid,display_name,role FROM users WHERE uid=?").bind(uid).first();
+    return new Response(JSON.stringify({ ok: true, user }), { status: url.pathname.endsWith("register") ? 201 : 200, headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie(token) } });
+  } catch (error) {
+    if (String(error?.message || "").includes("UNIQUE")) return json({ error: "email_exists", message: "هذا البريد مسجّل من قبل." }, 409);
+    return json({ error: "auth_failed", message: "تعذر إتمام العملية. تأكد من تطبيق تحديث قاعدة البيانات." }, 500);
+  }
+}
+
 async function requireOwner(request, env) {
+  const sessionUser = await currentUser(request, env);
+  if (sessionUser?.role === "owner") return sessionUser.uid;
   const header = request.headers.get("authorization") || "";
   if (!header.startsWith("Bearer ")) return null;
   const uid = await env.AUTH_ADAPTER?.verifyIdToken?.(header.slice(7));
@@ -23,18 +130,16 @@ const MAX_APK_BYTES = 100 * 1024 * 1024;
 const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
 
 async function requireDeveloper(request, env) {
+  const sessionUser = await currentUser(request, env);
+  if (sessionUser?.role === "developer") return sessionUser.uid;
   const header = request.headers.get("authorization") || "";
   if (!header.startsWith("Bearer ") || !env.AUTH_ADAPTER?.verifyIdToken || !env.DB) return null;
   try {
     const uid = await env.AUTH_ADAPTER.verifyIdToken(header.slice(7));
     if (!uid) return null;
-    const user = await env.DB.prepare(
-      "SELECT uid FROM users WHERE uid=? AND role='developer' AND status='active' LIMIT 1"
-    ).bind(uid).first();
+    const user = await env.DB.prepare("SELECT uid FROM users WHERE uid=? AND role='developer' AND status='active' LIMIT 1").bind(uid).first();
     return user?.uid || null;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 async function uploadDeveloperApp(request, env) {
@@ -198,6 +303,11 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204 });
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith("/api/auth/")) {
+      const authResponse = await authRoute(request, env, url);
+      if (authResponse) return authResponse;
+    }
 
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({ ok: true, service: "Dahab Play API", version: "0.3.0" });
