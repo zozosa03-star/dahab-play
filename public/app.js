@@ -470,9 +470,7 @@ async function loadApps() {
       const iconMarkup = safeIcon
         ? `<img src="${escapeHtml(app.icon_url)}" alt="أيقونة ${escapeHtml(app.name || "التطبيق")}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
         : `<span class="icon-pending" title="الشعار الأصلي قيد الإضافة">${escapeHtml(initial)}</span>`;
-      const action = internalDownload
-        ? `<a class="download-btn install-btn" href="${escapeHtml(app.download_url)}">تنزيل من دهب بلاي</a><span class="link-note">تنزيل مباشر داخل دهب بلاي</span>`
-        : `<span class="unavailable-download">غير متاح للتنزيل حالياً</span>`;
+      // Download controls are intentionally shown only inside the app details dialog.
       const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||""}));
       return `
         <article class="app">
@@ -485,7 +483,7 @@ async function loadApps() {
           </div>
           <p class="app-description">${escapeHtml(app.description || "لا يوجد وصف بعد")}</p>
           <div class="meta app-meta">الإصدار: ${escapeHtml(app.version || "—")} · التنزيلات: ${(Number(app.downloads) || 0)} · التقييم: ${(app.rating || "—")}</div>
-          <div class="app-actions"><button type="button" class="details-btn" data-app="${appPayload}">التفاصيل والتقييمات</button><button type="button" class="save-app-btn" data-save-app="${appPayload}">أضف إلى مكتبتي</button>${action}<div class="download-progress" hidden><div class="progress-ring"><span class="progress-value">0%</span></div><span class="progress-status">جاري التنزيل</span></div></div>
+          <div class="app-actions"><button type="button" class="details-btn" data-app="${appPayload}">التفاصيل والتقييمات</button><button type="button" class="save-app-btn" data-save-app="${appPayload}">أضف إلى مكتبتي</button></div>
         </article>`;
     }).join("") : '<article class="empty">ما في تطبيقات منشورة بهالقسم حالياً.</article>';
   } catch {
