@@ -552,6 +552,16 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/account/messages" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لمتابعة رسائلك." }, 401);
+      try {
+        const { results } = await env.DB.prepare("SELECT id,kind,subject,message,status,reply_text,created_at,replied_at FROM support_messages WHERE uid=? ORDER BY created_at DESC LIMIT 100").bind(user.uid).all();
+        return json({ messages: results || [] });
+      } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0004 أولاً." }, 500); }
+    }
+
     if (url.pathname === "/api/contact/messages" && request.method === "POST") {
       if (!env.DB) return json({ error: "database_unavailable", message: "خدمة المراسلة غير متاحة حالياً." }, 503);
       if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
