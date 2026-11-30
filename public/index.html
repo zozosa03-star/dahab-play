@@ -3,12 +3,16 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#11110f">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="دهب بلاي">
   <meta name="description" content="دهب بلاي متجر عربي لاكتشاف التطبيقات والألعاب.">
   <title>دهب بلاي | Dahab Play</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="top"><div class="brand">✦ دهب بلاي</div><input id="search" type="search" placeholder="ابحث عن تطبيق أو لعبة..." aria-label="البحث عن تطبيق"><button id="login" type="button">تسجيل الدخول</button><a class="download-btn" href="/developer.html">انشر تطبيقك</a></header>
+<header class="top"><div class="brand">✦ دهب بلاي</div><input id="search" type="search" placeholder="ابحث عن تطبيق أو لعبة..." aria-label="البحث عن تطبيق"><button id="login" type="button">تسجيل الدخول</button><button id="install-app" type="button">ثبّت دهب بلاي</button><a class="download-btn" href="/developer.html">انشر تطبيقك</a></header>
 <nav class="cats" id="categories" aria-label="أقسام التطبيقات"><button class="active" data-category="">الكل</button><button data-category="ألعاب">ألعاب</button><button data-category="تواصل">تواصل</button><button data-category="أدوات">أدوات</button><button data-category="تعليم">تعليم</button><button data-category="تعديل">تعديل</button><button data-category="ترفيه">ترفيه</button><button data-category="كتب">كتب</button><button data-category="تسوق">تسوق</button><button data-category="خدمات">خدمات</button><button data-category="سفر">سفر</button><button data-category="رياضة">رياضة</button></nav>
 <main>
 <section class="hero"><div><small>متجر التطبيقات العربي</small><h1>اكتشف تطبيقك القادم</h1><p>تطبيقات وألعاب في مكان واحد، مع مراجعة قبل النشر.</p></div><div class="coin">D</div></section>
@@ -52,5 +56,25 @@
 </section>
 <button id="bot-open" class="bot-open" type="button" aria-controls="assistant" aria-expanded="false">✦ اسأل دهب</button>
 <footer>دهب بلاي © <span id="year"></span> · <a href="#privacy">سياسة الخصوصية</a> · <a href="#terms">شروط الاستخدام</a></footer>
+<script>
+  let installPrompt = null;
+  const installButton = document.getElementById("install-app");
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    installPrompt = event;
+  });
+  installButton.addEventListener("click", async () => {
+    if (!installPrompt) {
+      alert("لتثبيت دهب بلاي: افتح قائمة المتصفح ثم اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».");
+      return;
+    }
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+  });
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {}));
+  }
+</script>
 <script src="/app.js"></script>
 </body></html>
