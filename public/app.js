@@ -356,7 +356,16 @@ async function loadApps() {
       "Royal Match": "https://play-lh.googleusercontent.com/lUzqBD356bdUuhqH0S6THgftTXyqDXW76fstJX1fQbdd0mpxL4oHjI38vrpzsnGQ_-qmBOIkf0uOGaNWFFbmC-A=w240-h480",
       "Township": "https://play-lh.googleusercontent.com/bVg7mo4Mdc1bq882a-q3SxgiWKIiRLsW1MdYcwXvtLEDlXrKorLm3p8kHB2MUJhWL5tjVk6_-_I2DOAIwmR2EA=w240-h480",
       "Hay Day": "https://play-lh.googleusercontent.com/f_ANUktbqGVjj9DNAzZ7ZOAV2JjZfb72BbGhd1ooXdIIki9zeInSwK6RRfaRpX8cdzm9BGfWTMEa1CHJ80XxCw=w240-h480",
-      "Boom Beach": "https://play-lh.googleusercontent.com/y00q-AKP76E5TchBl5MZ7jC1LxF6cWdHzqWz_fHPamWndfRYBldxhIwKT_60fOM_cB_aV7M3Hx3znRWZXgC3=w240-h480",
+      "Boom Beach": "https://play-lh.googleusercontent.com/y00q-AKP76E5TchBl5MZ7jC1LxF6cWdHzqWz_fHPamWndfRYBldxhIwKT_60fOM_cB_aV7M3Hx3znRWZXgC3=w240-h480",,
+      "ZArchiver": "https://play-lh.googleusercontent.com/ubWO7zLAqlwlULUxKYZuzkPjQFT9U2-MDwHlubO5Eee-Lx3LUzUzhTG_X17NltWEAw3ES66-VtectWveKsBS=w240-h480",
+      "RAR": "https://play-lh.googleusercontent.com/wWn5oCBNr1mP0CFWGK9esgaY62mNbHsm6T4gDCxFTz2ymSXVNpGEbigW_0oiE-TEMHAwu7BLofIQvPlBAlAdow=w240-h480",
+      "AIDA64": "https://play-lh.googleusercontent.com/KNLC9bz3iU2eQsPZmFRUTR7tjjvYQOXggWwkmFjk774XcKBX4f-qLjzViH6aoEaZuLUtj5Tk-3JghquUo-lJSw=w240-h480",
+      "CPU-Z": "https://play-lh.googleusercontent.com/ZrHa04Sd63PqJNHlvpCz8K94AKdmqDmCacf6iQ0rBZs4s7JmcevoetuduWsRo3S3SC0DIDh273mwU_P0gSc2cQ=w240-h480",
+      "Termux": "https://play-lh.googleusercontent.com/3FXmU_EG8STFwy1wzCSgBh86qMv1TcFsbHmeypzpwaOOqRzs-7ondLbF5AUzk3SzlRp67ht1n7711c74Akoh=w240-h480",
+      "AnyDesk": "https://play-lh.googleusercontent.com/1yOTw4DyEuHxddrrUsXGaRH68JnbkQ1-QJBlK0LwHOFIs0IQHWlcRlwJV6AdFhiRsLyEdv-LqeF5krAPPcZO6_c=w240-h480",
+      "Google Earth": "https://play-lh.googleusercontent.com/F1XopRE2Iz5J6RS8P4MxD3ERp71TvUxhTjbOLrGIYwkmos0JGTFZ54TQ-8fBJbWtK1XjCL_Md4GU_gpaD985_w=w240-h480",
+      "Waze": "https://play-lh.googleusercontent.com/d4dltd4baeDGnfJD1H-ut68ERsIynfywij9zHRL7ioB-PJW3ENw-bFgg08KGPo8zQfSyRW36e58xhlqQ0pE1gg=w240-h480",
+      "YouTube Kids": "https://play-lh.googleusercontent.com/XmNSJLiwxfeoGwofbTZ37le-jDNAdZmHbVo7un7y2g-d-A3iD0LKUm1FMAgdURw8PFEiFh4Vv14u7q_nvET-=w240-h480",
     };
     for (const app of socialApps) {
       if (verifiedPlayIcons[app.name]) app.icon_url = verifiedPlayIcons[app.name];
