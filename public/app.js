@@ -92,7 +92,37 @@ async function loadApps() {
       { name: "Proton Mail", category: "أدوات", description: "بريد إلكتروني يركز على الخصوصية.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=ch.protonmail.android" },
       { name: "Windy", category: "أدوات", description: "خرائط الطقس وتوقعات الرياح.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.windyty.android" },
       { name: "Strava", category: "رياضة", description: "تتبع الجري وركوب الدراجة والنشاط.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.strava" }
-    ];
+    ];,
+      { name: "Spotify", category: "ترفيه", description: "الاستماع إلى الموسيقى والبودكاست.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.spotify.music" },
+      { name: "SoundCloud", category: "ترفيه", description: "اكتشاف الموسيقى والاستماع إلى المقاطع الصوتية.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.soundcloud.android" },
+      { name: "Shazam", category: "ترفيه", description: "التعرف على الأغاني التي تسمعها.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.shazam.android" },
+      { name: "Anghami", category: "ترفيه", description: "موسيقى عربية وعالمية وقوائم تشغيل.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.anghami" },
+      { name: "YouTube", category: "ترفيه", description: "مشاهدة الفيديوهات والقنوات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.youtube" },
+      { name: "YouTube Music", category: "ترفيه", description: "الاستماع إلى الموسيقى والأغاني.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.youtube.music" },
+      { name: "Netflix", category: "ترفيه", description: "مشاهدة الأفلام والمسلسلات عبر الاشتراك.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.netflix.mediaclient" },
+      { name: "Disney+", category: "ترفيه", description: "مشاهدة أفلام ومسلسلات Disney.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.disney.disneyplus" },
+      { name: "Twitch", category: "ترفيه", description: "مشاهدة البث المباشر للألعاب والمحتوى.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=tv.twitch.android.app" },
+      { name: "Pinterest", category: "تواصل", description: "اكتشاف الأفكار والصور وحفظها.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.pinterest" },
+      { name: "Reddit", category: "تواصل", description: "مجتمعات ونقاشات حول اهتمامات متنوعة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.reddit.frontpage" },
+      { name: "LinkedIn", category: "تواصل", description: "التواصل المهني والبحث عن فرص العمل.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.linkedin.android" },
+      { name: "Skype", category: "تواصل", description: "مكالمات صوتية ومرئية ومراسلة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.skype.raider" },
+      { name: "Signal", category: "تواصل", description: "مراسلة ومكالمات مع تركيز على الخصوصية.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=org.thoughtcrime.securesms" },
+      { name: "Viber", category: "تواصل", description: "مراسلة ومكالمات صوتية ومرئية.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.viber.voip" },
+      { name: "LINE", category: "تواصل", description: "مراسلة ومكالمات ومشاركة الملصقات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=jp.naver.line.android" },
+      { name: "WeChat", category: "تواصل", description: "مراسلة ومكالمات وخدمات متنوعة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.tencent.mm" },
+      { name: "imo", category: "تواصل", description: "مكالمات فيديو ومراسلة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.imo.android.imoim" },
+      { name: "Telegram X", category: "تواصل", description: "عميل بديل لتلغرام.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=org.thunderdog.challegram" },
+      { name: "Microsoft Teams", category: "أدوات", description: "اجتماعات ومحادثات وتعاون للعمل.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.microsoft.teams" },
+      { name: "Microsoft Outlook", category: "أدوات", description: "إدارة البريد والتقويم.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.microsoft.office.outlook" },
+      { name: "Microsoft Word", category: "أدوات", description: "إنشاء وتحرير المستندات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.microsoft.office.word" },
+      { name: "Microsoft Excel", category: "أدوات", description: "إنشاء الجداول وتحليل البيانات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.microsoft.office.excel" },
+      { name: "Microsoft PowerPoint", category: "أدوات", description: "إنشاء العروض التقديمية.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.microsoft.office.powerpoint" },
+      { name: "Google Meet", category: "أدوات", description: "مكالمات واجتماعات فيديو.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.meetings" },
+      { name: "Google Keep", category: "أدوات", description: "ملاحظات وقوائم وتذكيرات.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.keep" },
+      { name: "Google Photos", category: "أدوات", description: "نسخ الصور احتياطياً وتنظيمها.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.photos" },
+      { name: "Google Home", category: "أدوات", description: "إدارة أجهزة المنزل الذكي المتوافقة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.chromecast.app" },
+      { name: "Bitwarden", category: "أدوات", description: "إدارة كلمات المرور بشكل آمن.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.x8bit.bitwarden" },
+      { name: "1Password", category: "أدوات", description: "حفظ كلمات المرور والبيانات الحساسة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.agilebits.onepassword" }
     const query = searchInput?.value.trim().toLocaleLowerCase() || "";
     const curated = socialApps.filter(app =>
       (!activeCategory || activeCategory === app.category) &&
