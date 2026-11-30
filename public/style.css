@@ -204,3 +204,118 @@ html,body{background:#fff!important;color:#202124!important}
 .bottom-nav .view-button.active{background:#fff7e6;color:#805a10;font-weight:800;border-color:#eadbb8}
 body{padding-bottom:76px}#points-panel{min-height:220px;padding:16px;border:1px solid #e8ebef;border-radius:14px;background:#fff}
 @media(max-width:600px){.top{padding:10px;gap:8px}.top .brand{width:auto;flex:1}.top input{order:3;flex-basis:100%;width:100%}.top .download-btn{margin:0!important;padding:8px 10px;font-size:12px}.top #install-app{font-size:12px;padding:8px}.category-tabs{margin-inline:-2px}.bottom-nav{padding-inline:8px}}
+
+
+/* Dahab Play 2026 mobile-first storefront refresh */
+:root{
+  color-scheme:light;
+  --bg:#fbfaf7;
+  --panel:#fff;
+  --gold:#a8791c;
+  --gold-deep:#805a10;
+  --gold-soft:#fff7e6;
+  --gold-line:#eadbb8;
+  --muted:#74716a;
+}
+html,body{min-height:100%;background:var(--bg);color:#252525}
+body{padding-bottom:calc(82px + env(safe-area-inset-bottom));font-family:system-ui,Tahoma,Arial,sans-serif}
+.top{
+  position:sticky;top:0;z-index:15;
+  display:grid;grid-template-columns:auto minmax(180px,1fr) auto;
+  align-items:center;gap:14px;
+  padding:12px clamp(12px,3vw,34px);
+  background:#fffefcf2;border-bottom:1px solid #eee8dc;
+  box-shadow:0 4px 18px #34250b0a;backdrop-filter:blur(14px)
+}
+.top-brand{display:flex;align-items:center;gap:10px;min-width:max-content}
+.brand{width:auto!important;color:var(--gold-deep);font-size:20px;font-weight:900;letter-spacing:-.3px}
+.menu-toggle{width:42px;height:42px;padding:0;border-radius:14px;background:var(--gold-soft);border:1px solid var(--gold-line);color:var(--gold-deep);font-size:22px}
+.search-capsule{display:flex;align-items:center;gap:8px;min-width:0;padding:0 13px;height:46px;border:1px solid var(--gold-line);border-radius:999px;background:#fffaf0;color:var(--gold-deep);box-shadow:0 3px 12px #a8791c10}
+.search-capsule>span{font-size:24px;line-height:1}
+.search-capsule input{width:100%;min-width:0;height:42px;padding:8px 2px;border:0!important;outline:0;background:transparent!important;color:#252525!important;box-shadow:none!important;font:inherit}
+.top-actions{display:flex;align-items:center;gap:8px}
+.top-actions #install-app,.top-actions .download-btn{margin:0!important;min-height:40px;padding:9px 13px;border-radius:12px;background:#fffaf0;color:var(--gold-deep)!important;border:1px solid var(--gold-line);font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap}
+.category-tabs{position:sticky;top:70px;z-index:9;display:flex;gap:8px;margin:0;padding:11px clamp(12px,3vw,34px);overflow-x:auto;background:#fff;border-bottom:1px solid #eee8dc;scrollbar-width:none}
+.category-tabs::-webkit-scrollbar{display:none}
+.category-tabs button{flex:0 0 auto;min-height:38px;padding:8px 16px;border-radius:999px;background:#fff;border:1px solid #e9e5dc;color:#555;font-size:13px;font-weight:650;white-space:nowrap}
+.category-tabs button.active{background:var(--gold-soft);border-color:#d8bd7d;color:var(--gold-deep);box-shadow:inset 0 -2px var(--gold)}
+.store-layout{display:block;max-width:1240px;margin:auto;padding:14px clamp(12px,3vw,28px)}
+.store-content main{display:flex;flex-direction:column;gap:15px;max-width:none;padding:0}
+.hero{min-height:128px;padding:20px 24px;border:1px solid var(--gold-line);border-radius:20px;background:linear-gradient(115deg,#fffdf7,#f6edda);box-shadow:0 8px 22px #8b641511}
+.hero small{color:var(--gold-deep);font-weight:750}
+.hero h1{margin:6px 0;font-size:clamp(21px,3vw,30px);color:var(--gold-deep)}
+.hero p{max-width:650px;margin:0;color:#666052;font-size:13px;line-height:1.65}
+.coin{width:64px;height:64px;flex:0 0 64px;font-size:30px}
+.network-ad-slot{min-height:90px;margin:0;padding:12px;border:1px solid #ece5d6;border-radius:16px;background:#fff;box-shadow:0 5px 16px #34250b08}
+.banner-slot{min-height:78px;margin:0;padding:12px 16px;border:1px solid var(--gold-line);border-radius:16px;background:linear-gradient(105deg,#fffdf8,#fff5dc);color:var(--gold-deep)}
+.banner-slot button{border:0;border-radius:999px;background:linear-gradient(135deg,#c99a36,#916512);box-shadow:0 4px 12px #a8791c30}
+.section-head{margin:4px 2px 0;align-items:end}
+.section-head h2{margin:0;font-size:19px;font-weight:850;color:#292821}
+.section-head span{font-size:12px;color:#89847a}
+.apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:0}
+.app,.empty{min-width:0;border:1px solid #eee8dc;border-radius:18px;background:#fff;box-shadow:0 5px 18px #34250b08}
+.app{gap:9px;padding:13px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.app:active{transform:scale(.985)}
+.app-card-top{gap:10px;min-height:58px}
+.app-icon{width:54px;height:54px;flex-basis:54px;border-radius:15px;background:linear-gradient(145deg,#fff7e5,#ead39d);border:1px solid #eadbb8;color:var(--gold-deep);font-size:23px}
+.app-heading h3{font-size:14px;line-height:1.35;color:#292821}
+.app-description{min-height:40px;font-size:12px;line-height:1.6;color:#6e6a61}
+.app-meta{font-size:11px;color:#8a857b}
+.app-actions{gap:7px}
+.app-actions .download-btn,.app-actions .details-btn,.save-app-btn{min-height:39px;border-radius:11px;font-size:12px}
+.app-actions .download-btn{background:linear-gradient(135deg,#c99a36,#916512);color:#fff!important;border:0}
+.app-actions .details-btn,.save-app-btn{background:#fffaf0;color:var(--gold-deep);border:1px solid var(--gold-line)}
+.unavailable-download{border-radius:11px;background:#f7f6f2;color:#888176;border-color:#e9e5dc}
+.menu-backdrop{position:fixed;inset:0;z-index:30;background:#17130d66;backdrop-filter:blur(2px)}
+.menu-backdrop[hidden]{display:none}
+.store-menu{position:absolute;inset:0 0 0 auto;width:min(320px,86vw);padding:20px 14px calc(20px + env(safe-area-inset-bottom));border-radius:0 0 0 22px;box-shadow:-14px 0 40px #17130d24;transform:translateX(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);background:#fff}
+.menu-backdrop:not([hidden]) .store-menu{transform:translateX(0)}
+.menu-heading{padding:8px 8px 16px;margin-bottom:5px;color:var(--gold-deep);font-size:17px}
+.menu-heading button{width:36px;height:36px;border-radius:12px;background:#fff8e8;color:var(--gold-deep);border:1px solid var(--gold-line)}
+.menu-link{padding:12px 13px;border-radius:12px;font-size:14px}
+.menu-link:hover,.menu-link.active{background:#fff7e6;border-color:#eadbb8;color:var(--gold-deep)}
+.bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 10px calc(8px + env(safe-area-inset-bottom));min-height:68px;background:#fffefcf5;border-top:1px solid #eee8dc;box-shadow:0 -5px 20px #34250b0c;backdrop-filter:blur(14px)}
+.bottom-nav .view-button{min-height:46px;padding:9px 4px;border:1px solid transparent;border-radius:13px;text-align:center;font-size:12px;font-weight:700;color:#777166}
+.bottom-nav .view-button.active{background:var(--gold-soft);border-color:var(--gold-line);color:var(--gold-deep)}
+.bot-open{bottom:calc(88px + env(safe-area-inset-bottom));left:14px;padding:11px 15px;border-radius:999px;font-size:12px;box-shadow:0 6px 20px #34250b24}
+.assistant{bottom:calc(145px + env(safe-area-inset-bottom));left:12px}
+.rights-note{padding:13px 14px;border:1px solid var(--gold-line);border-radius:14px;background:#fffaf0}
+.rights-note h3{margin:0 0 6px;color:var(--gold-deep);font-size:14px}
+.rights-note p{margin:0;color:#625b4d;font-size:12px;line-height:1.8}
+#app-detail-dialog{border-radius:22px}
+footer{padding:28px 16px calc(28px + env(safe-area-inset-bottom));line-height:2}
+@media(max-width:760px){
+ .top{grid-template-columns:1fr auto;gap:9px;padding:9px 11px}
+ .top-brand{grid-column:1/-1;justify-content:space-between}
+ .brand{font-size:18px}
+ .search-capsule{grid-column:1;grid-row:2;height:44px}
+ .top-actions{grid-column:2;grid-row:2}
+ .top-actions #install-app{display:none}
+ .top-actions .download-btn{padding:8px 10px;font-size:11px}
+ .category-tabs{top:59px;padding:9px 11px}
+ .store-layout{padding:12px 11px}
+ .store-content main{gap:12px}
+ .hero{min-height:112px;padding:15px 16px;border-radius:17px}
+ .hero h1{font-size:21px}
+ .hero p{font-size:11px;line-height:1.55}
+ .coin{width:48px;height:48px;flex-basis:48px;font-size:23px}
+ .apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .app{padding:10px;border-radius:15px;gap:7px}
+ .app-icon{width:48px;height:48px;flex-basis:48px;border-radius:13px}
+ .app-heading h3{font-size:13px}
+ .app-description{font-size:11px;min-height:38px}
+ .app-actions .download-btn,.app-actions .details-btn,.save-app-btn{font-size:11px;padding:8px 5px}
+ .section-head h2{font-size:17px}
+ .banner-slot{min-height:72px;padding:10px 12px;flex-wrap:nowrap;font-size:12px}
+ .banner-slot button{padding:8px 11px;font-size:11px}
+ .network-ad-slot{min-height:80px}
+ .bottom-nav{min-height:64px}
+}
+@media(max-width:360px){
+ .top-actions .download-btn{font-size:10px;padding:7px}
+ .app-card-top{gap:7px}
+ .app-icon{width:43px;height:43px;flex-basis:43px}
+ .app{padding:9px}
+}
+
+@media(max-width:760px){.category-tabs{top:112px}}
