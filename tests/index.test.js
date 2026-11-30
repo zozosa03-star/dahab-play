@@ -93,3 +93,73 @@ test("download route does not expose unapproved or invalid app ids", async () =>
   const response = await worker.fetch(request("/api/apps/not-an-id/download"), {});
   assert.equal(response.status, 404);
 });
+
+
+test("owner can list apps awaiting review", async () => {
+  const DB = {
+    prepare(sql) {
+      return { bind: (...values) => ({ all: async () => ({ results: [{ id: "11111111-1111-4111-8111-111111111111", status: values[0] }] }) }) };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/apps"), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.apps[0].status, "pending_review");
+});
+
+test("owner approval checks R2 object and records the decision", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => ({ id: values[0], name: "Reviewed App", object_key: "apps/test.apk", status: "pending_review" }),
+            run: async () => { statements.push({ sql, values }); return { success: true }; }
+          };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/apps/11111111-1111-4111-8111-111111111111/review", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "approved", note: "Reviewed" })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB,
+    APP_FILES: { head: async key => key === "apps/test.apk" ? { size: 10 } : null }
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.app.status, "approved");
+  assert.equal(statements.length, 2);
+  assert.match(statements[1].sql, /INSERT INTO audit_log/);
+});
+
+test("owner cannot approve an app when its APK is missing from R2", async () => {
+  const DB = {
+    prepare() {
+      return { bind: (...values) => ({
+        first: async () => ({ id: values[0], name: "Missing APK", object_key: "apps/missing.apk", status: "pending_review" }),
+        run: async () => ({ success: true })
+      }) };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/apps/11111111-1111-4111-8111-111111111111/review", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "approved" })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB,
+    APP_FILES: { head: async () => null }
+  });
+  assert.equal(response.status, 409);
+});
