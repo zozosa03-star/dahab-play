@@ -66,3 +66,46 @@
 #app-review-form{margin-top:8px}
 #app-review-form select{width:100%;padding:11px;border-radius:9px;background:#24241e;color:#f8f5ed;border:1px solid #62583b;font:inherit}
 #app-detail-dialog hr{width:100%;border:0;border-top:1px solid #494332}
+
+
+/* Dahab Play clean white storefront */
+:root{color-scheme:light;--bg:#fff;--panel:#fff;--gold:#9a6b13;--muted:#687078}
+body{background:#fff;color:#202124}
+.top{background:#ffffffed;border-bottom:1px solid #e7e9ec;box-shadow:0 3px 14px #1720330a}
+.brand,h1{color:#946812}
+input{background:#fff;color:#202124;border:1px solid #d8dde3}
+button{background:#fff;color:#30343a;border:1px solid #d8dde3}
+.cats{background:#fff}
+.cats button.active,.top button{border-color:#d8bd7d;color:#805a10;background:#fffaf0}
+main{background:#fff}
+.hero{background:linear-gradient(120deg,#fffdf7,#f6f8fb);border:1px solid #eadfca;color:#252525}
+.hero p{color:#555f68}
+.hero small,.ad small{color:#687078}
+.coin{box-shadow:0 6px 22px #9a6b1322}
+.ad{border-color:#e5d7b8;color:#805a10;background:#fffdf8}
+.section-head span,.app p,.app .meta{color:#687078}
+.app,.empty{background:#fff;border:1px solid #e4e7eb;box-shadow:0 5px 18px #1720330a}
+.app:hover{border-color:#d4bd8d;box-shadow:0 12px 26px #17203312}
+.app-icon{background:#f5f6f8;border:1px solid #e3e6eb;color:#916712}
+.app-actions .details-btn,.details-btn{background:#fffaf0;color:#805a10;border-color:#e4d3ac}
+.unavailable-download{background:#f7f8fa;color:#687078;border-color:#dfe3e8}
+.download-progress{background:#f7f8fa;border-color:#e1e5e9}
+.progress-ring:before{background:#f7f8fa}
+.progress-status,.progress-value{color:#454b52}
+.assistant{background:#fff;border-color:#e0d5bd;box-shadow:0 18px 60px #17203322}
+.assistant-head{background:#fffaf0;border-color:#eee3cb}
+.assistant-head strong{color:#805a10}
+.bot-message{background:#f1f3f5;color:#202124}
+.user-message{background:#8a6416;color:#fff}
+.chat-form{border-color:#e6e8eb}
+.chat-form button,.bot-open{background:#9a6b13;color:#fff}
+.network-ad-slot{background:#fafbfc;border-color:#e1e5e9;color:#687078}
+.network-ad-slot small{color:#805a10}
+#auth-dialog,#advertise-dialog,#app-detail-dialog{background:#fff;color:#202124;border-color:#e0d5bd;box-shadow:0 18px 50px #17203322}
+#auth-dialog::backdrop,#advertise-dialog::backdrop,#app-detail-dialog::backdrop{background:#17203366}
+.auth-form input,#advertise-form textarea,#app-review-form select{background:#fff;color:#202124;border-color:#d8dde3}
+.dialog-close{background:#f7f8fa;color:#30343a;border-color:#d8dde3}
+.review-item{background:#f8f9fa;border-color:#e4e7eb}
+#app-detail-dialog hr{border-color:#e4e7eb}
+footer{color:#687078;border-top:1px solid #eef0f2}
+footer a{color:#805a10}
