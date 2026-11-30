@@ -561,7 +561,7 @@ export default {
       const kind = cleanText(body?.kind, 24);
       const subject = cleanText(body?.subject, 120);
       const message = cleanText(body?.message, 3000);
-      if (name.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !["inquiry","complaint","app_report","ad_report","copyright"].includes(kind) || subject.length < 3 || message.length < 10) {
+      if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["inquiry","complaint","app_report","ad_report","copyright"].includes(kind) || subject.length < 3 || message.length < 10) {
         return json({ error: "invalid_fields", message: "تأكد من الاسم والبريد ونوع الرسالة والعنوان والتفاصيل." }, 400);
       }
       try {
@@ -602,7 +602,7 @@ export default {
         } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0004 أولاً." }, 500); }
       }
 
-      const supportReply = url.pathname.match(/^\\/api\\/owner\\/messages\\/([0-9a-f-]{36})\\/reply$/i);
+      const supportReply = url.pathname.match(/^\/api\/owner\/messages\/([0-9a-f-]{36})\/reply$/i);
       if (supportReply && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         const reply = cleanText(body?.reply, 3000);
