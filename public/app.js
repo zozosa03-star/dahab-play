@@ -374,7 +374,19 @@ async function loadApps() {
       "Microsoft To Do": "https://play-lh.googleusercontent.com/0fRzm2MnlTBFTzOc2nnQQvnsW4r3r1m4gN1oo33JDoNejOkgg1iy0BuUNrX81wGd6RRPb-Epwa3w_1jvToiU=w240-h480",
       "Google Wallet": "https://play-lh.googleusercontent.com/zd5pb7c2r_TXGBPSQyNN_Kq_WzsjhEqX8sdyl0CkEAjshnbscd71SmLPh1L_xVCcckP2LOC2ZpB1n23Q8NuRvA=w240-h480",
       "Google Home": "https://play-lh.googleusercontent.com/Y35Iso7Wf1by9qyzQ0971DtYaQooYt1k5cdDCuDu_pEP-1arRaIjpeUR9lOIoiK6hqgR6eklcWucoZbbZc1PlEA=w240-h480",
-      "CamScanner": "https://play-lh.googleusercontent.com/XSoqEDquJuenUosbMN_EA2n2U5lsomPEUdCKj4j9bUdPfdWMCtRqXlyPgQ6zxQxWaDFIXrqbqyFjwXQ5FMYubw=w240-h480",
+      "CamScanner": "https://play-lh.googleusercontent.com/XSoqEDquJuenUosbMN_EA2n2U5lsomPEUdCKj4j9bUdPfdWMCtRqXlyPgQ6zxQxWaDFIXrqbqyFjwXQ5FMYubw=w240-h480",,
+      "Remini": "https://play-lh.googleusercontent.com/9RmPcE8hzIr9M9_1PiIvzmhg70zW2whRd26n2GMOIT9xRtUR18U00d_U5Ldcdac3NlwUL5Es_MN4vwqCR5LIPA=w240-h480",
+      "ibis Paint X": "https://play-lh.googleusercontent.com/OCUAuT3z9O_YGN6LX3fBIS4S2sv1ArhtMO1PRYqoyDRqEJnILt_rIvfsjYakxRnuc9mAtDwbBYUb4r2h2ubvzrc=w240-h480",
+      "Sketchbook": "https://play-lh.googleusercontent.com/SAwYo44DrmijrKgVa8VhGB4zFshE7Luw0stwCos86Id3jVd2q1dSs4rjbi25IvUQCpzvLk1pdrld7ZcapdX9RA=w240-h480",
+      "Background Eraser": "https://play-lh.googleusercontent.com/s-qwNe2bkWq0WK4cS-Y0MxdE3euzkHTTojL3PrvOAJw0gExrp_ZrD3JcRZTaB4_ooheEjnl5QVBJxAlf1hztug=w240-h480",
+      "Krita": "https://play-lh.googleusercontent.com/_OrKvCvTU10UNkMyayAvF1wyzYMFyB34H9jouQ7h9DrH4W_yYPqwLSqf1bRwch0N6JMH3P4Rc_X4XldgovbEWA=w240-h480",
+      "Google Classroom": "https://play-lh.googleusercontent.com/PNYNq4kPt-oJMEJb91DUYgsjMl9Ubx5KHP5c1UglZJd8FQWv0xvRL3mZdTvicuhaF0yQm00lV7RN0eAxUbkvQw=w240-h480",
+      "Google Arts & Culture": "https://play-lh.googleusercontent.com/5JCrWPekB83I0pbJOXVhEnghr0KaLoSpjNeIzDhNae_o28HZUZ51sDkGCv3JZEnsxVZ1QGSJ7CtbeUU4_9mf=w240-h480",
+      "SoloLearn": "https://play-lh.googleusercontent.com/PFmNIm2mn6t-x-aaJTxt5dqnLpw3mqDM6ehet4Miqk61JZ_oC71hpxu2jMpPbNJ_Q9c4Gfn3G680e2XMIusAWfo=w240-h480",
+      "Mimo": "https://play-lh.googleusercontent.com/L6b68qSB3yeqDkTd9cmBvImYgPmn4bHujX75G-3mdXgeXi6ZAzaUPkKD-bvj3_HNOVpaRRymixZQ0-22xLra=w240-h480",
+      "Brilliant": "https://play-lh.googleusercontent.com/qAcKXgdsb6BHXFA0tWsmSzbRyFzmScdscuDvUsYtn_eFIWFmuPCTkK1X-ok-LqO2B_OQqK5xcKCjIBv_9fm2Lw=w240-h480",
+      "NASA": "https://play-lh.googleusercontent.com/oVqYAwNGdMPQGtooDs4bo-pJXrfxcO0nel9PT24KS_1PqIzYZRrBgWpQh8iyMuY_XUxjfDG7-dJUlsQwXsy88A=w240-h480",
+      "TED": "https://play-lh.googleusercontent.com/GJTrpzrJltWBGETh1PBR2pboFGh-Y3Av0oMBPZoiULNS5FQRQgyuvGaOI9HMC1dD158cErAo_ttF9e8_JQMO=w240-h480",
     };
     for (const app of socialApps) {
       if (verifiedPlayIcons[app.name]) app.icon_url = verifiedPlayIcons[app.name];
