@@ -8,6 +8,8 @@ Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Worker
 - D1 schema for users, apps, categories, reviews, developer subscriptions, ads, points and bot FAQ/feedback.
 - Smart assistant API at `POST /api/bot`, using Workers AI when enabled and a built-in FAQ fallback.
 - Public health, categories and approved-app catalog endpoints.
+- Authenticated developer APK upload endpoint with a 100 MiB cap, basic ZIP/APK signature check, private R2 storage and pending-review status.
+- Public download route for approved apps stored in R2; download counts are incremented after retrieval.
 - Fixed commission settings for app submissions and ad campaigns.
 - Sham Cash payment request records with a transaction reference and pending/verified/rejected review status.
 - No payment credentials or secret keys are stored in browser files.
@@ -25,6 +27,15 @@ Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Worker
 - `GET /api/categories`
 - `GET /api/apps?q=...&category=...`
 - `POST /api/bot` with JSON body `{"message":"..."}`
+- `POST /api/developer/apps` with a Bearer token and multipart fields `name`, `description`, `category`, `version`, `package_name`, and `apk`.
+- `GET /api/apps/{id}/download` for approved apps that have an R2 object.
+
+## APK storage and developer upload setup
+- Create an R2 bucket named `dahab-play-apks` before deploying; `wrangler.toml` binds it as `APP_FILES`.
+- The Worker expects an `AUTH_ADAPTER.verifyIdToken(token)` integration and a D1 user row with `role='developer'` and `status='active'`. No authentication provider is bundled or configured by this repository yet; until it is connected, uploads fail closed with HTTP 401.
+- Uploaded files are stored privately in R2 and inserted into D1 as `pending_review`. They are not downloadable until an owner review changes the app status to `approved`.
+- The upload check validates the `.apk` extension, package-name format, size and ZIP local-file signature. This is not malware scanning or a full Android package validation; review and malware scanning are still required before approval.
+- The browser upload form, account registration/login and owner approval interface are not implemented yet.
 
 ## Payment workflow design
 - The owner configures fixed fees in `commission_settings` for `app_submission` and `ad_campaign`.
@@ -40,5 +51,5 @@ Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Worker
 - No direct Sham Cash API integration has been verified; transaction references require manual checking against the account's official transaction history.
 - Workers AI requires the account binding/feature to be available; otherwise the bot uses FAQ fallback.
 - Ad spaces are placeholders only. No ad network is connected and no revenue is generated yet.
-- App uploads/download hosting, malware scanning, rate limiting, privacy/terms pages and production security review are still required.
+- Malware scanning, rate limiting, privacy/terms pages and production security review are still required. The upload/download API is implemented but requires the R2 bucket and authentication integration above.
 - Confirm current Cloudflare plan limits and the availability of every third-party advertising/payment provider in the publisher's country.
