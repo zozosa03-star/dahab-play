@@ -122,7 +122,7 @@ async function loadApps() {
       { name: "Google Photos", category: "أدوات", description: "نسخ الصور احتياطياً وتنظيمها.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.photos" },
       { name: "Google Home", category: "أدوات", description: "إدارة أجهزة المنزل الذكي المتوافقة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.google.android.apps.chromecast.app" },
       { name: "Bitwarden", category: "أدوات", description: "إدارة كلمات المرور بشكل آمن.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.x8bit.bitwarden" },
-      { name: "1Password", category: "أدوات", description: "حفظ كلمات المرور والبيانات الحساسة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.agilebits.onepassword" }
+      { name: "1Password", category: "أدوات", description: "حفظ كلمات المرور والبيانات الحساسة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.agilebits.onepassword" },
       { name: "Asphalt 9", category: "ألعاب", description: "سباقات سيارات ومنافسات على مسارات متنوعة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.gameloft.android.ANMP.GloftA9HM" },
       { name: "Mobile Legends", category: "ألعاب", description: "لعبة معارك جماعية بين الفرق.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.mobile.legends" },
       { name: "Brawl Stars", category: "ألعاب", description: "معارك سريعة ضمن فرق وشخصيات متعددة.", version: "رابط المتجر", download_url: "https://play.google.com/store/apps/details?id=com.supercell.brawlstars" },
