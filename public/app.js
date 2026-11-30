@@ -431,7 +431,10 @@ async function loadApps() {
       "Shadow Fight 3": "https://play-lh.googleusercontent.com/u-O4udMVaX3bldBnd5WVyUFiR4k8U-FPXdjy-7pkW5aGKOMoM5kxKKqsojOrlr2q8y2KZd8spzBFns8CiKaRAA=w240-h480",
       "Shadow Fight 2": "https://play-lh.googleusercontent.com/rB5t9vDbW40Dap29jsgFKRJ_hywyXhpGHE_52rZwmkSURnJyubYj58wIb77yflBixBuHpEewAVHaHsjKdv_Ohg=w240-h480",
       "Plants vs Zombies": "https://play-lh.googleusercontent.com/FGB00L2-aGHPAiRJPxbC3Th_KEaGvVroVF-tPSf_1Unh9kzzY-al4mp1yJT16I16FuLK6oJ-3H-KrVgTrg3ABFc=w240-h480",
-      "Plants vs Zombies 2": "https://play-lh.googleusercontent.com/CHs8RA1-LrlwGZIOVY1iE_n6AT852yv1QX_HXJLdwgmRHGHhIpWCviEPbRs_mpJaRE1mhHS4zkhdTo5NUPMG_g=w240-h480",
+      "Plants vs Zombies 2": "https://play-lh.googleusercontent.com/CHs8RA1-LrlwGZIOVY1iE_n6AT852yv1QX_HXJLdwgmRHGHhIpWCviEPbRs_mpJaRE1mhHS4zkhdTo5NUPMG_g=w240-h480",,
+      "MEGA": "https://play-lh.googleusercontent.com/4IDzX-5oH2pR3xvhtV7U0q2_3hPFd7KHmcK9Jj5oN0ISJfIBuctADot0Z1kQK1OFLX87nWxmPUzUU6TdymGdIw=w240-h480",
+      "Google Meet": "https://play-lh.googleusercontent.com/G7KKIhzS9ZKa5iCVAkt1P8vXvVWPbaV9JjkMsgb4BcEjqov0TysngtuJ4jE17DYhi4wblu4UXJDWjr7SYgnZ6A=w240-h480",
+      "eFootball Champion Squads": "https://play-lh.googleusercontent.com/jn-jaGEFUPiu0dBP9O6PjiRk-BCwFFLm0RdeOjLH-qLYjhHJlzNBMgl3Sah24htajj67_fdve-DzGsqmMUx1tqQ=w240-h480",
     };
     for (const app of socialApps) {
       if (verifiedPlayIcons[app.name]) app.icon_url = verifiedPlayIcons[app.name];
