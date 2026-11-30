@@ -605,6 +605,7 @@ export default {
         if (declaredLength > MAX_APK_BYTES + 1024 * 1024) return json({ error: "file_too_large" }, 413);
         const storage = getAppFiles(env);
         if (!storage?.put || !storage?.delete) return json({ error: "storage_not_configured" }, 503);
+        let objectKey = null;
         try {
           const appId = ownerUpdateUpload[1];
           const app = await env.DB.prepare("SELECT id,status,version FROM apps WHERE id=? LIMIT 1").bind(appId).first();
@@ -621,7 +622,7 @@ export default {
           await storage.put(objectKey, bytes, { httpMetadata: { contentType: "application/vnd.android.package-archive" }, customMetadata: { appId, updateId: id, ownerUid: uid } });
           await env.DB.prepare("INSERT INTO app_updates (id,app_id,developer_uid,version,object_key,status) VALUES (?,?,?,?,?,'pending_review')").bind(id, appId, uid, version, objectKey).run();
           return json({ ok: true, message: "تم رفع تحديث المالك وإرساله للمراجعة." }, 201);
-        } catch { return json({ error: "owner_update_upload_failed", message: "تعذر رفع التحديث." }, 500); }
+        } catch { if (objectKey) { try { await storage.delete(objectKey); } catch {} } return json({ error: "owner_update_upload_failed", message: "تعذر رفع التحديث." }, 500); }
       }
 
       const statusMatch = url.pathname.match(/^\/api\/owner\/apps\/([0-9a-f-]{36})\/status$/i);
