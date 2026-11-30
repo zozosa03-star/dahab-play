@@ -184,3 +184,5 @@ html,body{background:#fff!important;color:#202124!important}
  .banner-slot{align-items:stretch;flex-direction:column;text-align:center}
  .banner-slot button{width:100%}
 }
+
+.install-btn{min-width:112px;text-align:center;cursor:pointer}.install-unavailable,.install-unavailable:disabled{opacity:.58;cursor:not-allowed;background:#777!important;color:#fff!important;filter:none!important}.app-actions .install-btn{margin-top:0!important}
