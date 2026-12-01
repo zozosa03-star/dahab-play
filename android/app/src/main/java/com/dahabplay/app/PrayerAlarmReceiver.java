@@ -1,5 +1,6 @@
 package com.dahabplay.app;
 
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -7,8 +8,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
-
-import androidx.core.app.NotificationCompat;
 
 public class PrayerAlarmReceiver extends BroadcastReceiver {
     private static final String CHANNEL_ID = "dahab_prayer_times";
@@ -25,14 +24,15 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
         Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         PendingIntent content = open == null ? null : PendingIntent.getActivity(context, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        NotificationCompat.Builder notification = new NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        Notification.Builder notification = Build.VERSION.SDK_INT >= 26
+            ? new Notification.Builder(context, CHANNEL_ID)
+            : new Notification.Builder(context);
+        notification.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("حان الآن وقت صلاة " + label)
             .setContentText("حيّ على الصلاة · دهب بلاي")
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setVibrate(new long[]{0, 500, 250, 500});
+        if (Build.VERSION.SDK_INT < 26) notification.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
         if (content != null) notification.setContentIntent(content);
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) manager.notify(key.hashCode(), notification.build());
@@ -48,6 +48,7 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
                     "تنبيهات مواقيت الصلاة", NotificationManager.IMPORTANCE_HIGH);
                 channel.setDescription("تنبيه عند دخول وقت الصلاة");
                 channel.enableVibration(true);
+                channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, null);
                 manager.createNotificationChannel(channel);
             }
         }
