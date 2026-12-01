@@ -888,3 +888,30 @@ advertiseForm?.addEventListener("submit", async event => {
   load();
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
 })();
+
+
+// Tap the banner video to open a fullscreen player; the tap is the user gesture
+// that allows audio playback. Closing returns to the normal muted banner.
+(function initAdFullscreenPlayer(){
+  const root=document.querySelector("#main-ad-content");
+  if(!root)return;
+  let overlay=null,player=null;
+  function close(){
+    if(player){player.pause();player.removeAttribute("src");player.querySelectorAll("source").forEach(source=>source.remove());player.load();player=null;}
+    if(overlay){overlay.remove();overlay=null;}
+  }
+  root.addEventListener("click",event=>{
+    const source=event.target.closest("video");
+    if(!source||event.target.closest(".ad-sound-toggle"))return;
+    event.preventDefault();
+    close();
+    overlay=document.createElement("div");overlay.className="ad-fullscreen";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","مشاهدة الإعلان");
+    player=source.cloneNode(true);player.controls=true;player.autoplay=true;player.muted=false;player.playsInline=true;player.style.width="100%";player.style.height="100%";
+    const closeButton=document.createElement("button");closeButton.type="button";closeButton.className="ad-fullscreen-close";closeButton.textContent="×";closeButton.setAttribute("aria-label","إغلاق الإعلان");closeButton.addEventListener("click",close);
+    overlay.addEventListener("click",event=>{if(event.target===overlay)close();});
+    overlay.append(player,closeButton);document.body.append(overlay);
+    player.play().catch(()=>{player.muted=true;player.play().catch(()=>{});});
+    closeButton.focus();
+  });
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&overlay)close();});
+})();
