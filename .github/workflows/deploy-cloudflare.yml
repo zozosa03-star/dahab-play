@@ -2,6 +2,14 @@ name: Deploy Dahab Play to Cloudflare Workers
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "index.js"
+      - "public/**"
+      - "wrangler.toml"
+      - "package.json"
+      - ".github/workflows/deploy-cloudflare.yml"
 
 permissions:
   contents: read
