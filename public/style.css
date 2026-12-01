@@ -611,3 +611,91 @@ body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-
   .app-actions{grid-template-columns:1fr 1fr}
   .app-actions .details-btn,.app-actions .save-app-btn,.app-actions .download-btn{font-size:9px!important}
 }
+
+
+/* Mobile home viewport fit: compact hero, balanced wallet cards, prayer panel and safe bottom navigation */
+@media(max-width:760px){
+  html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important}
+  .store-layout{padding:8px 12px calc(14px + env(safe-area-inset-bottom))}
+  .category-tabs{position:relative;top:auto;z-index:1;margin:0 -2px 8px;padding:7px 2px;gap:7px}
+  .category-tabs button{min-height:38px;padding:8px 13px;font-size:13px}
+  .store-content main{gap:10px}
+  #home-panel{gap:10px;min-height:0}
+  #home-panel .banner-slot-large{
+    min-height:clamp(132px,24vw,168px);
+    padding:8px;gap:6px;border-radius:17px
+  }
+  #home-panel .main-ad-content{min-height:96px;max-height:126px;flex:1}
+  #home-panel .main-ad-content img,
+  #home-panel .main-ad-content video,
+  #home-panel .main-ad-content .ad-video-wrap,
+  #home-panel .main-ad-content .ad-video-wrap video{
+    min-height:96px;height:clamp(96px,17vw,126px);max-height:126px;object-fit:contain
+  }
+  #home-panel #advertise-open{
+    position:static;align-self:center;width:min(100%,230px);min-height:34px;
+    margin:0;padding:7px 12px;font-size:12px
+  }
+  #home-panel .download-shortcuts{margin:3px 0 7px;gap:7px}
+  #home-panel .download-shortcut{
+    min-height:78px;grid-template-columns:38px minmax(0,1fr);
+    column-gap:6px;padding:7px 6px;border-radius:13px
+  }
+  #home-panel .wallet-icon{width:36px;height:36px}
+  #home-panel .download-shortcut strong{font-size:clamp(10px,2vw,12px);line-height:1.3}
+  #home-panel .download-shortcut small,
+  #home-panel .wallet-card-hint{font-size:9px;line-height:1.35}
+  #home-panel .prayer-center{
+    margin:2px 0 8px;padding:12px;border-radius:17px;
+    background:linear-gradient(145deg,#211d14,#141411 70%);
+    color:#f8f2df
+  }
+  #home-panel .prayer-center .prayer-compact-meta{padding:8px 10px;gap:4px}
+  #home-panel .prayer-center .prayer-compact-line{min-height:29px;padding:3px 4px}
+  #home-panel .prayer-center .prayer-compact-line .prayer-clock{font-size:clamp(17px,4vw,21px)}
+  #home-panel .prayer-center .prayer-compact-line span,
+  #home-panel .prayer-center .prayer-compact-line strong{font-size:11px}
+  #home-panel .prayer-center .prayer-status{min-height:0;margin:7px 0;font-size:12px;line-height:1.55}
+  #home-panel .prayer-center .prayer-next{margin:8px 0;padding:9px 11px;gap:8px}
+  #home-panel .prayer-center .prayer-times{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:9px 0}
+  #home-panel .prayer-center .prayer-time-card{min-width:0;gap:5px;padding:9px 3px;border-radius:11px}
+  #home-panel .prayer-center .prayer-time-card span{font-size:10px;white-space:nowrap}
+  #home-panel .prayer-center .prayer-time-card strong{font-size:clamp(12px,2.7vw,15px)}
+  #home-panel .prayer-center .prayer-settings{margin-top:8px;padding-top:8px}
+  #home-panel .prayer-center .prayer-settings summary{font-size:12px}
+  #home-panel .reserved-apps{margin:7px 0 12px;padding:10px}
+  #home-panel .reserved-apps-grid{gap:7px}
+  #home-panel .reserved-app-slot{min-height:82px;padding:7px 5px}
+  .bottom-nav{
+    min-height:calc(66px + env(safe-area-inset-bottom));
+    padding:7px 9px calc(7px + env(safe-area-inset-bottom));
+    gap:5px
+  }
+  .bottom-nav .view-button{min-height:46px;font-size:12px}
+}
+@media(max-width:420px){
+  .store-layout{padding-inline:9px}
+  #home-panel .banner-slot-large{min-height:124px;padding:7px}
+  #home-panel .main-ad-content,
+  #home-panel .main-ad-content img,
+  #home-panel .main-ad-content video,
+  #home-panel .main-ad-content .ad-video-wrap,
+  #home-panel .main-ad-content .ad-video-wrap video{min-height:88px;height:88px;max-height:88px}
+  #home-panel .download-shortcuts{gap:5px}
+  #home-panel .download-shortcut{grid-template-columns:31px minmax(0,1fr);min-height:74px;padding:6px 4px;column-gap:4px}
+  #home-panel .wallet-icon{width:30px;height:30px}
+  #home-panel .download-shortcut strong{font-size:10px}
+  #home-panel .download-shortcut small,
+  #home-panel .wallet-card-hint{font-size:8px}
+  #home-panel .prayer-center{padding:10px}
+  #home-panel .prayer-center .prayer-times{gap:3px}
+  #home-panel .prayer-center .prayer-time-card{padding:8px 2px}
+  #home-panel .prayer-center .prayer-time-card span{font-size:9px}
+  #home-panel .prayer-center .prayer-time-card strong{font-size:11px}
+}
+@media(max-width:350px){
+  #home-panel .prayer-center .prayer-compact-line span,
+  #home-panel .prayer-center .prayer-compact-line strong{font-size:10px}
+  .bottom-nav .view-button{font-size:11px;padding-inline:2px}
+}
