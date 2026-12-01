@@ -343,6 +343,11 @@ async function import2113App(request, env, uid) {
   const version = cleanText(app.version, 40);
   const name = cleanText(app.name, 80);
   const license = cleanText(app.license, 80);
+  const allowedLicense = /^(Apache-2\.0|MIT|GPL-[0-9.]+(?:-only|-or-later)?|AGPL-[0-9.]+(?:-only|-or-later)?|LGPL-[0-9.]+(?:-only|-or-later)?|MPL-2\.0|BSD-[0-9]-Clause|ISC|Unlicense|CC0-1\.0|EPL-[0-9.]+|Artistic-2\.0)$/i;
+  if (!allowedLicense.test(license) || !Array.isArray(app.trackers) || app.trackers.length !== 0 ||
+      !Array.isArray(app.antiFeatures) || app.antiFeatures.length !== 0) {
+    return json({ error: "app_policy_rejected", message: "التطبيق لا يطابق سياسة التراخيص الحرة ومنع المتتبعات والميزات غير الحرة." }, 422);
+  }
   if (!name || !version || !license || !/^[a-f0-9]{64}$/.test(expectedHash) ||
       !signerHashes.length || signerHashes.some(value => !/^[a-f0-9]{64}$/.test(value)) ||
       !Number.isSafeInteger(expectedSize) || expectedSize < 4 || expectedSize > MAX_APK_BYTES) {
@@ -1028,12 +1033,14 @@ export default {
 
       if (url.pathname === "/api/owner/overview" && request.method === "GET") {
         try {
-          const [apps, pending, ads, users] = await Promise.all([
+          const [apps, pending, users] = await Promise.all([
             env.DB.prepare("SELECT COUNT(*) AS total FROM apps").first(),
             env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE status='pending_review'").first(),
-            env.DB.prepare("SELECT COUNT(*) AS total FROM ad_inquiries WHERE status='pending'").first(),
             env.DB.prepare("SELECT COUNT(*) AS total FROM users").first()
           ]);
+          let ads = { total: 0 }, adsReady = true;
+          try { ads = await env.DB.prepare("SELECT COUNT(*) AS total FROM ad_inquiries WHERE status='pending'").first() || ads; }
+          catch { adsReady = false; }
           let updates = { total: 0 };
           try { updates = await env.DB.prepare("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'").first() || updates; } catch {}
           let visitors = { total_visits: 0, today_visitors: 0, week_visitors: 0, unique_visitors: 0, active_now: 0, tracking_ready: false };
@@ -1047,7 +1054,7 @@ export default {
             ]);
             visitors = { total_visits:Number(totals?.total||0), today_visitors:Number(today?.total||0), week_visitors:Number(week?.total||0), unique_visitors:Number(unique?.total||0), active_now:Number(active?.total||0), tracking_ready:true };
           } catch {}
-          return json({ stats: { apps:apps?.total||0, pending_apps:pending?.total||0, pending_updates:updates?.total||0, pending_ads:ads?.total||0, users:users?.total||0, ...visitors } });
+          return json({ stats: { apps:apps?.total||0, pending_apps:pending?.total||0, pending_updates:updates?.total||0, pending_ads:ads?.total||0, ads_ready:adsReady, users:users?.total||0, ...visitors } });
         } catch { return json({ error: "database_error" }, 500); }
       }
 
@@ -1066,6 +1073,8 @@ export default {
               Array.isArray(app.trackers) && app.trackers.length === 0 &&
               Array.isArray(app.antiFeatures) && app.antiFeatures.length === 0 &&
               Array.isArray(app.signers) && app.signers.length > 0 &&
+              app.signers.every(value => /^[a-f0-9]{64}$/i.test(String(value))) &&
+              /^[a-f0-9]{64}$/i.test(String(app.sha256 || "")) &&
               Number.isSafeInteger(Number(app.size)) && Number(app.size) >= 4 && Number(app.size) <= MAX_APK_BYTES &&
               page.protocol === "https:" && page.hostname === "h5.2113.net" &&
               /^\/apps\/[a-z0-9-]+\.html$/i.test(page.pathname);
