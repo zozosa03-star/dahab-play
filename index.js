@@ -516,6 +516,27 @@ export default {
       return json({ ok: true, service: "Dahab Play API", version: "0.3.0" });
     }
 
+    if (url.pathname === "/api/visit" && request.method === "POST") {
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      if (!env.DB) return json({ ok: false, tracking: false }, 503);
+      let visitorId = cookieValue(request, "dahab_visitor");
+      let isNewVisitor = false;
+      if (!/^[0-9a-f-]{36}$/i.test(visitorId)) {
+        visitorId = crypto.randomUUID();
+        isNewVisitor = true;
+      }
+      try {
+        const visitorHash = await sha256(visitorId);
+        await env.DB.prepare("INSERT INTO visitor_daily (visitor_hash,visit_date,page_views,first_seen,last_seen) VALUES (?,date('now'),1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(visitor_hash,visit_date) DO UPDATE SET page_views=visitor_daily.page_views+1,last_seen=CURRENT_TIMESTAMP").bind(visitorHash).run();
+        const headers = { "content-type": "application/json; charset=utf-8" };
+        if (isNewVisitor) headers["set-cookie"] = "dahab_visitor=" + encodeURIComponent(visitorId) + "; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax";
+        return new Response(JSON.stringify({ ok: true }), { headers });
+      } catch (error) {
+        console.error("Visitor tracking unavailable:", String(error?.message || error).slice(0,160));
+        return json({ ok: false, tracking: false }, 503);
+      }
+    }
+
 
     if (url.pathname === "/api/fdroid/search" && request.method === "GET") {
       const query = cleanText(url.searchParams.get("q"), 80);
@@ -795,7 +816,18 @@ export default {
           ]);
           let updates = { total: 0 };
           try { updates = await env.DB.prepare("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'").first() || updates; } catch {}
-          return json({ stats: { apps: apps?.total || 0, pending_apps: pending?.total || 0, pending_updates: updates?.total || 0, pending_ads: ads?.total || 0, users: users?.total || 0 } });
+          let visitors = { total_visits: 0, today_visitors: 0, week_visitors: 0, unique_visitors: 0, active_now: 0, tracking_ready: false };
+          try {
+            const [totals, today, week, unique, active] = await Promise.all([
+              env.DB.prepare("SELECT COALESCE(SUM(page_views),0) AS total FROM visitor_daily").first(),
+              env.DB.prepare("SELECT COUNT(*) AS total FROM visitor_daily WHERE visit_date=date('now')").first(),
+              env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) AS total FROM visitor_daily WHERE visit_date>=date('now','-6 days')").first(),
+              env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) AS total FROM visitor_daily").first(),
+              env.DB.prepare("SELECT COUNT(*) AS total FROM visitor_daily WHERE last_seen>=datetime('now','-5 minutes')").first()
+            ]);
+            visitors = { total_visits:Number(totals?.total||0), today_visitors:Number(today?.total||0), week_visitors:Number(week?.total||0), unique_visitors:Number(unique?.total||0), active_now:Number(active?.total||0), tracking_ready:true };
+          } catch {}
+          return json({ stats: { apps:apps?.total||0, pending_apps:pending?.total||0, pending_updates:updates?.total||0, pending_ads:ads?.total||0, users:users?.total||0, ...visitors } });
         } catch { return json({ error: "database_error" }, 500); }
       }
 
