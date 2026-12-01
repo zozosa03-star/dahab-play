@@ -240,8 +240,48 @@ async function loadApps() {
       { name: "Komoot", category: "رياضة", description: "تخطيط مسارات المشي وركوب الدراجات.", version: "رابط المتجر" },
       { name: "Nike Run Club", category: "رياضة", description: "تتبع الجري والتدريب.", version: "رابط المتجر" },
       { name: "Fitbit", category: "رياضة", description: "متابعة النشاط واللياقة مع الأجهزة المتوافقة.", version: "رابط المتجر" },
-      { name: "Strava Routes", category: "رياضة", description: "اكتشاف مسارات النشاط الرياضي عبر Strava.", version: "رابط المتجر" }
+      { name: "Strava Routes", category: "رياضة", description: "اكتشاف مسارات النشاط الرياضي عبر Strava.", version: "رابط المتجر" },
+      { name: "NewPipe", category: "ترفيه", description: "مشغل مفتوح المصدر لمشاهدة محتوى YouTube مع خيارات خصوصية وتحكم إضافية.", version: "من F-Droid" },
+      { name: "LibreTube", category: "ترفيه", description: "واجهة مفتوحة المصدر لمشاهدة YouTube مع تركيز على الخصوصية.", version: "من F-Droid" },
+      { name: "SimpleX Chat", category: "تواصل", description: "مراسلة خاصة لا تعتمد على معرّف مستخدم ثابت أو رقم هاتف.", version: "من F-Droid" },
+      { name: "Briar", category: "تواصل", description: "مراسلة خاصة يمكنها المزامنة عبر Bluetooth أو Wi-Fi عند انقطاع الإنترنت.", version: "من F-Droid" },
+      { name: "Aegis", category: "أدوات", description: "مدير رموز المصادقة الثنائية مع نسخ احتياطية مشفرة.", version: "من F-Droid" },
+      { name: "Organic Maps", category: "أدوات", description: "خرائط وملاحة GPS تعمل دون اتصال بعد تنزيل الخرائط.", version: "من F-Droid" },
+      { name: "LocalSend", category: "أدوات", description: "إرسال الملفات بين الأجهزة على الشبكة المحلية دون خادم خارجي.", version: "من F-Droid" },
+      { name: "KOReader", category: "كتب", description: "قارئ كتب إلكترونية وملفات PDF يدعم إعدادات قراءة متقدمة.", version: "من F-Droid" },
+      { name: "AntennaPod", category: "ترفيه", description: "مدير بودكاست مفتوح المصدر لتنظيم الحلقات والاستماع إليها.", version: "من F-Droid" },
+      { name: "Open Camera", category: "أدوات", description: "كاميرا مفتوحة المصدر بخيارات تصوير وتحكم متقدمة.", version: "من F-Droid" },
+      { name: "AnkiDroid", category: "تعليم", description: "بطاقات تعليمية للمراجعة المتباعدة وحفظ المعلومات.", version: "من F-Droid" },
+      { name: "OsmAnd", category: "أدوات", description: "خرائط وملاحة مبنية على OpenStreetMap مع إمكانات للعمل دون إنترنت.", version: "من F-Droid" },
+      { name: "F-Droid", category: "أدوات", description: "عميل مستودع تطبيقات Android الحرة والمفتوحة المصدر.", version: "من F-Droid" }
     ];
+
+    // روابط المصادر الرسمية وصفحات F-Droid؛ لا تُعرض كملفات APK مستضافة لدى دهب بلاي.
+    const officialSources = {
+      "واتساب": { developer: "WhatsApp LLC", source_url: "https://www.whatsapp.com/android", source_kind: "official_download", source_label: "موقع التنزيل الرسمي" },
+      "تلغرام": { developer: "Telegram", source_url: "https://telegram.org/android", source_kind: "official_download", source_label: "موقع التنزيل الرسمي" },
+      "فيسبوك": { developer: "Meta Platforms", source_url: "https://www.facebook.com/", source_kind: "official_web", source_label: "موقع Meta الرسمي" },
+      "ماسنجر": { developer: "Meta Platforms", source_url: "https://www.messenger.com/", source_kind: "official_web", source_label: "موقع Meta الرسمي" },
+      "إنستغرام": { developer: "Meta Platforms", source_url: "https://www.instagram.com/", source_kind: "official_web", source_label: "موقع Meta الرسمي" },
+      "ببجي موبايل": { developer: "Level Infinite", source_url: "https://www.pubgmobile.com/", source_kind: "official_web", source_label: "موقع اللعبة الرسمي" },
+      "فري فاير": { developer: "Garena", source_url: "https://ff.garena.com/", source_kind: "official_web", source_label: "موقع اللعبة الرسمي" },
+      "كلاش أوف كلانس": { developer: "Supercell", source_url: "https://supercell.com/en/games/clashofclans/", source_kind: "official_web", source_label: "موقع اللعبة الرسمي" },
+      "YouTube": { developer: "Google LLC", source_url: "https://www.youtube.com/", source_kind: "official_web", source_label: "موقع YouTube الرسمي" },
+      "VLC": { developer: "VideoLAN", package_name: "org.videolan.vlc", source_url: "https://f-droid.org/packages/org.videolan.vlc/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "NewPipe": { developer: "TeamNewPipe", package_name: "org.schabi.newpipe", source_url: "https://f-droid.org/packages/org.schabi.newpipe/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "LibreTube": { developer: "LibreTube Team", package_name: "com.github.libretube", source_url: "https://f-droid.org/packages/com.github.libretube/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "SimpleX Chat": { developer: "SimpleX Chat", package_name: "chat.simplex.app", source_url: "https://f-droid.org/packages/chat.simplex.app/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "Briar": { developer: "Briar Project", package_name: "org.briarproject.briar.android", source_url: "https://f-droid.org/packages/org.briarproject.briar.android/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "Aegis": { developer: "Beem Development", package_name: "com.beemdevelopment.aegis", source_url: "https://f-droid.org/packages/com.beemdevelopment.aegis/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "Organic Maps": { developer: "Organic Maps", package_name: "app.organicmaps", source_url: "https://f-droid.org/packages/app.organicmaps/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "LocalSend": { developer: "LocalSend", package_name: "org.localsend.localsend_app", source_url: "https://f-droid.org/packages/org.localsend.localsend_app/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "KOReader": { developer: "KOReader Team", package_name: "org.koreader.launcher.fdroid", source_url: "https://f-droid.org/packages/org.koreader.launcher.fdroid/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "AntennaPod": { developer: "AntennaPod Team", package_name: "de.danoeh.antennapod", source_url: "https://f-droid.org/packages/de.danoeh.antennapod/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "Open Camera": { developer: "Mark Harman", package_name: "net.sourceforge.opencamera", source_url: "https://f-droid.org/packages/net.sourceforge.opencamera/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "AnkiDroid": { developer: "AnkiDroid Open Source Team", package_name: "com.ichi2.anki", source_url: "https://f-droid.org/packages/com.ichi2.anki/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "OsmAnd": { developer: "OsmAnd", package_name: "net.osmand.plus", source_url: "https://f-droid.org/packages/net.osmand.plus/", source_kind: "fdroid", source_label: "مستودع F-Droid" },
+      "F-Droid": { developer: "F-Droid Team", package_name: "org.fdroid.fdroid", source_url: "https://f-droid.org/packages/org.fdroid.fdroid/", source_kind: "fdroid", source_label: "مستودع F-Droid" }
+    };
 
     // أيقونات التطبيقات المعتمدة.
     const verifiedPlayIcons = {
@@ -458,14 +498,18 @@ async function loadApps() {
       )
       .map(app => {
         const published = databaseByName.get(normalizeAppName(app.name));
+        const sourceInfo = officialSources[app.name] || {};
         return published ? {
           ...app,
           ...published,
+          ...sourceInfo,
+          developer: published.developer || sourceInfo.developer || "",
+          package_name: published.package_name || sourceInfo.package_name || "",
           icon_url: published.icon_url || app.icon_url,
           description: published.description || app.description,
           category: published.category || app.category,
           version: published.version || app.version
-        } : app;
+        } : { ...app, ...sourceInfo };
       });
     const curatedNames = new Set(socialApps.map(app => normalizeAppName(app.name)));
     const databaseApps = apps.filter(app =>
@@ -488,10 +532,10 @@ async function loadApps() {
         ? `<img src="${escapeHtml(app.icon_url)}" alt="أيقونة ${escapeHtml(app.name || "التطبيق")}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${escapeHtml(initial)}</span>`
         : `<span class="icon-pending" title="الشعار الأصلي قيد الإضافة">${escapeHtml(initial)}</span>`;
       // Download controls are intentionally shown only inside the app details dialog.
-      const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||""}));
+      const appPayload = escapeHtml(JSON.stringify({id:app.id||"",name:app.name||"",description:app.description||"",category:app.category||"أخرى",version:app.version||"",developer:app.developer||"",package_name:app.package_name||"",icon_url:app.icon_url||"",rating:app.rating||"",review_count:app.review_count||0,download_url:app.download_url||"",source_url:app.source_url||"",source_kind:app.source_kind||"",source_label:app.source_label||""}));
       return `
         <article class="app">
-          <div class="app-card-top">
+          <div class="app-card-top" role="button" tabindex="0" data-open-app="${appPayload}" aria-label="عرض تفاصيل ${escapeHtml(app.name || "التطبيق")}">
             <div class="app-icon">${iconMarkup}</div>
             <div class="app-heading">
               <div class="meta">${escapeHtml(app.category || "أخرى")}</div>
@@ -604,6 +648,8 @@ async function openAppDetails(app) {
   document.querySelector("#app-detail-category").textContent = app.category || "أخرى";
   document.querySelector("#app-detail-description").textContent = app.description || "لا يوجد شرح متاح حالياً.";
   document.querySelector("#app-detail-version").textContent = "الإصدار: " + (app.version || "غير محدد");
+  const developer = document.querySelector("#app-detail-developer");
+  if (developer) developer.textContent = "المطوّر: " + (app.developer || "غير محدد");
   const icon = document.querySelector("#app-detail-icon");
   icon.replaceChildren();
   if (app.icon_url && /^https:\/\//i.test(app.icon_url)) {
@@ -611,9 +657,25 @@ async function openAppDetails(app) {
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
-  download.innerHTML = hasInternalApk
-    ? '<a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تنزيل من دهب بلاي</a><p class="link-note">تنزيل مباشر داخل دهب بلاي</p>'
-    : '<span class="unavailable-download">غير متاح للتنزيل حالياً</span>';
+  let externalSource = "";
+  try {
+    const parsedSource = new URL(app.source_url || "");
+    if (parsedSource.protocol === "https:") externalSource = parsedSource.href;
+  } catch {}
+  const cancelAction = '<button type="button" class="detail-cancel-btn" data-detail-cancel>إلغاء</button>';
+  if (hasInternalApk) {
+    download.innerHTML = '<p class="link-note">ملف APK متاح من دهب بلاي. بعد التنزيل، يعرض Android خطوة التثبيت وموافقتك.</p><div class="detail-actions"><a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تثبيت</a>' + cancelAction + '</div>';
+  } else if (externalSource) {
+    const sourceLabel = escapeHtml(app.source_label || "المصدر الخارجي");
+    const sourceNote = app.source_kind === "fdroid"
+      ? "لماذا يتم توجيهك؟ هذه صفحة التطبيق في F-Droid، وتعرض الإصدار ومتطلبات Android ومعلومات التوقيع قبل التنزيل. تنزيل APK مباشرة من صفحة F-Droid لا يوفّر إشعارات تحديث تلقائية؛ يُنصح بعميل F-Droid لإدارة التحديثات."
+      : app.source_kind === "official_web"
+        ? "لماذا يتم توجيهك؟ هذا الموقع الرسمي للمطوّر أو اللعبة. قد يوفّر معلومات أو خدمة ويب فقط ولا يقدّم ملف APK؛ زر «تثبيت» يفتح المصدر الرسمي ولا يعني تثبيتاً تلقائياً."
+        : "لماذا يتم توجيهك؟ ملف أو صفحة التنزيل موجودة لدى المطوّر نفسه، لذلك نفتح المصدر الرسمي بدلاً من استضافة نسخة غير مصرح بها داخل دهب بلاي.";
+    download.innerHTML = '<section class="source-note"><h3>مصدر التنزيل: ' + sourceLabel + '</h3><p>' + escapeHtml(sourceNote) + '</p><p>دهب بلاي لا يحجب هذا الرابط. لكن فتح الموقع وتوفر التنزيل قد يتأثران بالبلد واتصال الإنترنت وسياسات المصدر.</p></section><div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div><p class="link-note">سيُفتح المصدر في صفحة جديدة، وتبقى تفاصيل التطبيق في دهب بلاي.</p>';
+  } else {
+    download.innerHTML = '<span class="unavailable-download">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</span><div class="detail-actions">' + cancelAction + '</div>';
+  }
   const form = document.querySelector("#app-review-form");
   const loginNote = document.querySelector("#app-review-login-note");
   const message = document.querySelector("#app-review-message");
@@ -656,11 +718,22 @@ async function openAppDetails(app) {
   if (!appDetailDialog.open) appDetailDialog.showModal();
 }
 root?.addEventListener("click", event => {
+  const trigger = event.target.closest("[data-open-app]");
   const button = event.target.closest("button.details-btn[data-app]");
-  if (!button) return;
-  try { openAppDetails(JSON.parse(button.dataset.app)); } catch {}
+  const payload = trigger?.dataset.openApp || button?.dataset.app;
+  if (!payload) return;
+  try { openAppDetails(JSON.parse(payload)); } catch {}
+});
+root?.addEventListener("keydown", event => {
+  const trigger = event.target.closest("[data-open-app]");
+  if (!trigger || (event.key !== "Enter" && event.key !== " ")) return;
+  event.preventDefault();
+  try { openAppDetails(JSON.parse(trigger.dataset.openApp)); } catch {}
 });
 document.querySelector("#app-detail-close")?.addEventListener("click", () => appDetailDialog?.close());
+document.querySelector("#app-detail-download")?.addEventListener("click", event => {
+  if (event.target.closest("[data-detail-cancel]")) appDetailDialog?.close();
+});
 document.querySelector("#app-review-form")?.addEventListener("submit", async event => {
   event.preventDefault();
   if (!selectedDetailApp?.id) return;
