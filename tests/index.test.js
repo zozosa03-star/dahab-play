@@ -312,3 +312,106 @@ test("account library saves, lists, and removes only approved apps for the signe
   assert.match(statements[1].sql, /DELETE FROM user_library WHERE uid=\? AND app_id=\?/);
   assert.deepEqual(statements[1].values, ["library-user", appId]);
 });
+
+
+test("owner 2113 importer rejects unauthenticated requests", async () => {
+  const response = await worker.fetch(request("/api/owner/apps/import-2113", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ package_name: "app.accrescent.client" })
+  }), {});
+  assert.equal(response.status, 401);
+});
+
+test("owner 2113 importer verifies the APK hash before storing and publishing", async () => {
+  const originalFetch = globalThis.fetch;
+  const apkBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
+  const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", apkBytes))]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
+  const app = {
+    name: "Accrescent", package: "app.accrescent.client", page: "https://h5.2113.net/apps/accrescent.html",
+    category: "System Tools", version: "0.29.1", size: apkBytes.length, sha256,
+    signers: ["067a40c4193aad51ac87f9ddfdebb15e24a1850babfa4821c28c5c25c3fdc071"],
+    signedBy: "developer", source: "github", license: "Apache-2.0"
+  };
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url.includes("raw.githubusercontent.com/2113apps/")) {
+      return new Response(JSON.stringify({ apps: [app] }), { headers: { "content-type": "application/json" } });
+    }
+    if (url === app.page) {
+      return new Response('<meta name="description" content="Secure app store"><a href="https://h5-dl.2113.net/app.accrescent.client_57-test.apk">Download</a>', {
+        headers: { "content-type": "text/html" }
+      });
+    }
+    if (url.startsWith("https://h5-dl.2113.net/")) {
+      return new Response(apkBytes, { headers: { "content-length": String(apkBytes.length) } });
+    }
+    throw new Error("unexpected fetch " + url);
+  };
+  const statements = [];
+  let storedKey = "";
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          first: async () => null,
+          run: async () => { statements.push({ sql, values }); return { success: true }; }
+        };
+      } };
+    }
+  };
+  const APP_FILES = {
+    put: async (key, body, options) => { storedKey = key; assert.equal(body.byteLength, apkBytes.length); assert.equal(options.customMetadata.sha256, sha256); },
+    delete: async () => {}
+  };
+  try {
+    const response = await worker.fetch(request("/api/owner/apps/import-2113", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer owner-token" },
+      body: JSON.stringify({ package_name: app.package })
+    }), {
+      AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB, APP_FILES
+    });
+    assert.equal(response.status, 201);
+    assert.match(storedKey, /^apps\\/[0-9a-f-]+\\.apk$/i);
+    assert.ok(statements.some(item => /INSERT INTO apps/.test(item.sql) && item.sql.includes("'2113'")));
+    const body = await response.json();
+    assert.equal(body.app.package_name, app.package);
+    assert.equal(body.app.status, "approved");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("owner 2113 importer refuses a mismatched SHA-256 without storing the APK", async () => {
+  const originalFetch = globalThis.fetch;
+  const apkBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
+  const app = {
+    name: "Accrescent", package: "app.accrescent.client", page: "https://h5.2113.net/apps/accrescent.html",
+    category: "System Tools", version: "0.29.1", size: apkBytes.length, sha256: "0".repeat(64),
+    signers: ["067a40c4193aad51ac87f9ddfdebb15e24a1850babfa4821c28c5c25c3fdc071"],
+    signedBy: "developer", source: "github", license: "Apache-2.0"
+  };
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url.includes("raw.githubusercontent.com/2113apps/")) return new Response(JSON.stringify({ apps: [app] }));
+    if (url === app.page) return new Response('<a href="https://h5-dl.2113.net/app.apk">Download</a>');
+    if (url.startsWith("https://h5-dl.2113.net/")) return new Response(apkBytes);
+    throw new Error("unexpected fetch " + url);
+  };
+  let stored = false;
+  const DB = { prepare() { return { bind() { return { first: async () => null, run: async () => ({ success: true }) }; } }; } };
+  try {
+    const response = await worker.fetch(request("/api/owner/apps/import-2113", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer owner-token" },
+      body: JSON.stringify({ package_name: app.package })
+    }), {
+      AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB,
+      APP_FILES: { put: async () => { stored = true; }, delete: async () => {} }
+    });
+    assert.equal(response.status, 422);
+    assert.equal((await response.json()).error, "apk_hash_mismatch");
+    assert.equal(stored, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
