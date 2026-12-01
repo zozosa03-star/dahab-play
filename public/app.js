@@ -375,6 +375,98 @@ async function refreshOwnerNavigation() {
   }
 }
 refreshOwnerNavigation();
+async function loadAccountSettings() {
+  const status = document.querySelector("#settings-status");
+  const profileForm = document.querySelector("#settings-profile-form");
+  if (!status || !profileForm) return;
+  status.textContent = "جارٍ تحميل بيانات الحساب…";
+  try {
+    const response = await fetch("/api/account/settings", { credentials: "same-origin" });
+    const data = await response.json();
+    if (response.status === 401) {
+      status.textContent = "سجّل الدخول أولاً حتى تتمكن من إدارة إعدادات حسابك.";
+      profileForm.hidden = true;
+      return;
+    }
+    if (!response.ok) throw new Error(data.message || "تعذر تحميل الإعدادات.");
+    profileForm.hidden = false;
+    document.querySelector("#settings-name").value = data.user.display_name || "";
+    document.querySelector("#settings-email").value = data.user.email || "";
+    status.textContent = "أنت مسجّل الدخول كـ " + (data.user.role || "مستخدم") + ".";
+  } catch (error) { status.textContent = error.message || "تعذر تحميل الإعدادات."; }
+}
+document.querySelector("#settings-profile-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const status = document.querySelector("#settings-status");
+  const button = document.querySelector("#settings-save-profile");
+  button.disabled = true;
+  status.textContent = "جارٍ حفظ بيانات الحساب…";
+  try {
+    const response = await fetch("/api/account/settings", {
+      method: "PATCH", credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        display_name: document.querySelector("#settings-name").value.trim(),
+        email: document.querySelector("#settings-email").value.trim(),
+        current_password: document.querySelector("#settings-current-password").value
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "تعذر حفظ البيانات.");
+    document.querySelector("#settings-current-password").value = "";
+    document.querySelector("#login").textContent = data.user.display_name || "حسابي";
+    status.textContent = "تم حفظ بيانات الحساب بنجاح.";
+  } catch (error) { status.textContent = error.message || "حدث خطأ أثناء الحفظ."; }
+  finally { button.disabled = false; }
+});
+document.querySelector("#settings-password-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const current = document.querySelector("#settings-password-current").value;
+  const next = document.querySelector("#settings-new-password").value;
+  const confirm = document.querySelector("#settings-confirm-password").value;
+  const status = document.querySelector("#settings-status");
+  const button = document.querySelector("#settings-save-password");
+  if (next !== confirm) { status.textContent = "كلمتا المرور الجديدتان غير متطابقتين."; return; }
+  button.disabled = true;
+  status.textContent = "جارٍ تحديث كلمة المرور…";
+  try {
+    const response = await fetch("/api/account/settings", {
+      method: "PATCH", credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        display_name: document.querySelector("#settings-name").value.trim(),
+        email: document.querySelector("#settings-email").value.trim(),
+        current_password: current, new_password: next
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "تعذر تحديث كلمة المرور.");
+    document.querySelector("#settings-password-form").reset();
+    status.textContent = "تم تحديث كلمة المرور بنجاح.";
+  } catch (error) { status.textContent = error.message || "حدث خطأ أثناء التحديث."; }
+  finally { button.disabled = false; }
+});
+const notificationToggle = document.querySelector("#settings-notifications");
+if (notificationToggle) {
+  notificationToggle.checked = localStorage.getItem("dahab_store_notifications") !== "off";
+  notificationToggle.addEventListener("change", () => localStorage.setItem("dahab_store_notifications", notificationToggle.checked ? "on" : "off"));
+}
+document.querySelector("#settings-logout")?.addEventListener("click", async () => {
+  const button = document.querySelector("#settings-logout");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    if (!response.ok) throw new Error("تعذر تسجيل الخروج. حاول مرة ثانية.");
+    clearAccountLibrarySession();
+    document.querySelector("#login").textContent = "الحساب / تسجيل الدخول";
+    setOwnerNavigationVisible(false);
+    document.querySelector("#settings-status").textContent = "تم تسجيل الخروج من حسابك.";
+    document.querySelector("#settings-profile-form").hidden = true;
+    setStoreView("home");
+  } catch (error) { document.querySelector("#settings-status").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+
 function setAuthMode(mode) {
   authMode = mode;
   const registering = mode === "register";
@@ -644,7 +736,8 @@ function setStoreView(view) {
     catalog: document.querySelector("#catalog-panel"),
     library: document.querySelector("#library-panel"),
     updates: document.querySelector("#updates-panel"),
-    points: document.querySelector("#points-panel")
+    points: document.querySelector("#points-panel"),
+    settings: document.querySelector("#settings-panel")
   };
   Object.entries(panels).forEach(([key, panel]) => { if (panel) panel.hidden = key !== view; });
   document.querySelectorAll(".view-button[data-view]").forEach(item =>
@@ -657,6 +750,7 @@ document.querySelectorAll(".view-button[data-view]").forEach(button => {
     setStoreView(view);
     if (view === "library" || view === "updates") renderLibrary();
     if (view === "points") loadPoints();
+    if (view === "settings") loadAccountSettings();
     closeStoreMenu();
     window.scrollTo({top:0,behavior:"smooth"});
   });
