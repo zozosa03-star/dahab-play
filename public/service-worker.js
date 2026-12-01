@@ -5,7 +5,7 @@ const APP_SHELL = [
   "/style.css?v=20261201-settings-3",
   "/prayer.css?v=20261201-prayer-1",
   "/prayer.js?v=20261201-prayer-1",
-  "/app.js?v=20261201-settings-2",
+  "/app.js?v=20261201-settings-3",
   "/developer.html",
   "/terms.html",
   "/privacy.html",
