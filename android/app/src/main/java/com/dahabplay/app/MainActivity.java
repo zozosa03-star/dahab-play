@@ -7,6 +7,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,6 +24,7 @@ import android.webkit.WebResourceRequest;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
+    private static final int REQUEST_ADHAN_AUDIO = 4102;
     private WebView webView;
 
     @Override
@@ -75,6 +79,34 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_ADHAN_AUDIO) return;
+        boolean saved = false;
+        if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            String type = getContentResolver().getType(uri);
+            if (type != null && type.startsWith("audio/")) {
+                File target = new File(getFilesDir(), "adhan_audio");
+                try (InputStream in = getContentResolver().openInputStream(uri); FileOutputStream out = new FileOutputStream(target)) {
+                    if (in != null) {
+                        byte[] buffer = new byte[8192]; int read; long total = 0;
+                        while ((read = in.read(buffer)) != -1) {
+                            total += read; if (total > 30L * 1024L * 1024L) throw new IllegalStateException("Audio file too large");
+                            out.write(buffer, 0, read);
+                        }
+                        saved = total > 0;
+                    }
+                } catch (Exception error) { target.delete(); }
+            }
+        }
+        if (webView != null) {
+            final boolean result = saved;
+            webView.post(() -> webView.evaluateJavascript("window.onNativeAdhanAudioSelected && window.onNativeAdhanAudioSelected(" + result + ")", null));
+        }
+    }
+
     public static class DahabBridge {
         private final MainActivity activity;
         private final Context context;
@@ -83,6 +115,20 @@ public class MainActivity extends Activity {
             this.context = activity.getApplicationContext();
         }
 
+        @JavascriptInterface
+        public void pickAdhanAudio() {
+            activity.runOnUiThread(() -> {
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("audio/*");
+                activity.startActivityForResult(pick, REQUEST_ADHAN_AUDIO);
+            });
+        }
+
+        @JavascriptInterface
+        public void setAdhanEnabled(boolean enabled) {
+            context.getSharedPreferences(PrayerScheduler.PREFS, Context.MODE_PRIVATE).edit().putBoolean("adhan_enabled", enabled).apply();
+        }
         @JavascriptInterface
         public void schedulePrayerAlarms(String json) {
             try {
