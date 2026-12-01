@@ -580,6 +580,41 @@ export default {
     }
 
 
+    if (url.pathname === "/api/account/library" && ["GET","POST","DELETE"].includes(request.method)) {
+      if (!env.DB) return json({ error: "database_unavailable", message: "قاعدة البيانات غير متاحة حالياً." }, 503);
+      if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لحفظ مكتبتك ومزامنتها." }, 401);
+
+      try {
+        if (request.method === "GET") {
+          const { results } = await env.DB.prepare(
+            "SELECT a.id,a.name,a.version,library.saved_at FROM user_library library JOIN apps a ON a.id=library.app_id WHERE library.uid=? AND a.status='approved' ORDER BY library.saved_at DESC"
+          ).bind(user.uid).all();
+          return json({ apps: results || [] });
+        }
+
+        if (request.method === "POST") {
+          let body;
+          try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+          const appId = cleanText(body?.app_id, 64);
+          if (!/^[0-9a-f-]{36}$/i.test(appId)) return json({ error: "invalid_app_id", message: "معرّف التطبيق غير صالح." }, 400);
+          const app = await env.DB.prepare("SELECT id FROM apps WHERE id=? AND status='approved' LIMIT 1").bind(appId).first();
+          if (!app) return json({ error: "app_not_found", message: "التطبيق غير متاح في المتجر حالياً." }, 404);
+          await env.DB.prepare("INSERT INTO user_library (uid,app_id) VALUES (?,?) ON CONFLICT(uid,app_id) DO NOTHING").bind(user.uid, appId).run();
+          return json({ ok: true, message: "تم حفظ التطبيق في مكتبتك." }, 201);
+        }
+
+        const appId = cleanText(url.searchParams.get("app_id"), 64);
+        if (!/^[0-9a-f-]{36}$/i.test(appId)) return json({ error: "invalid_app_id", message: "معرّف التطبيق غير صالح." }, 400);
+        await env.DB.prepare("DELETE FROM user_library WHERE uid=? AND app_id=?").bind(user.uid, appId).run();
+        return json({ ok: true, message: "تمت إزالة التطبيق من مكتبتك." });
+      } catch (error) {
+        console.error("Account library request failed:", String(error?.message || error).slice(0, 200));
+        return json({ error: "library_unavailable", message: "تعذرت مزامنة المكتبة حالياً. جرّب مرة ثانية." }, 500);
+      }
+    }
+
     if (url.pathname === "/api/points" && request.method === "GET") {
       const user = await currentUser(request, env);
       if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لعرض رصيد النقاط." }, 401);
