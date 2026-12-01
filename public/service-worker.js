@@ -1,11 +1,11 @@
-const CACHE_NAME = "dahab-play-shell-v47";
+const CACHE_NAME = "dahab-play-shell-v48";
 const APP_SHELL = [
   "/",
   "/index.html",
-  "/style.css?v=20261201-complete-home-1",
+  "/style.css?v=20261201-video-banner-2",
   "/prayer.css?v=20261201-prayer-1",
   "/prayer.js?v=20261201-prayer-1",
-  "/app.js?v=20261201-complete-home-1",
+  "/app.js?v=20261201-video-banner-2",
   "/developer.html",
   "/terms.html",
   "/privacy.html",
