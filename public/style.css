@@ -532,3 +532,40 @@ body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-
 .ad-fullscreen video{width:100%;height:100%;max-height:100%;object-fit:contain}
 .ad-fullscreen-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:2;background:#17140ddd;color:#fff;border:1px solid #d7b45e;border-radius:50%;width:44px;height:44px;font-size:24px}
 @media(max-width:480px){.banner-slot-large{min-height:205px;padding:8px}.main-ad-content,.main-ad-content .ad-video-wrap,.main-ad-content .ad-video-wrap video{min-height:180px}.download-shortcuts{gap:6px}.download-shortcut{grid-template-columns:38px 1fr;column-gap:6px;padding:7px 5px;min-height:88px}.wallet-icon{width:36px;height:36px;border-radius:10px}.download-shortcut strong{font-size:10px}.download-shortcut small,.wallet-card-hint{font-size:8px}.prayer-compact-line .prayer-clock{font-size:16px}.prayer-compact-line span,.prayer-compact-line strong{font-size:10px}.reserved-apps{padding:10px}.reserved-apps-grid{gap:6px}.reserved-app-slot{min-height:94px}}
+
+/* Compact app details dialog: actions directly below the app icon/title */
+#app-detail-dialog{
+  width:min(480px,calc(100% - 28px));
+  max-height:76dvh;
+  margin:5dvh auto auto;
+  padding:12px;
+  overflow-x:hidden;
+  overflow-y:auto;
+}
+.app-detail-content{gap:8px}
+.app-detail-heading{gap:10px;min-height:54px;grid-row:2}
+.app-detail-heading .app-icon{width:54px;height:54px;flex:0 0 54px;border-radius:13px}
+.app-detail-heading h2{font-size:17px;line-height:1.3}
+.app-detail-content>.dialog-close{grid-row:1;justify-self:start;padding:4px 9px;font-size:12px}
+#app-detail-download{display:contents}
+.detail-actions{grid-row:3;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+.detail-actions .download-btn,.detail-actions .detail-cancel-btn{
+  display:block!important;width:100%;min-width:0;margin:0!important;padding:8px 10px;
+  border-radius:9px;text-align:center;font:inherit;font-size:13px;font-weight:750;
+}
+.detail-actions .detail-cancel-btn{background:#fff;border:1px solid #d8dde3;color:#30343a}
+#app-detail-description{grid-row:4;margin:0;font-size:13px;line-height:1.65}
+#app-detail-download .source-note{grid-row:5;margin:0;padding:10px;border-radius:12px;font-size:12px;line-height:1.6}
+#app-detail-download .source-note h3{margin:0 0 5px;font-size:13px}
+#app-detail-download .source-note p{margin:5px 0}
+#app-detail-download>.link-note{grid-row:5;margin:0;font-size:11px;line-height:1.5}
+.app-detail-content>.rights-note{grid-row:6;padding:10px;border-radius:12px}
+#app-detail-version{grid-row:7;margin:0;font-size:11px}
+#app-detail-download .detail-save-btn{grid-row:8;margin:0;padding:8px;font-size:12px}
+@media(max-width:480px){
+  #app-detail-dialog{width:calc(100% - 24px);max-height:74dvh;margin:4dvh auto auto;padding:10px}
+  .app-detail-content{gap:7px}
+  .app-detail-heading .app-icon{width:48px;height:48px;flex-basis:48px}
+  .app-detail-heading h2{font-size:15px}
+  .detail-actions .download-btn,.detail-actions .detail-cancel-btn{padding:7px 8px;font-size:12px}
+}
