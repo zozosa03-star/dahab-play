@@ -22,7 +22,7 @@
 .app:hover{transform:translateY(-3px);border-color:#80652e;box-shadow:0 12px 28px #0005}
 .app-card-top{display:flex;align-items:center;gap:13px;min-height:68px}
 .app-icon{width:64px;height:64px;flex:0 0 64px;display:grid;place-items:center;overflow:hidden;border-radius:17px;background:linear-gradient(145deg,#44351c,#211e17);border:1px solid #67532d;color:var(--gold);font-size:27px;font-weight:800}
-.app-icon img{width:100%;height:100%;object-fit:cover}
+.app-icon img,.app-icon svg{width:100%;height:100%;object-fit:cover;display:block}
 .app-heading{min-width:0}
 .app-heading h3{margin:5px 0 0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
 .app-description{margin:0;min-height:50px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -506,10 +506,13 @@ body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-
 .main-ad-content .ad-sound-toggle{position:absolute;left:12px;bottom:12px;z-index:1;padding:8px 12px;background:#17140dcc;border:1px solid #d7b45e;color:#ffe5a0;border-radius:9px}
 #advertise-open{position:absolute;right:18px;bottom:18px;z-index:2;background:#d7ad4a;color:#19140a;border:0;font-weight:800}
 .download-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
-.download-shortcut{min-height:82px;display:grid;grid-template-columns:38px 1fr;grid-template-rows:auto auto auto;align-content:center;align-items:center;column-gap:8px;padding:9px;border:1px dashed #80652e;border-radius:13px;background:#1b1914}
-.download-mark{grid-row:1/4;width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:#322817;color:#f0c96b;font-size:19px;font-weight:900}
-.download-shortcut strong{font-size:12px;color:#f4d58c}.download-shortcut small{font-size:10px;color:#aaa18d}
-.download-shortcut .wallet-download-link{display:inline-block;margin-top:4px;padding:5px 4px;text-align:center;font-size:9px;text-decoration:none;border:1px solid #80652e;border-radius:7px;color:#f2d58e;background:#302615}.download-shortcut .wallet-download-link:focus-visible{outline:2px solid #f2d58e;outline-offset:2px}
+.download-shortcut{appearance:none;width:100%;min-height:96px;display:grid;grid-template-columns:54px 1fr;grid-template-rows:auto auto auto;align-content:center;align-items:center;column-gap:9px;padding:10px;text-align:right;font:inherit;border:1px solid #80652e;border-radius:13px;background:linear-gradient(145deg,#282216,#191711);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.download-shortcut:hover{transform:translateY(-2px);border-color:#e7b84f;box-shadow:0 8px 22px #0005}
+.wallet-icon{grid-row:1/4;width:50px;height:50px;display:grid;place-items:center;border-radius:14px;background:#322817;border:1px solid #6e5527;overflow:hidden}
+.wallet-icon svg{display:block;width:100%;height:100%}
+.download-shortcut strong{font-size:13px;color:#f4d58c}.download-shortcut small{font-size:10px;color:#aaa18d}
+.wallet-card-hint{font-size:10px;color:#e7b84f;margin-top:3px}
+.download-shortcut:focus-visible{outline:2px solid #f2d58e;outline-offset:3px}
 .prayer-center{padding:12px 14px;margin-top:0}
 .prayer-compact-meta{display:grid;gap:5px;padding:9px 12px;border:1px solid #554321;border-radius:11px;background:linear-gradient(110deg,#211d14,#171612)}
 .prayer-compact-line{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:25px}
@@ -528,4 +531,4 @@ body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-
 .ad-fullscreen[hidden]{display:none}
 .ad-fullscreen video{width:100%;height:100%;max-height:100%;object-fit:contain}
 .ad-fullscreen-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:2;background:#17140ddd;color:#fff;border:1px solid #d7b45e;border-radius:50%;width:44px;height:44px;font-size:24px}
-@media(max-width:480px){.banner-slot-large{min-height:205px;padding:8px}.main-ad-content,.main-ad-content .ad-video-wrap,.main-ad-content .ad-video-wrap video{min-height:180px}.download-shortcuts{gap:6px}.download-shortcut{grid-template-columns:28px 1fr;column-gap:5px;padding:6px 4px;min-height:76px}.download-mark{width:27px;height:27px;font-size:14px}.download-shortcut strong{font-size:10px}.download-shortcut small{font-size:8px}.download-shortcut .wallet-download-link{font-size:8px;padding:4px 2px}.prayer-compact-line .prayer-clock{font-size:16px}.prayer-compact-line span,.prayer-compact-line strong{font-size:10px}.reserved-apps{padding:10px}.reserved-apps-grid{gap:6px}.reserved-app-slot{min-height:94px}}
+@media(max-width:480px){.banner-slot-large{min-height:205px;padding:8px}.main-ad-content,.main-ad-content .ad-video-wrap,.main-ad-content .ad-video-wrap video{min-height:180px}.download-shortcuts{gap:6px}.download-shortcut{grid-template-columns:38px 1fr;column-gap:6px;padding:7px 5px;min-height:88px}.wallet-icon{width:36px;height:36px;border-radius:10px}.download-shortcut strong{font-size:10px}.download-shortcut small,.wallet-card-hint{font-size:8px}.prayer-compact-line .prayer-clock{font-size:16px}.prayer-compact-line span,.prayer-compact-line strong{font-size:10px}.reserved-apps{padding:10px}.reserved-apps-grid{gap:6px}.reserved-app-slot{min-height:94px}}
