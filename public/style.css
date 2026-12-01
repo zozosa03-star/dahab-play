@@ -493,3 +493,34 @@ body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-
   .prayer-clock-wrap{text-align:left}
   .prayer-times{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
+
+
+/* Complete storefront home: payment shortcuts, compact two-line clock, video ad and three reserved app cards */
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.banner-slot-large{position:relative;display:flex;align-items:stretch;justify-content:center;min-height:clamp(230px,38vw,430px);padding:14px;overflow:hidden;background:radial-gradient(ellipse at center,#292316,#151410 72%);border:1px solid #725827;border-radius:18px}
+.main-ad-content{width:100%;min-height:200px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px;color:#d8bd7d;text-align:center}
+.main-ad-content video,.main-ad-content img{display:block;width:100%;height:100%;max-height:390px;object-fit:contain;border-radius:12px;background:#090909}
+.main-ad-content a{display:block;width:100%;height:100%;color:inherit;text-decoration:none}
+.main-ad-content .ad-video-wrap{position:relative;width:100%;height:100%;min-height:200px}
+.main-ad-content .ad-video-wrap video{width:100%;height:100%;min-height:200px;max-height:390px;object-fit:contain}
+.main-ad-content .ad-sound-toggle{position:absolute;left:12px;bottom:12px;z-index:1;padding:8px 12px;background:#17140dcc;border:1px solid #d7b45e;color:#ffe5a0;border-radius:9px}
+#advertise-open{position:absolute;right:18px;bottom:18px;z-index:2;background:#d7ad4a;color:#19140a;border:0;font-weight:800}
+.payment-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.payment-placeholder{min-height:76px;display:grid;grid-template-columns:42px 1fr;grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:9px;padding:10px;border:1px dashed #80652e;border-radius:13px;background:#1b1914}
+.payment-mark{grid-row:1/3;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:#322817;color:#f0c96b;font-size:20px;font-weight:900}
+.payment-placeholder strong{font-size:13px;color:#f4d58c}.payment-placeholder small{font-size:10px;color:#aaa18d}
+.prayer-center{padding:12px 14px;margin-top:0}
+.prayer-compact-meta{display:grid;gap:5px;padding:9px 12px;border:1px solid #554321;border-radius:11px;background:linear-gradient(110deg,#211d14,#171612)}
+.prayer-compact-line{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:25px}
+.prayer-compact-line+.prayer-compact-line{border-top:1px solid #393022;padding-top:5px}
+.prayer-compact-line .prayer-clock{font-size:18px;line-height:1.2;color:#f3cd72;letter-spacing:.2px}
+.prayer-compact-line span,.prayer-compact-line strong{font-size:12px;color:#e5d8b9}
+.prayer-compact-line #prayer-timezone{font-size:10px;color:#a99d83}
+.reserved-apps{margin:16px 0 22px;padding:14px;border:1px solid #393225;border-radius:15px;background:#171612}
+.reserved-apps-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.reserved-apps-heading h2{margin:0;color:#e8c36c;font-size:16px}.reserved-apps-heading span{font-size:11px;color:#aaa18d}
+.reserved-apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.reserved-app-slot{min-width:0;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px 5px;text-align:center;border:1px dashed #69552f;border-radius:12px;background:#201d16}
+.reserved-app-slot>span{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#3b2d16;color:#f1cd76;font-size:11px;font-weight:800}
+.reserved-app-slot strong{font-size:11px;color:#e9d8ae}.reserved-app-slot small{font-size:9px;color:#9e9583}
+@media(max-width:480px){.banner-slot-large{min-height:205px;padding:8px}.main-ad-content,.main-ad-content .ad-video-wrap,.main-ad-content .ad-video-wrap video{min-height:180px}.payment-shortcuts{gap:6px}.payment-placeholder{grid-template-columns:30px 1fr;column-gap:6px;padding:7px 5px;min-height:68px}.payment-mark{width:29px;height:29px;font-size:15px}.payment-placeholder strong{font-size:10px}.payment-placeholder small{font-size:8px}.prayer-compact-line .prayer-clock{font-size:16px}.prayer-compact-line span,.prayer-compact-line strong{font-size:10px}.reserved-apps{padding:10px}.reserved-apps-grid{gap:6px}.reserved-app-slot{min-height:94px}}
