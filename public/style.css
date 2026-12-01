@@ -699,3 +699,43 @@ body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-
   #home-panel .prayer-center .prayer-compact-line strong{font-size:10px}
   .bottom-nav .view-button{font-size:11px;padding-inline:2px}
 }
+
+
+/* Keep live device-local clock and date in the storefront header; hide the prayer timetable UI while retaining adhan settings and alert logic. */
+.top-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.top-clock-strip{min-width:0;margin-inline-start:10px;padding-inline-start:12px;border-inline-start:1px solid #eadbb8}
+.top-clock-strip .prayer-compact-meta{display:flex;align-items:center;gap:12px;padding:0;border:0;background:transparent}
+.top-clock-strip .prayer-compact-line{display:flex;align-items:center;gap:7px;min-height:0;white-space:nowrap}
+.top-clock-strip .prayer-compact-line+.prayer-compact-line{border:0;padding:0}
+.top-clock-strip .prayer-compact-line .prayer-clock{font-size:clamp(16px,2vw,20px);font-weight:850;letter-spacing:0;color:#805a10;direction:ltr;font-variant-numeric:tabular-nums}
+.top-clock-strip #prayer-gregorian{font-size:11px;color:#625b4d}
+.top-clock-strip #prayer-hijri{display:none}
+.top-clock-strip #prayer-timezone{display:none}
+#prayer-center.prayer-settings-dock{margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit}
+#prayer-center .prayer-status,
+#prayer-center #prayer-next,
+#prayer-center #prayer-times{display:none!important}
+#prayer-center .prayer-settings{margin:0;padding:0;border:0}
+#prayer-center .prayer-settings summary{display:inline-block;padding:5px 2px;color:#98701b;font-size:11px}
+#prayer-center .prayer-settings-body{margin-top:7px;padding:12px;border:1px solid #eadbb8;border-radius:13px;background:#fff}
+@media(max-width:760px){
+ .top{grid-template-columns:1fr;gap:7px}
+ .top-brand{grid-column:1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
+ .top-brand .brand{grid-column:2;grid-row:1;font-size:18px;white-space:nowrap}
+ .top-brand .menu-toggle{grid-column:3;grid-row:1}
+ .top-clock-strip{grid-column:1/-1;grid-row:2;margin:0;padding:5px 2px 0;border:0;border-top:1px solid #f0eadf}
+ .top-clock-strip .prayer-compact-meta{justify-content:center;gap:10px}
+ .top-clock-strip .prayer-compact-line{gap:6px}
+ .top-clock-strip .prayer-compact-line .prayer-clock{font-size:17px}
+ .top-clock-strip #prayer-gregorian{font-size:10px}
+ .search-capsule{grid-column:1;grid-row:2}
+ .top-clock-strip+.search-capsule{grid-row:3}
+ .top-actions{grid-column:1;grid-row:4;display:none}
+ .category-tabs{top:106px}
+}
+@media(max-width:420px){
+ .top-clock-strip .prayer-compact-meta{gap:7px}
+ .top-clock-strip .prayer-compact-line{gap:4px}
+ .top-clock-strip .prayer-compact-line .prayer-clock{font-size:16px}
+ .top-clock-strip #prayer-gregorian{font-size:9px}
+}
