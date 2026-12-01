@@ -533,7 +533,7 @@ export default {
       const email = cleanText(body?.email, 254).toLowerCase();
       const newPassword = String(body?.new_password || "");
       if (currentPassword.length < 8 || currentPassword.length > 128 ||
-          displayName.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+          displayName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
           (newPassword && (newPassword.length < 8 || newPassword.length > 128))) {
         return json({ error: "invalid_settings", message: "تحقق من الاسم والبريد وكلمات المرور؛ كلمة المرور الجديدة يجب أن تكون 8 خانات على الأقل." }, 400);
       }
