@@ -49,11 +49,19 @@ async function loadApps() {
       "Services":"خدمات","Travel":"سفر","Sports":"رياضة"
     };
     const verifiedApps = (Array.isArray(data.apps) ? data.apps : [])
-      .filter(app => typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/"))
+      .filter(app => {
+        const internalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
+        let officialSource = false;
+        try {
+          const source = new URL(app.source_url || "");
+          officialSource = source.protocol === "https:" && Boolean(app.source_kind);
+        } catch {}
+        return internalApk || officialSource;
+      })
       .map(app => ({ ...app, category: aliases[app.category] || app.category || "أدوات" }))
       .filter(app => app.category === activeCategory);
     window.dahabCatalog = verifiedApps;
-    count.textContent = verifiedApps.length + " تطبيق موثّق";
+    count.textContent = verifiedApps.length + " تطبيق متاح";
     root.innerHTML = verifiedApps.length ? verifiedApps.map(app => {
       const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
       const initial = String(app.name || "ت").trim().charAt(0) || "ت";
@@ -66,7 +74,7 @@ async function loadApps() {
         developer:app.developer || "", package_name:app.package_name || "",
         icon_url:app.icon_url || "", rating:app.rating || "",
         review_count:app.review_count || 0, downloads:app.downloads || 0,
-        download_url:app.download_url || "", source_url:"", source_kind:"", source_label:""
+        download_url:app.download_url || "", source_url:app.source_url || "", source_kind:app.source_kind || "", source_label:app.source_label || "", license:app.license || ""
       }));
       return '<article class="app app-open-card" role="button" tabindex="0" data-open-app="' + payload +
         '" aria-label="تفاصيل ' + escapeHtml(app.name || "التطبيق") + '">' +
@@ -214,7 +222,7 @@ async function openAppDetails(app) {
   document.querySelector("#app-detail-title").textContent = app.name || "تطبيق";
   document.querySelector("#app-detail-category").textContent = app.category || "أخرى";
   document.querySelector("#app-detail-description").textContent = app.description || "لا يوجد شرح متاح حالياً.";
-  document.querySelector("#app-detail-version").textContent = "الإصدار: " + (app.version || "غير محدد");
+  document.querySelector("#app-detail-version").textContent = "الإصدار: " + (app.version || "غير محدد") + (app.license ? " · الترخيص: " + app.license : "");
   const developer = document.querySelector("#app-detail-developer");
   if (developer) developer.textContent = "المطوّر: " + (app.developer || "غير محدد");
   const icon = document.querySelector("#app-detail-icon");
