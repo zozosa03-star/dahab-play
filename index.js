@@ -485,6 +485,48 @@ export default {
       return json({ ok: true, service: "Dahab Play API", version: "0.3.0" });
     }
 
+
+    if (url.pathname === "/api/fdroid/search" && request.method === "GET") {
+      const query = cleanText(url.searchParams.get("q"), 80);
+      if (query.length < 2) return json({ apps: [] });
+      try {
+        // F-Droid documents this search API for displaying repository metadata only.
+        // APK downloads are never inferred from this API; users are sent to the signed official app page.
+        const upstream = await fetch("https://search.f-droid.org/api/search_apps?q=" + encodeURIComponent(query), {
+          headers: { "accept": "application/json" },
+          cf: { cacheTtl: 300, cacheEverything: true }
+        });
+        if (!upstream.ok) return json({ error: "fdroid_unavailable", apps: [] }, 502);
+        const payload = await upstream.json();
+        const rows = Array.isArray(payload) ? payload :
+          Array.isArray(payload?.apps) ? payload.apps :
+          Array.isArray(payload?.results) ? payload.results : [];
+        const apps = rows.slice(0, 20).map(item => {
+          const packageName = String(item.packageName || item.package_name || item.package || "");
+          if (!/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/.test(packageName)) return null;
+          const nameValue = item.name || item.localized?.en-US?.name || item.localized?.en?.name || packageName;
+          const summaryValue = item.summary || item.description || item.localized?.en-US?.summary || "";
+          const iconValue = item.icon || item.iconUrl || item.icon_url || "";
+          const iconUrl = typeof iconValue === "string" && /^https:\/\//i.test(iconValue) ? iconValue : "";
+          return {
+            name: cleanText(typeof nameValue === "string" ? nameValue : packageName, 100),
+            package_name: packageName,
+            description: cleanText(typeof summaryValue === "string" ? summaryValue : "", 500),
+            version: cleanText(item.versionName || item.version || "", 40),
+            icon_url: iconUrl,
+            category: "F-Droid",
+            developer: cleanText(item.authorName || item.author || "", 100),
+            source_url: "https://f-droid.org/packages/" + encodeURIComponent(packageName) + "/",
+            source_kind: "fdroid",
+            source_label: "صفحة التطبيق الرسمية في F-Droid"
+          };
+        }).filter(Boolean);
+        return json({ apps });
+      } catch {
+        return json({ error: "fdroid_unavailable", apps: [] }, 502);
+      }
+    }
+
     if (url.pathname === "/api/categories" && request.method === "GET") {
       try {
         const { results } = await env.DB.prepare(
@@ -501,7 +543,7 @@ export default {
         const q = cleanText(url.searchParams.get("q"), 80);
         const category = cleanText(url.searchParams.get("category"), 60);
         const { results } = await env.DB.prepare(
-          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND (?='' OR a.name LIKE '%' || ? || '%' OR a.description LIKE '%' || ? || '%') GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 100"
+          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND (?='' OR a.name LIKE '%' || ? || '%' OR a.description LIKE '%' || ? || '%') GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 300"
         ).bind(category, category, category, q, q, q).all();
         return json({ apps: results || [] });
       } catch {
