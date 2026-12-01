@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="دهب بلاي">
   <meta name="description" content="دهب بلاي متجر تطبيقات مستقل بواجهة عربية وتنزيلات APK موثوقة.">
   <title>دهب بلاي | Dahab Play</title>
-  <link rel="stylesheet" href="/style.css?v=20261201-ad-layout-1">
+  <link rel="stylesheet" href="/style.css?v=20261201-video-banner-3">
   <link rel="stylesheet" href="/prayer.css?v=20261201-prayer-1">
 </head>
 <body>
@@ -30,9 +30,10 @@
   </form>
 </dialog>
 <main>
-<section id="home-panel" class="view-panel home-panel"><section class="banner-slot banner-slot-large" id="banner-top" aria-label="مساحة الإعلان الرئيسية"><span>مساحة الإعلان الرئيسية</span><button id="advertise-open" type="button">اطلب إعلانك</button></section><section id="prayer-center" class="prayer-center" aria-labelledby="prayer-title">
-  <div class="prayer-heading"><div><span class="prayer-kicker">وقتُك مع الصلاة</span><h2 id="prayer-title">الساعة ومواقيت الصلاة</h2></div><div class="prayer-clock-wrap"><strong id="prayer-clock" class="prayer-clock">--:--:--</strong><span id="prayer-timezone">جارٍ تحديد التوقيت المحلي</span></div></div>
-  <div class="prayer-date-row"><span id="prayer-gregorian">--</span><strong id="prayer-hijri">التاريخ الهجري يظهر هنا</strong></div>
+<section id="home-panel" class="view-panel home-panel"><section class="banner-slot banner-slot-large" id="banner-top" aria-label="مساحة الإعلان الرئيسية"><div id="main-ad-content" class="main-ad-content"><span>مساحة الإعلان الرئيسية</span></div><button id="advertise-open" type="button">اطلب إعلانك</button></section>
+<section class="download-shortcuts" aria-label="تنزيل تطبيقات المحافظ"><article class="download-shortcut"><span class="download-mark">ش</span><strong>شام كاش</strong><small>الموقع الرسمي</small><a class="wallet-download-link" href="https://shamcash.sy/ar" rel="noopener noreferrer">تنزيل التطبيق</a></article><article class="download-shortcut"><span class="download-mark">س</span><strong>سيريتل كاش</strong><small>موقع سيريتل الرسمي</small><a class="wallet-download-link" href="https://www.syriatel.sy/services/syriatel-cash" rel="noopener noreferrer">تنزيل التطبيق</a></article><article class="download-shortcut"><span class="download-mark">م</span><strong>MTN كاش</strong><small>موقع كاش موبايل الرسمي</small><a class="wallet-download-link" href="https://cash.mtnsyr.com/" rel="noopener noreferrer">تنزيل التطبيق</a></article></section>
+<section id="prayer-center" class="prayer-center" aria-labelledby="prayer-title">
+  <h2 id="prayer-title" class="visually-hidden">الساعة والتاريخ ومواقيت الصلاة</h2><div class="prayer-compact-meta"><div class="prayer-compact-line"><strong id="prayer-clock" class="prayer-clock">--:--:--</strong><span id="prayer-gregorian">--</span></div><div class="prayer-compact-line"><strong id="prayer-hijri">التاريخ الهجري يظهر هنا</strong><span id="prayer-timezone">التوقيت المحلي</span></div></div>
   <p id="prayer-status" class="prayer-status" role="status" aria-live="polite">أدخل مدينتك أو حدّد موقعك لعرض مواقيت الصلاة بدقة.</p>
   <div id="prayer-next" class="prayer-next" hidden><span>الصلاة القادمة</span><strong id="prayer-next-name">—</strong><b id="prayer-countdown">—</b></div>
   <div id="prayer-times" class="prayer-times" aria-live="polite"><div class="prayer-time-card"><span>الفجر</span><strong>—:—</strong></div><div class="prayer-time-card"><span>الظهر</span><strong>—:—</strong></div><div class="prayer-time-card"><span>العصر</span><strong>—:—</strong></div><div class="prayer-time-card"><span>المغرب</span><strong>—:—</strong></div><div class="prayer-time-card"><span>العشاء</span><strong>—:—</strong></div></div>
@@ -40,6 +41,7 @@
   <div class="prayer-controls"><label class="prayer-check"><input id="prayer-notifications" type="checkbox"> تنبيهات عند دخول وقت الصلاة</label><div class="prayer-individual-alerts" aria-label="اختيار الصلوات التي تريد تنبيهها"><label><input type="checkbox" data-prayer-alert="Fajr" checked> الفجر</label><label><input type="checkbox" data-prayer-alert="Dhuhr" checked> الظهر</label><label><input type="checkbox" data-prayer-alert="Asr" checked> العصر</label><label><input type="checkbox" data-prayer-alert="Maghrib" checked> المغرب</label><label><input type="checkbox" data-prayer-alert="Isha" checked> العشاء</label></div><label class="prayer-check"><input id="prayer-adhan-enabled" type="checkbox"> تشغيل صوت الأذان عند توفره</label><label class="prayer-audio-label">صوت الأذان <select id="prayer-adhan-voice"><option value="mishary" selected>مشاري العفاسي (الصوت الافتراضي)</option></select></label><label class="prayer-audio-label">إضافة ملف أذان مرخّص من جهازك <input id="prayer-adhan-file" type="file" accept="audio/*"></label><audio id="prayer-adhan-audio" preload="none"></audio>
   </div><p class="prayer-note">ملاحظة: التنبيه من المتصفح يعمل أثناء تشغيل دهب بلاي وبعد السماح بالإشعارات. التنبيه والأذان عند إغلاق التطبيق بالكامل يحتاجان نسخة أندرويد أصلية وخدمة تنبيهات خلفية؛ نجهّزها كمرحلة مستقلة. ملف صوت مشاري يحتاج توفير نسخة مرخّصة قبل تضمينه افتراضياً.</p></div></details>
 </section>
+<section class="reserved-apps" aria-label="مساحات التطبيقات المميزة"><div class="reserved-apps-heading"><h2>تطبيقات مميزة</h2><span>مساحات جاهزة للإضافة</span></div><div class="reserved-apps-grid"><article class="reserved-app-slot"><span>01</span><strong>مساحة التطبيق الأول</strong><small>سيُضاف التطبيق لاحقاً</small></article><article class="reserved-app-slot"><span>02</span><strong>مساحة التطبيق الثاني</strong><small>سيُضاف التطبيق لاحقاً</small></article><article class="reserved-app-slot"><span>03</span><strong>مساحة التطبيق الثالث</strong><small>سيُضاف التطبيق لاحقاً</small></article></div></section>
 </section>
 <section id="catalog-panel" class="view-panel catalog-panel" hidden><div class="section-head"><h2 id="current-category-title">تطبيقات التواصل</h2><span id="count">اختر تصنيفاً</span></div><section id="apps" class="apps"><article class="empty">اختر تصنيفاً لعرض التطبيقات الموثقة.</article></section><section id="fdroid-section" class="fdroid-section" hidden><div class="section-head"><h2>نتائج F-Droid المجانية</h2><span>المصدر الرسمي</span></div><div id="fdroid-apps" class="apps"></div><p class="link-note">هذه بيانات للعرض من واجهة بحث F-Droid. زر التثبيت يفتح صفحة التطبيق الرسمية؛ لا يتم تنزيل APK من واجهة البحث.</p></section></section>
 <section id="library-panel" class="view-panel" hidden><div class="section-head"><h2>مكتبتي</h2><span id="library-count">0 تطبيق</span></div><p class="panel-note">تُحفظ التطبيقات في حسابك لتظهر معك عند تسجيل الدخول من أي جهاز.</p><p id="library-status" class="panel-note" role="status" aria-live="polite"></p><div id="library-apps" class="apps"><article class="empty">لم تحفظ أي تطبيق بعد.</article></div></section>
@@ -157,10 +159,8 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {}));
   }
 </script>
-<script>
-(async()=>{try{const r=await fetch("/api/ads",{credentials:"omit"});if(!r.ok)return;const d=await r.json();const slots=[document.getElementById("banner-top"),document.getElementById("banner-bottom")].filter(Boolean);for(const [i,ad] of (d.ads||[]).slice(0,slots.length).entries()){const slot=slots[i];slot.replaceChildren();const frame=document.createElement("iframe");frame.title=ad.title||"إعلان";frame.setAttribute("sandbox","allow-scripts allow-forms allow-popups");frame.setAttribute("referrerpolicy","no-referrer");frame.loading="lazy";frame.style.cssText="display:block;width:100%;min-height:280px;border:0;border-radius:16px;background:transparent";frame.srcdoc=ad.html_code;slot.append(frame)}}catch{} })();
-</script>
+<!-- Cloud banner is rendered safely by app.js inside #main-ad-content. -->
 
 <script src="/prayer.js?v=20261201-prayer-1"></script>
-<script src="/app.js?v=20261201-settings-3"></script>
+<script src="/app.js?v=20261201-video-banner-2"></script>
 </body></html>
