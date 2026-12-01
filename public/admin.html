@@ -27,7 +27,7 @@
 </nav>
 <section class="view panel" id="view-apps"><div class="topline"><h2>إدارة التطبيقات</h2><select id="app-filter" style="max-width:220px"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المنشورة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option><option value="all">كل التطبيقات</option></select></div><div id="apps-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-upload" hidden>
-<h2>استيراد جماعي للتطبيقات الموثوقة</h2><p class="note">تعرض القائمة التطبيقات ذات تراخيص البرمجيات الحرة المعروفة، دون متتبعات أو ميزات غير حرة، وبحجم لا يتجاوز 100 ميغابايت. اختر التطبيقات ثم اسحب ملفات APK؛ كل ملف يُنشر تلقائياً فقط بعد مطابقة SHA-256 والحجم.</p><div class="actions"><button type="button" id="load-2113-catalog">تحميل قائمة التطبيقات الموثوقة</button><button type="button" id="select-all-2113">تحديد الكل</button><button type="button" class="primary" id="bulk-import-2113">سحب المحدد ونشره</button></div><div id="2113-catalog-status" class="status" aria-live="polite"></div><div id="2113-catalog-list" class="item">اضغط «تحميل قائمة التطبيقات الموثوقة» لعرض التطبيقات.</div><hr>
+<h2>استيراد جماعي للتطبيقات الموثوقة</h2><p class="note">بعد دخول المالك، يفحص المتجر قائمة 2113 تلقائياً ويسحب التطبيقات الجديدة المطابقة لشروط الترخيص وعدم وجود متتبعات أو ميزات غير حرة وحد 100 ميغابايت. لا يحتاج كل تطبيق إلى اختيار يدوي؛ لا يُنشر إلا بعد مطابقة الحجم وSHA-256.</p><div class="actions"><button type="button" id="load-2113-catalog">تحميل قائمة التطبيقات الموثوقة</button><button type="button" id="select-all-2113">تحديد الكل</button><button type="button" class="primary" id="bulk-import-2113">سحب المحدد ونشره</button></div><div id="2113-catalog-status" class="status" aria-live="polite"></div><div id="2113-catalog-list" class="item">اضغط «تحميل قائمة التطبيقات الموثوقة» لعرض التطبيقات.</div><hr>
 <h2>استيراد تطبيق موثّق من 2113 Apps</h2><p class="note">اكتب اسم الحزمة كما يظهر في 2113. سيتم سحب ملف APK الأصلي، ومقارنة الحجم وSHA-256 مع بيانات المنصة، ثم حفظه في سحابة دهب بلاي ونشره إذا نجح التحقق.</p><form id="owner-import-2113"><div class="form-grid"><label class="field wide">اسم الحزمة<input name="package_name" required maxlength="160" placeholder="app.accrescent.client"></label></div><button class="primary" type="submit" id="owner-import-2113-submit">سحب APK والتحقق والنشر</button></form><hr>
 <h2>رفع تطبيق APK إلى دهب بلاي</h2><p class="note">ارفع ملف APK تملك حق توزيعه. سيُحفظ في التخزين السحابي ويُنشر مباشرة بعد نجاح الحفظ. فحص الامتداد وترويسة ZIP لا يُعد فحصاً أمنياً أو كشفاً للبرمجيات الخبيثة.</p>
 <form id="owner-upload"><div class="form-grid">
@@ -58,8 +58,8 @@ const $=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"']/g,c=>
 const loginPanel=$("#login-panel"),tools=$("#owner-tools"),statusEl=$("#status");
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذّر تنفيذ الطلب");return d}
 function msg(s){statusEl.textContent=s}
-async function checkSession(){try{const d=await api("/api/auth/session");if(d.user?.role==="owner"){loginPanel.hidden=true;tools.hidden=false;await loadOverview();await loadApps();await loadTrustedCatalog()}else{loginPanel.hidden=false;tools.hidden=true}}catch{loginPanel.hidden=false;tools.hidden=true}}
-$("#login-form").addEventListener("submit",async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget));$("#login-status").textContent="جارٍ التحقق...";try{const d=await api("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(d.user?.role!=="owner")throw Error("هذا الحساب ليس حساب مالك.");e.currentTarget.reset();await checkSession()}catch(err){$("#login-status").textContent=err.message}});
+async function checkSession(){try{const d=await api("/api/auth/session");if(d.user?.role==="owner"){loginPanel.hidden=true;tools.hidden=false;await loadOverview();await loadApps();await loadTrustedCatalog();await autoImportTrustedCatalog()}else{loginPanel.hidden=false;tools.hidden=true}}catch{loginPanel.hidden=false;tools.hidden=true}}
+$("#login-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const b=Object.fromEntries(new FormData(form));const submit=form.querySelector('button[type="submit"]');submit.disabled=true;$("#login-status").textContent="جارٍ التحقق...";try{const d=await api("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(d.user?.role!=="owner")throw Error("هذا الحساب ليس حساب مالك.");form.reset();$("#login-status").textContent="تم تسجيل الدخول؛ جارٍ فتح لوحة الإدارة...";await checkSession()}catch(err){$("#login-status").textContent=err.message}finally{submit.disabled=false}});
 $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{location.reload()}});
 async function loadOverview(){try{const d=await api("/api/owner/overview");const s=d.stats||{};const cards=[["كل التطبيقات",s.apps],["بانتظار المراجعة",s.pending_apps],["التحديثات المعلقة",s.pending_updates],["طلبات الإعلان",s.pending_ads],["الحسابات",s.users],["إجمالي الزيارات",s.total_visits],["زوار اليوم",s.today_visitors],["زوار آخر 7 أيام",s.week_visitors],["الزوار الفريدون",s.unique_visitors],["المتواجدون الآن",s.active_now]];$("#stats").innerHTML=cards.map(x=>'<div class="stat"><span>'+esc(x[0])+'</span><b>'+Number(x[1]||0).toLocaleString("ar")+'</b></div>').join("");if(s.tracking_ready===false)msg("إحصائيات الزوار غير متاحة حالياً؛ بقية لوحة الإدارة تعمل بشكل مستقل.");if(Array.isArray(d.warnings)&&d.warnings.length)msg("تنبيه قاعدة البيانات: "+d.warnings.join("، "))}catch(e){msg(e.message)}}
 async function loadApps(){const box=$("#apps-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/apps?status="+encodeURIComponent($("#app-filter").value));const a=d.apps||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.name)+'</strong><p>'+esc(x.description)+'</p><div class="meta">القسم: '+esc(x.category)+' · الإصدار: '+esc(x.version)+' · الحزمة: '+esc(x.package_name)+'<br>معرّف المطوّر: '+esc(x.developer_uid)+' · التنزيلات: '+Number(x.downloads||0)+'<br>الحالة: '+esc(x.status)+' · '+esc(x.created_at)+'</div><div class="actions">'+(x.status==="pending_review"?'<button class="primary" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="approved">موافقة ونشر</button><button class="danger" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button>':'')+(x.status==="approved"?'<button class="danger" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="suspended">إيقاف النشر</button>':'')+(x.status==="suspended"?'<button class="primary" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="approved">إعادة النشر</button>':'')+'</div></article>').join(""):"لا توجد تطبيقات بهذه الحالة."}catch(e){box.textContent=e.message}}
@@ -79,6 +79,28 @@ async function loadTrustedCatalog(){
   $("#bulk-import-2113").disabled=!trusted2113Catalog.length;
  }catch(e){trusted2113Catalog=[];box.textContent=e.message;status.textContent="تعذر تحميل قائمة 2113؛ أعد المحاولة بعد إصلاح الاتصال أو صلاحية المالك."}
  finally{button.disabled=false}
+}
+let autoImportStarted=false;
+async function autoImportTrustedCatalog(){
+ if(autoImportStarted)return;
+ autoImportStarted=true;
+ const status=$("#2113-catalog-status");
+ const packages=trusted2113Catalog.map(a=>a.package_name).filter(Boolean);
+ if(!packages.length){status.textContent="السحب التلقائي: لا توجد تطبيقات جديدة مؤهلة حالياً.";return}
+ let imported=0,existing=0,failed=0;
+ for(let i=0;i<packages.length;i++){
+  const pkg=packages[i];
+  status.textContent="السحب التلقائي بعد دخول المالك: "+(i+1)+" من "+packages.length+" — "+pkg;
+  try{
+   await api("/api/owner/apps/import-2113",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:pkg})});
+   imported++;
+  }catch(e){
+   if(/موجود مسبقاً|already exists|409/i.test(e.message))existing++;
+   else failed++;
+  }
+ }
+ status.textContent="اكتمل السحب التلقائي: تمت إضافة "+imported+" تطبيق، موجود مسبقاً "+existing+"، تعذّر "+failed+". سيتم فحص التطبيقات الجديدة عند دخول المالك مرة أخرى.";
+ if(imported){$("#app-filter").value="approved";await loadOverview();await loadApps()}
 }
 $("#load-2113-catalog").addEventListener("click",loadTrustedCatalog);
 $("#select-all-2113").addEventListener("click",async()=>{
