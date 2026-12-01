@@ -37,6 +37,15 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) manager.notify(key.hashCode(), notification.build());
 
+        boolean adhanEnabled = context.getSharedPreferences(PrayerScheduler.PREFS, Context.MODE_PRIVATE)
+            .getBoolean("adhan_enabled", false);
+        java.io.File audio = new java.io.File(context.getFilesDir(), "adhan_audio");
+        if (adhanEnabled && audio.isFile() && audio.length() > 0) {
+            Intent playback = new Intent(context, AdhanPlaybackService.class);
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(playback);
+            else context.startService(playback);
+        }
+
         PrayerScheduler.scheduleNext(context, key, label, hour, minute);
     }
 
