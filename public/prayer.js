@@ -67,7 +67,6 @@
     catch { return {}; }
   }
   function saveSettings() {
-    const old = savedSettings();
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       city: cityInput?.value.trim() || "",
       country: countryInput?.value.trim() || "",
@@ -77,6 +76,18 @@
       voice: "mishary",
       coords: locationCoords
     }));
+    syncNativePrayerAlarms();
+  }
+  function syncNativePrayerAlarms() {
+    if (!currentTimings || typeof window.DahabNative?.schedulePrayerAlarms !== "function") return;
+    const settings = savedSettings();
+    const enabled = {};
+    for (const [key] of names) {
+      const individual = settings.prayerAlerts?.[key];
+      enabled[key] = !!settings.notifications && (individual === undefined || !!individual);
+    }
+    try { window.DahabNative.schedulePrayerAlarms(JSON.stringify({ timings: currentTimings, enabled })); }
+    catch { setStatus("تعذر مزامنة تنبيهات أندرويد. افتح التطبيق مجدداً وحاول.", true); }
   }
   function setStatus(message, error = false) {
     if (!status) return;
@@ -91,6 +102,7 @@
       (cleanTime(timings[key]) || "—:—") + '</strong></div>'
     ).join("");
     updateNextPrayer();
+    syncNativePrayerAlarms();
   }
   function updateNextPrayer() {
     if (!currentTimings || !nextRoot) return;
