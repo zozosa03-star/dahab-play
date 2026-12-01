@@ -835,3 +835,56 @@ advertiseForm?.addEventListener("submit", async event => {
     advertiseSubmit.disabled = false;
   }
 });
+
+
+// Load the active owner-managed banner ad from the same cloud API used by the store.
+(function initCloudBannerAd(){
+  const root=document.querySelector("#main-ad-content");
+  if(!root)return;
+  const allowedTags=new Set(["DIV","SPAN","P","STRONG","SMALL","VIDEO","SOURCE","IMG","A","BR"]);
+  function safeUrl(value){
+    try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin)?u.href:"";}catch{return "";}
+  }
+  function cleanNode(node){
+    if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent||"");
+    if(node.nodeType!==Node.ELEMENT_NODE||!allowedTags.has(node.tagName))return document.createDocumentFragment();
+    const el=document.createElement(node.tagName.toLowerCase());
+    if(node.tagName==="VIDEO"){
+      el.controls=true;el.autoplay=true;el.muted=true;el.loop=true;el.playsInline=true;el.preload="metadata";el.setAttribute("aria-label","إعلان فيديو");el.className="cloud-ad-video";
+    }
+    if(node.tagName==="IMG"){
+      const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();
+      el.src=src;el.alt=(node.getAttribute("alt")||"إعلان").slice(0,120);el.loading="eager";
+    }
+    if(node.tagName==="SOURCE"){
+      const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();
+      el.src=src;const type=node.getAttribute("type")||"";if(/^video\/(mp4|webm|ogg)$/i.test(type))el.type=type;
+    }
+    if(node.tagName==="A"){
+      const href=safeUrl(node.getAttribute("href")||"");if(!href)return document.createDocumentFragment();
+      el.href=href;el.target="_blank";el.rel="noopener noreferrer sponsored";
+    }
+    for(const child of node.childNodes)el.append(cleanNode(child));
+    return el;
+  }
+  async function load(){
+    try{
+      const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});
+      if(!response.ok)return;
+      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads[0]:null;
+      if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
+      const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
+      const fragment=document.createDocumentFragment();
+      for(const child of parsed.body.childNodes)fragment.append(cleanNode(child));
+      if(!fragment.childNodes.length)return;
+      root.replaceChildren(fragment);root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
+      root.querySelectorAll("video").forEach(video=>{
+        const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
+        const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
+        video.play().catch(()=>{});
+      });
+    }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
+  }
+  load();
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
+})();
