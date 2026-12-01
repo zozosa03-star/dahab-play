@@ -47,7 +47,16 @@
 <section id="updates-panel" class="view-panel" hidden><div class="section-head"><h2>تحديثات التطبيقات</h2></div><p class="panel-note">سنقارن إصدارات التطبيقات التي حفظتها في مكتبتك. فحص التطبيقات المثبتة فعلياً على الهاتف يحتاج تطبيق دهب بلاي المرافق لنظام أندرويد وإذن منك.</p><div id="updates-apps" class="apps"><article class="empty">لا توجد تحديثات محفوظة حالياً.</article></div></section>
 <section id="points-panel" class="view-panel" hidden><div class="section-head"><h2>نقاط دهب</h2></div><p id="points-balance" class="points-balance">سجّل الدخول لعرض رصيدك.</p><div id="points-history" class="points-history"></div><p class="panel-note">تُضاف نقطتان بعد اكتمال تنزيل ملف APK حتى النهاية. إلغاء التنزيل أو فشله لا يمنح نقاطاً.</p></section>
 <section id="settings-panel" class="view-panel" hidden>
-  <div class="section-head"><h2>إعدادات الحساب</h2><span>حسابك وأمانك</span></div>
+  <div class="section-head"><h2>إعدادات التطبيق والحساب</h2><span>تحكّم بتجربة دهب بلاي</span></div>
+  <div class="settings-card">
+    <h3>المظهر والعرض</h3>
+    <label class="settings-field">حجم النص
+      <select id="settings-font-size"><option value="normal">عادي</option><option value="large">كبير</option><option value="larger">كبير جداً</option></select>
+    </label>
+    <label class="settings-toggle"><input id="settings-reduce-motion" type="checkbox"> تقليل الحركة والمؤثرات</label>
+    <button id="settings-reset-display" type="button">استعادة إعدادات العرض الافتراضية</button>
+    <p id="settings-display-status" class="panel-note" role="status" aria-live="polite">تُحفظ هذه الخيارات على هذا الجهاز.</p>
+  </div>
   <div class="settings-card">
     <h3>بيانات الحساب</h3>
     <p id="settings-status" class="panel-note" role="status" aria-live="polite">جارٍ تحميل بيانات الحساب…</p>
@@ -68,9 +77,10 @@
     </form>
   </div>
   <div class="settings-card">
-    <h3>الإشعارات</h3>
-    <label class="settings-toggle"><input id="settings-notifications" type="checkbox"> تفعيل تنبيهات المتجر داخل الموقع</label>
-    <p class="panel-note">هذا الخيار يحفظ تفضيلك داخل المتصفح. إشعارات الهاتف حتى عند إغلاق التطبيق تحتاج نسخة أندرويد مخصصة.</p>
+    <h3>إشعارات الجهاز</h3>
+    <p id="settings-notification-status" class="panel-note" role="status" aria-live="polite">يمكنك اختبار سماح المتصفح بإظهار الإشعارات.</p>
+    <button id="settings-test-notification" type="button">تفعيل الإذن وإرسال إشعار تجريبي</button>
+    <p class="panel-note">هذا اختبار لإذن الإشعارات على جهازك، وليس اشتراكاً بتنبيهات أخبار المتجر. تنبيهات الصلاة تُضبط من قسم مواقيت الصلاة.</p>
   </div>
   <div class="settings-card">
     <h3>الجلسة</h3>
