@@ -413,3 +413,83 @@ footer{padding:28px 16px calc(28px + env(safe-area-inset-bottom));line-height:2}
 body[data-store-font="large"]{font-size:18px}
 body[data-store-font="larger"]{font-size:20px}
 body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-motion *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+
+
+/* Main advertisement stays prominent; prayer information is a compact strip below it */
+.banner-slot-large{
+  min-height:clamp(250px,32vw,340px);
+  margin:0;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:stretch;
+  gap:10px;
+  border:1px solid #d9c28d;
+  border-radius:18px;
+  background:linear-gradient(135deg,#fffdf8,#f8f0dc);
+  overflow:hidden;
+}
+.banner-slot-large iframe{
+  display:block;
+  width:100%;
+  height:clamp(220px,30vw,320px)!important;
+  min-height:220px!important;
+  border:0;
+  border-radius:12px;
+  background:#fff;
+}
+.banner-slot-large>span{font-size:14px;font-weight:800;color:#805a10}
+.banner-slot-large>button{align-self:center}
+.prayer-center{
+  margin:0 0 12px;
+  padding:12px 14px;
+  border:1px solid #e6d5ad;
+  border-radius:16px;
+  background:linear-gradient(115deg,#fffdf7,#fff8e9);
+  color:#292821;
+  box-shadow:0 5px 18px #34250b08;
+}
+.prayer-heading{align-items:center;gap:10px}
+.prayer-kicker{font-size:10px;color:#8a6416}
+.prayer-heading h2{margin:2px 0 0;font-size:15px;color:#6f5013}
+.prayer-clock{font-size:clamp(22px,4vw,29px);color:#805a10}
+.prayer-clock-wrap span,.prayer-date-row{font-size:10px;color:#777064}
+.prayer-date-row{margin:8px 0;padding:7px 0;border-color:#eee3cb}
+.prayer-date-row strong{color:#805a10}
+.prayer-next{margin:7px 0;padding:8px 11px;background:#fff4d9;border-color:#e2c985}
+.prayer-next span{color:#806326;font-size:11px}
+.prayer-next strong{color:#6f5013;font-size:13px}
+.prayer-next b{color:#805a10;font-size:15px}
+.prayer-times{gap:6px;margin:8px 0}
+.prayer-time-card{gap:4px;padding:7px 3px;border-color:#eadfca;background:#fff;border-radius:10px}
+.prayer-time-card span{font-size:10px;color:#777064}
+.prayer-time-card strong{font-size:14px;color:#805a10}
+.prayer-status{min-height:0;margin:6px 0 2px;color:#716b5e;font-size:10px}
+.prayer-status.is-error{color:#a33b2e}
+.prayer-settings{margin-top:8px;border-top:1px solid #eee3cb;padding-top:7px}
+.prayer-settings summary{cursor:pointer;color:#805a10;font-size:11px;font-weight:750;list-style-position:inside}
+.prayer-settings-body{padding-top:10px}
+.prayer-location label,.prayer-audio-label{color:#5e594e}
+.prayer-location input,.prayer-audio-label input,.prayer-audio-label select{background:#fff;color:#252525;border-color:#ded3bc}
+.prayer-location button{color:#805a10;border-color:#d8bd7d;background:#fffaf0}
+.prayer-controls{border-color:#eee3cb}
+.prayer-check,.prayer-individual-alerts label{color:#4f4a40}
+.prayer-individual-alerts{background:#fff;border-color:#e8dcc1}
+.prayer-note{background:#f8f3e8;color:#6d6658}
+@media(max-width:600px){
+  .banner-slot-large{min-height:230px;padding:10px}
+  .banner-slot-large iframe{height:220px!important;min-height:220px!important}
+  .prayer-center{padding:10px}
+  .prayer-heading h2{font-size:14px}
+  .prayer-times{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .prayer-time-card{padding:7px 2px}
+  .prayer-time-card span{font-size:9px}
+  .prayer-time-card strong{font-size:12px}
+  .prayer-date-row{flex-direction:row}
+}
+@media(max-width:380px){
+  .prayer-heading{display:flex}
+  .prayer-clock-wrap{text-align:left}
+  .prayer-times{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
