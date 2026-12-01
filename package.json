@@ -16,7 +16,9 @@
     "db:updates:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0003_app_updates.sql",
     "db:updates:local": "wrangler d1 execute dahab-play --local --file=./migrations/0003_app_updates.sql",
     "db:support:local": "wrangler d1 execute dahab-play --local --file=./migrations/0004_support_messages.sql",
-    "db:support:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0004_support_messages.sql"
+    "db:support:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0004_support_messages.sql",
+    "db:library:local": "wrangler d1 execute dahab-play --local --file=./migrations/0008_user_library.sql",
+    "db:library:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0008_user_library.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
