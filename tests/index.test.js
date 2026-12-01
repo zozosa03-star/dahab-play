@@ -251,3 +251,56 @@ test("developer upload signs requests to the private Tigris bucket", async () =>
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("account library requires an authenticated user", async () => {
+  const response = await worker.fetch(request("/api/account/library"), { DB: {} });
+  assert.equal(response.status, 401);
+});
+
+test("account library saves, lists, and removes only approved apps for the signed-in user", async () => {
+  const token = "test-library-session";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+  const appId = "11111111-1111-4111-8111-111111111111";
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => {
+              if (sql.includes("FROM auth_sessions")) return { uid: "library-user", role: "user", status: "active" };
+              if (sql.includes("FROM apps")) return { id: appId };
+              return null;
+            },
+            all: async () => ({ results: [{ id: appId, name: "Saved App", version: "2.0", saved_at: "2026-12-01 12:00:00" }] }),
+            run: async () => { statements.push({ sql, values }); return { success: true }; }
+          };
+        }
+      };
+    }
+  };
+  const headers = { cookie: "dahab_session=" + token, origin: "https://dahab-play.test" };
+  const save = await worker.fetch(request("/api/account/library", {
+    method: "POST", headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ app_id: appId })
+  }), { DB });
+  assert.equal(save.status, 201);
+  assert.match(statements[0].sql, /INSERT INTO user_library/);
+  assert.equal(statements[0].values[0], "library-user");
+  assert.equal(statements[0].values[1], appId);
+
+  const list = await worker.fetch(request("/api/account/library", { headers }), { DB });
+  assert.equal(list.status, 200);
+  const listed = await list.json();
+  assert.equal(listed.apps[0].id, appId);
+  assert.equal(listed.apps[0].name, "Saved App");
+
+  const remove = await worker.fetch(request("/api/account/library?app_id=" + appId, {
+    method: "DELETE", headers
+  }), { DB });
+  assert.equal(remove.status, 200);
+  assert.match(statements[1].sql, /DELETE FROM user_library WHERE uid=\? AND app_id=\?/);
+  assert.deepEqual(statements[1].values, ["library-user", appId]);
+});
