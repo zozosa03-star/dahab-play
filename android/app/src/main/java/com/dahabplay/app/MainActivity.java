@@ -99,7 +99,9 @@ public class MainActivity extends Activity {
         });
         webView.addJavascriptInterface(new DahabBridge(this), "DahabNative");
         setContentView(webView);
-        webView.loadUrl("https://dahab-play.zozosa03.workers.dev/");
+        if (state == null || webView.restoreState(state) == null) {
+            webView.loadUrl("https://dahab-play.zozosa03.workers.dev/");
+        }
         requestNotificationPermission();
         requestExactAlarmPermissionIfNeeded();
     }
@@ -253,6 +255,12 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        if (webView != null) webView.saveState(outState);
+        super.onSaveInstanceState(outState);
     }
 
     @Override
