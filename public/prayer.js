@@ -178,6 +178,12 @@
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 });
   }
   async function enableNotifications() {
+    if (typeof window.DahabNative?.schedulePrayerAlarms === "function") {
+      try { window.DahabNative.requestPrayerPermissions(); } catch { }
+      setStatus("طلبنا أذونات إشعارات ومواعيد الصلاة من أندرويد. وافق عليها من نافذة الهاتف.");
+      saveSettings();
+      return;
+    }
     if (!("Notification" in window)) {
       notificationToggle.checked = false;
       setStatus("هذا المتصفح لا يدعم إشعارات النظام.", true);
@@ -242,7 +248,8 @@
   const settings = savedSettings();
   if (settings.city) cityInput.value = settings.city;
   if (settings.country) countryInput.value = settings.country;
-  notificationToggle.checked = !!settings.notifications && ("Notification" in window) && Notification.permission === "granted";
+  const nativeAndroid = typeof window.DahabNative?.schedulePrayerAlarms === "function";
+  notificationToggle.checked = !!settings.notifications && (nativeAndroid || (("Notification" in window) && Notification.permission === "granted"));
   adhanToggle.checked = !!settings.adhanEnabled;
   document.querySelectorAll("[data-prayer-alert]").forEach(input => {
     const saved = settings.prayerAlerts?.[input.dataset.prayerAlert];
