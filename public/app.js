@@ -446,11 +446,57 @@ document.querySelector("#settings-password-form")?.addEventListener("submit", as
   } catch (error) { status.textContent = error.message || "حدث خطأ أثناء التحديث."; }
   finally { button.disabled = false; }
 });
-const notificationToggle = document.querySelector("#settings-notifications");
-if (notificationToggle) {
-  notificationToggle.checked = localStorage.getItem("dahab_store_notifications") !== "off";
-  notificationToggle.addEventListener("change", () => localStorage.setItem("dahab_store_notifications", notificationToggle.checked ? "on" : "off"));
+const STORE_DISPLAY_KEY = "dahab_store_display_v1";
+function applyStoreDisplaySettings(settings = {}) {
+  const fontSize = ["normal", "large", "larger"].includes(settings.fontSize) ? settings.fontSize : "normal";
+  document.body.dataset.storeFont = fontSize;
+  document.body.classList.toggle("store-reduce-motion", !!settings.reduceMotion);
+  const fontControl = document.querySelector("#settings-font-size");
+  const motionControl = document.querySelector("#settings-reduce-motion");
+  if (fontControl) fontControl.value = fontSize;
+  if (motionControl) motionControl.checked = !!settings.reduceMotion;
 }
+function readStoreDisplaySettings() {
+  try { return JSON.parse(localStorage.getItem(STORE_DISPLAY_KEY) || "{}"); }
+  catch { return {}; }
+}
+function saveStoreDisplaySettings() {
+  const settings = {
+    fontSize: document.querySelector("#settings-font-size")?.value || "normal",
+    reduceMotion: !!document.querySelector("#settings-reduce-motion")?.checked
+  };
+  try { localStorage.setItem(STORE_DISPLAY_KEY, JSON.stringify(settings)); } catch {}
+  applyStoreDisplaySettings(settings);
+  const status = document.querySelector("#settings-display-status");
+  if (status) status.textContent = "تم حفظ إعدادات العرض على هذا الجهاز.";
+}
+applyStoreDisplaySettings(readStoreDisplaySettings());
+document.querySelector("#settings-font-size")?.addEventListener("change", saveStoreDisplaySettings);
+document.querySelector("#settings-reduce-motion")?.addEventListener("change", saveStoreDisplaySettings);
+document.querySelector("#settings-reset-display")?.addEventListener("click", () => {
+  try { localStorage.removeItem(STORE_DISPLAY_KEY); } catch {}
+  applyStoreDisplaySettings({});
+  const status = document.querySelector("#settings-display-status");
+  if (status) status.textContent = "تمت استعادة إعدادات العرض الافتراضية.";
+});
+document.querySelector("#settings-test-notification")?.addEventListener("click", async () => {
+  const status = document.querySelector("#settings-notification-status");
+  const button = document.querySelector("#settings-test-notification");
+  if (!("Notification" in window)) {
+    status.textContent = "هذا المتصفح لا يدعم إشعارات النظام.";
+    return;
+  }
+  button.disabled = true;
+  try {
+    let permission = Notification.permission;
+    if (permission === "default") permission = await Notification.requestPermission();
+    if (permission !== "granted") throw new Error("لم تسمح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح أو الهاتف.");
+    new Notification("دهب بلاي", { body: "الإشعارات تعمل على هذا الجهاز.", icon: "/icon.svg", tag: "dahab-settings-test" });
+    status.textContent = "نجح الاختبار؛ الجهاز سمح بعرض الإشعارات.";
+  } catch (error) {
+    status.textContent = error.message || "تعذر إرسال الإشعار التجريبي.";
+  } finally { button.disabled = false; }
+});
 document.querySelector("#settings-logout")?.addEventListener("click", async () => {
   const button = document.querySelector("#settings-logout");
   button.disabled = true;
