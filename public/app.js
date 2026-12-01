@@ -18,6 +18,10 @@ function syncCategoryUI() {
 
 if (year) year.textContent = new Date().getFullYear();
 
+if (location.pathname === "/" || location.pathname === "/index.html") {
+  fetch("/api/visit", { method: "POST", credentials: "same-origin", keepalive: true }).catch(() => {});
+}
+
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
