@@ -165,8 +165,8 @@ async function authRoute(request, env, url) {
   try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
   const email = cleanText(body?.email, 254).toLowerCase();
   const password = String(body?.password || "");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 128) {
-    return json({ error: "invalid_credentials", message: "أدخل بريداً صحيحاً وكلمة مرور من 12 إلى 128 خانة." }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || password.length > 128) {
+    return json({ error: "invalid_credentials", message: "أدخل بريداً صحيحاً وكلمة مرور من 8 إلى 128 خانة." }, 400);
   }
   try {
     let uid;
