@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlarmManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -15,6 +16,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
 
 import org.json.JSONObject;
 
@@ -28,7 +30,18 @@ public class MainActivity extends Activity {
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setGeolocationEnabled(true);
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if ("https".equalsIgnoreCase(uri.getScheme()) &&
+                    "dahab-play.zozosa03.workers.dev".equalsIgnoreCase(uri.getHost())) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (ActivityNotFoundException ignored) { }
+                return true;
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
@@ -63,8 +76,12 @@ public class MainActivity extends Activity {
     }
 
     public static class DahabBridge {
+        private final MainActivity activity;
         private final Context context;
-        DahabBridge(Context context) { this.context = context.getApplicationContext(); }
+        DahabBridge(MainActivity activity) {
+            this.activity = activity;
+            this.context = activity.getApplicationContext();
+        }
 
         @JavascriptInterface
         public void schedulePrayerAlarms(String json) {
@@ -75,15 +92,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void requestPrayerPermissions() {
+            activity.runOnUiThread(() -> {
+                activity.requestNotificationPermission();
+                activity.requestExactAlarmPermissionIfNeeded();
+            });
+        }
+
+        @JavascriptInterface
         public void openAlarmPermissionSettings() {
-            if (Build.VERSION.SDK_INT >= 31) {
-                try {
-                    Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        Uri.parse("package:" + context.getPackageName()));
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    context.startActivity(intent);
-                } catch (Exception ignored) { }
-            }
+            activity.runOnUiThread(activity::requestExactAlarmPermissionIfNeeded);
         }
     }
 
