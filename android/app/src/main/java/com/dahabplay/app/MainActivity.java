@@ -22,6 +22,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
 import android.webkit.ValueCallback;
 
 import org.json.JSONObject;
@@ -43,10 +44,16 @@ public class MainActivity extends Activity {
         cookieManager.setAcceptCookie(true);
         webView = new WebView(this);
         webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         webView.getSettings().setGeolocationEnabled(true);
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                CookieManager.getInstance().flush();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -99,7 +106,9 @@ public class MainActivity extends Activity {
         });
         webView.addJavascriptInterface(new DahabBridge(this), "DahabNative");
         setContentView(webView);
-        webView.loadUrl("https://dahab-play.zozosa03.workers.dev/");
+        if (state == null || webView.restoreState(state) == null) {
+            webView.loadUrl("https://dahab-play.zozosa03.workers.dev/");
+        }
         requestNotificationPermission();
         requestExactAlarmPermissionIfNeeded();
     }
@@ -253,6 +262,12 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        if (webView != null) webView.saveState(outState);
+        super.onSaveInstanceState(outState);
     }
 
     @Override
