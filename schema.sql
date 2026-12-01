@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS apps (
   version TEXT,
   package_name TEXT,
   object_key TEXT,
+  source_url TEXT,
+  source_kind TEXT,
+  source_label TEXT,
+  license TEXT,
   status TEXT NOT NULL DEFAULT 'pending_review'
     CHECK(status IN ('draft','pending_review','approved','rejected','suspended')),
   downloads INTEGER NOT NULL DEFAULT 0,
