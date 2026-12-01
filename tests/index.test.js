@@ -92,7 +92,7 @@ test("developer upload stores a valid APK as pending review", async () => {
     APP_FILES
   });
   assert.equal(response.status, 201);
-  assert.match(storedKey, /^apps\/[0-9a-f-]+\.apk$/i);
+    assert.match(storedKey, /^apps\/[0-9a-f-]+\.apk$/i);
   const body = await response.json();
   assert.equal(body.app.status, "pending_review");
 });
@@ -372,7 +372,7 @@ test("owner 2113 importer verifies the APK hash before storing and publishing", 
       AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB, APP_FILES
     });
     assert.equal(response.status, 201);
-    assert.match(storedKey, /^apps\\/[0-9a-f-]+\\.apk$/i);
+    assert.match(storedKey, /^apps\/[0-9a-f-]+\.apk$/i);
     assert.ok(statements.some(item => /INSERT INTO apps/.test(item.sql) && item.sql.includes("'2113'")));
     const body = await response.json();
     assert.equal(body.app.package_name, app.package);
