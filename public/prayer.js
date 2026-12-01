@@ -79,6 +79,9 @@
     syncNativePrayerAlarms();
   }
   function syncNativePrayerAlarms() {
+    if (typeof window.DahabNative?.setAdhanEnabled === "function") {
+      try { window.DahabNative.setAdhanEnabled(!!adhanToggle?.checked); } catch { }
+    }
     if (!currentTimings || typeof window.DahabNative?.schedulePrayerAlarms !== "function") return;
     const settings = savedSettings();
     const enabled = {};
@@ -237,6 +240,20 @@
   document.querySelectorAll("[data-prayer-alert]").forEach(input => input.addEventListener("change", saveSettings));
   cityInput?.addEventListener("change", saveSettings);
   countryInput?.addEventListener("change", saveSettings);
+  fileInput?.addEventListener("click", event => {
+    if (typeof window.DahabNative?.pickAdhanAudio === "function") {
+      event.preventDefault();
+      try { window.DahabNative.pickAdhanAudio(); }
+      catch { setStatus("تعذر فتح اختيار ملف الأذان من الهاتف.", true); }
+    }
+  });
+  window.onNativeAdhanAudioSelected = saved => {
+    if (saved) {
+      setStatus("تم حفظ ملف الأذان على الهاتف. سيعمل عند الصلاة حتى لو أغلقت التطبيق.");
+    } else {
+      setStatus("لم يتم اختيار ملف صوتي صالح أو أن حجمه أكبر من 30 ميغابايت.", true);
+    }
+  };
   fileInput?.addEventListener("change", () => {
     const file = fileInput.files?.[0];
     if (!file) return;
