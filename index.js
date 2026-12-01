@@ -1051,6 +1051,36 @@ export default {
         } catch { return json({ error: "database_error" }, 500); }
       }
 
+      if (url.pathname === "/api/owner/apps/2113-catalog" && request.method === "GET") {
+        try {
+          const response = await fetch("https://raw.githubusercontent.com/2113apps/verified-android-apps/main/apps.json", { headers: { accept: "application/json" } });
+          if (!response.ok) throw new Error("catalog_unavailable");
+          const catalog = await response.json();
+          const allowedLicense = /^(Apache-2\.0|MIT|GPL-[0-9.]+(?:-only|-or-later)?|AGPL-[0-9.]+(?:-only|-or-later)?|LGPL-[0-9.]+(?:-only|-or-later)?|MPL-2\.0|BSD-[0-9]-Clause|ISC|Unlicense|CC0-1\.0|EPL-[0-9.]+|Artistic-2\.0)$/i;
+          const apps = (Array.isArray(catalog?.apps) ? catalog.apps : []).filter(app => {
+            let page;
+            try { page = new URL(String(app?.page || "")); } catch { return false; }
+            return app && typeof app.package === "string" && PACKAGE_NAME.test(app.package) &&
+              typeof app.name === "string" && typeof app.version === "string" &&
+              allowedLicense.test(String(app.license || "")) &&
+              Array.isArray(app.trackers) && app.trackers.length === 0 &&
+              Array.isArray(app.antiFeatures) && app.antiFeatures.length === 0 &&
+              Array.isArray(app.signers) && app.signers.length > 0 &&
+              Number.isSafeInteger(Number(app.size)) && Number(app.size) >= 4 && Number(app.size) <= MAX_APK_BYTES &&
+              page.protocol === "https:" && page.hostname === "h5.2113.net" &&
+              /^\/apps\/[a-z0-9-]+\.html$/i.test(page.pathname);
+          }).map(app => ({
+            name: cleanText(app.name, 80), package_name: app.package,
+            version: cleanText(app.version, 40), license: cleanText(app.license, 80),
+            category: cleanText(app.category, 80), size: Number(app.size),
+            source: cleanText(app.source, 32), signed_by: cleanText(app.signedBy, 32)
+          }));
+          return json({ apps, count: apps.length, policy: "open-source-license-no-trackers-no-antifeatures" });
+        } catch {
+          return json({ error: "catalog_unavailable", message: "تعذر تحميل قائمة التطبيقات المطابقة لشروط النشر التلقائي." }, 502);
+        }
+      }
+
       if (url.pathname === "/api/owner/apps/import-2113" && request.method === "POST") {
         return import2113App(request, env, uid);
       }
