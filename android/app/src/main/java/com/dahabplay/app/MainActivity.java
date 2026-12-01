@@ -21,16 +21,19 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.ValueCallback;
 
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_ADHAN_AUDIO = 4102;
     private static final int REQUEST_LOCATION_PERMISSION = 4103;
+    private static final int REQUEST_FILE_CHOOSER = 4104;
     private GeolocationPermissions.Callback pendingLocationCallback;
     private String pendingLocationOrigin;
     private boolean permissionDialogVisible;
     private WebView webView;
+    private ValueCallback<Uri[]> pendingFileChooserCallback;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -53,6 +56,23 @@ public class MainActivity extends Activity {
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                if (pendingFileChooserCallback != null) {
+                    pendingFileChooserCallback.onReceiveValue(null);
+                }
+                pendingFileChooserCallback = filePathCallback;
+                try {
+                    Intent chooserIntent = fileChooserParams.createIntent();
+                    startActivityForResult(chooserIntent, REQUEST_FILE_CHOOSER);
+                    return true;
+                } catch (ActivityNotFoundException error) {
+                    pendingFileChooserCallback = null;
+                    filePathCallback.onReceiveValue(null);
+                    return false;
+                }
+            }
+
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 if (Build.VERSION.SDK_INT < 23 ||
@@ -149,6 +169,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_FILE_CHOOSER) {
+            if (pendingFileChooserCallback != null) {
+                Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                pendingFileChooserCallback.onReceiveValue(results);
+                pendingFileChooserCallback = null;
+            }
+            return;
+        }
         if (requestCode != REQUEST_ADHAN_AUDIO) return;
         boolean saved = false;
         if (resultCode == RESULT_OK && data != null && data.getData() != null) {
@@ -226,6 +254,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (pendingFileChooserCallback != null) {
+            pendingFileChooserCallback.onReceiveValue(null);
+            pendingFileChooserCallback = null;
+        }
         if (webView != null) webView.destroy();
         super.onDestroy();
     }
