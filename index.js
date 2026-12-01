@@ -378,7 +378,7 @@ async function submitDeveloperUpdate(request, env, appId) {
   }
 }
 
-async function downloadApprovedApp(appId, env) {
+async function downloadApprovedApp(appId, request, env) {
   if (!/^[0-9a-f-]{36}$/i.test(appId)) return json({ error: "not_found" }, 404);
   const storage = getAppFiles(env);
   if (!env.DB || !storage?.get) return json({ error: "storage_unavailable" }, 503);
@@ -396,17 +396,38 @@ async function downloadApprovedApp(appId, env) {
   try { object = await storage.get(app.object_key); } catch {}
   if (!object?.body) return json({ error: "file_not_found" }, 404);
 
-  try {
-    await env.DB.prepare("UPDATE apps SET downloads=downloads+1 WHERE id=? AND status='approved'").bind(appId).run();
-  } catch {
-    // A successful file delivery should not be blocked by a download-counter failure.
-  }
+  const user = await currentUser(request, env);
+  const reader = object.body.getReader();
+  const completedBody = new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          // Count and award points only after the complete response body has been consumed.
+          try { await env.DB.prepare("UPDATE apps SET downloads=downloads+1 WHERE id=? AND status='approved'").bind(appId).run(); } catch {}
+          if (user?.uid) {
+            try {
+              await env.DB.prepare(
+                "INSERT INTO points_ledger (id,uid,delta,reason,reference_id) VALUES (?,?,2,'successful_app_download',?)"
+              ).bind(crypto.randomUUID(), user.uid, appId).run();
+            } catch {}
+          }
+          controller.close();
+          return;
+        }
+        controller.enqueue(value);
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    cancel(reason) { return reader.cancel(reason); }
+  });
   const safeName = String(app.name || "application").replace(/[^\p{L}\p{N}._-]/gu, "_").slice(0, 80) || "application";
-  return new Response(object.body, {
+  return new Response(completedBody, {
     headers: {
       "content-type": "application/vnd.android.package-archive",
       "content-disposition": `attachment; filename="${safeName}.apk"`,
-      "cache-control": "public, max-age=3600",
+      "cache-control": "private, no-store",
       "x-content-type-options": "nosniff"
     }
   });
@@ -527,6 +548,21 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/points" && request.method === "GET") {
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لعرض رصيد النقاط." }, 401);
+      try {
+        const [balance, history] = await Promise.all([
+          env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE uid=?").bind(user.uid).first(),
+          env.DB.prepare("SELECT delta,reason,reference_id,created_at FROM points_ledger WHERE uid=? ORDER BY created_at DESC LIMIT 30").bind(user.uid).all()
+        ]);
+        return json({ balance: Number(balance?.balance || 0), history: history.results || [] });
+      } catch {
+        return json({ error: "points_unavailable", message: "تعذر تحميل النقاط حالياً." }, 500);
+      }
+    }
+
     if (url.pathname === "/api/categories" && request.method === "GET") {
       try {
         const { results } = await env.DB.prepare(
@@ -601,7 +637,7 @@ export default {
 
     const downloadMatch = url.pathname.match(/^\/api\/apps\/([^/]+)\/download$/);
     if (downloadMatch && request.method === "GET") {
-      return downloadApprovedApp(downloadMatch[1], env);
+      return downloadApprovedApp(downloadMatch[1], request, env);
     }
 
     if (url.pathname === "/api/advertising/inquiries" && request.method === "POST") {
