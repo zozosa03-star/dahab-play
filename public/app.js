@@ -232,13 +232,19 @@ async function openAppDetails(app) {
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
+  const isDirectApk = app.direct_apk === true && typeof app.download_url === "string";
   let externalSource = "";
   try {
     const parsedSource = new URL(app.source_url || "");
-    if (parsedSource.protocol === "https:") externalSource = parsedSource.href;
+    if (parsedSource.protocol === "https:" || (parsedSource.protocol === "http:" && parsedSource.hostname === "app.syriatel.sy")) externalSource = parsedSource.href;
   } catch {}
   const cancelAction = '<button type="button" class="detail-cancel-btn" data-detail-cancel>إلغاء</button>';
-  if (hasInternalApk) {
+  if (isDirectApk) {
+    const directNote = app.wallet_kind === "syriatel"
+      ? "هذا تنزيل تطبيق أقرب إليك من رابط سيريتل المعتمد؛ خدمة سيريتل كاش موجودة داخله وليست تطبيقاً مستقلاً. بعد تنزيل APK وافق على التثبيت من Android."
+      : "هذا رابط ملف APK مباشر منشور من قناة MTN الرسمية، من دون المرور بصفحة تعريفية. بعد اكتمال التنزيل وافق على التثبيت من Android.";
+    download.innerHTML = '<section class="source-note"><h3>تنزيل مباشر من المصدر الرسمي</h3><p>' + escapeHtml(directNote) + '</p></section><div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" href="' + escapeHtml(app.download_url) + '" target="_blank" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div>';
+  } else if (hasInternalApk) {
     download.innerHTML = '<p class="link-note">ملف APK متاح من دهب بلاي. بعد التنزيل، يعرض Android خطوة التثبيت وموافقتك.</p><div class="detail-actions"><a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تثبيت</a>' + cancelAction + '</div>';
   } else if (externalSource) {
     const sourceLabel = escapeHtml(app.source_label || "المصدر الخارجي");
@@ -294,6 +300,36 @@ async function openAppDetails(app) {
   }
   if (!appDetailDialog.open) appDetailDialog.showModal();
 }
+const walletApps = {
+  sham: {
+    wallet_kind:"sham", name:"شام كاش", category:"محافظ إلكترونية",
+    description:"محفظة إلكترونية لإدارة المدفوعات والخدمات المالية. للوصول إلى التنزيل الصحيح نفتح الموقع الرسمي لشام كاش حتى لا نوزّع ملف APK غير موثّق أو نسخة قديمة.",
+    developer:"شام كاش", source_url:"https://shamcash.sy/ar", source_kind:"official_web",
+    source_label:"الموقع الرسمي لشام كاش"
+  },
+  syriatel: {
+    wallet_kind:"syriatel", name:"سيريتل كاش", category:"محافظ إلكترونية",
+    description:"خدمة الدفع والتحويل الإلكتروني من سيريتل. الخدمة تعمل عبر تطبيق «أقرب إليك» أو الرمز *3040#، وليست تطبيقاً مستقلاً باسم سيريتل كاش.",
+    developer:"سيريتل", direct_apk:true, download_url:"http://app.syriatel.sy/a/AAE",
+    source_url:"http://app.syriatel.sy/a/AAE", source_kind:"direct_apk",
+    source_label:"رابط سيريتل المعتمد لتطبيق أقرب إليك"
+  },
+  mtn: {
+    wallet_kind:"mtn", name:"MTN كاش", category:"محافظ إلكترونية",
+    description:"تطبيق كاش موبايل من MTN للدفع الإلكتروني وإدارة المحفظة. رابط APK المباشر منشور من قناة MTN الرسمية.",
+    developer:"MTN Syria", direct_apk:true,
+    download_url:"https://mtnsyr.com/Sites/CMS//Files//34551536-5549-457a-af57-9b71317fde1f//CashMobile2022.apk",
+    source_url:"https://mtnsyr.com/Sites/CMS//Files//34551536-5549-457a-af57-9b71317fde1f//CashMobile2022.apk",
+    source_kind:"direct_apk", source_label:"ملف APK المباشر من MTN"
+  }
+};
+document.querySelector(".download-shortcuts")?.addEventListener("click", event => {
+  const trigger = event.target.closest("[data-wallet-app]");
+  if (!trigger) return;
+  const app = walletApps[trigger.dataset.walletApp];
+  if (app) openAppDetails(app);
+});
+
 root?.addEventListener("click", event => {
   const trigger = event.target.closest("[data-open-app]");
   if (!trigger) return;
@@ -841,14 +877,40 @@ advertiseForm?.addEventListener("submit", async event => {
 (function initCloudBannerAd(){
   const root=document.querySelector("#main-ad-content");
   if(!root)return;
-  const allowedTags=new Set(["DIV","SPAN","P","STRONG","SMALL","VIDEO","SOURCE","IMG","A","BR"]);
+  const allowedTags=new Set(["DIV","SPAN","P","STRONG","SMALL","VIDEO","SOURCE","IMG","A","BR","H1","H2","H3","BUTTON","UL","OL","LI","STYLE"]);
+  const safeCssProperties=new Set(["color","background","background-color","border","border-color","border-radius","padding","padding-top","padding-right","padding-bottom","padding-left","margin","margin-top","margin-bottom","width","max-width","min-width","height","max-height","min-height","display","flex","flex-direction","align-items","justify-content","gap","font-size","font-weight","text-align","text-decoration","line-height","object-fit","aspect-ratio","animation","animation-name","animation-duration","animation-delay","animation-iteration-count","animation-direction","animation-timing-function","transform","opacity","box-shadow","overflow","white-space","letter-spacing"]);
+  function safeDeclarations(value){
+    return String(value||"").split(";").map(part=>{const i=part.indexOf(":");if(i<1)return "";const prop=part.slice(0,i).trim().toLowerCase();const val=part.slice(i+1).trim();if(!safeCssProperties.has(prop)||!val||/url\s*\(|expression|javascript:|@import|behavior|binding/i.test(val)||/[{}<>]/.test(val))return "";return prop+":"+val;}).filter(Boolean).join(";");
+  }
+  function safeStyleSheet(value){
+    let css=String(value||"");
+    if(/url\s*\(|expression|javascript:|@import|behavior|binding/i.test(css))return "";
+    const keyframes=[];
+    css=css.replace(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/gi,(all,name,body)=>{
+      const frames=body.replace(/([^{}]+)\{([^{}]*)\}/g,(rule,declarations)=>{const clean=safeDeclarations(declarations);return clean?rule.trim()+"{"+clean+"}":"";});
+      if(frames)keyframes.push("@keyframes "+name+"{"+frames+"}");
+      return "";
+    });
+    const rules=[];
+    css.replace(/([^{}]+)\{([^{}]*)\}/g,(all,selector,declarations)=>{
+      const sel=selector.trim();
+      if(!/^(?:\.[\w-]+|(?:div|span|p|img|video|a|strong|small|button|li))(?:\s*(?:>|\s)\s*(?:\.[\w-]+|(?:div|span|p|img|video|a|strong|small|button|li)))*(?::hover|:active)?$/i.test(sel))return all;
+      const clean=safeDeclarations(declarations);
+      if(clean)rules.push("#main-ad-content "+sel+"{"+clean+"}");
+      return all;
+    });
+    return keyframes.concat(rules).join("\\n");
+  }
   function safeUrl(value){
-    try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin)?u.href:"";}catch{return "";}
+    try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin||(u.protocol==="http:"&&u.hostname==="app.syriatel.sy"))?u.href:"";}catch{return "";}
   }
   function cleanNode(node){
     if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent||"");
     if(node.nodeType!==Node.ELEMENT_NODE||!allowedTags.has(node.tagName))return document.createDocumentFragment();
+    if(node.tagName==="STYLE"){const safe=safeStyleSheet(node.textContent||"");if(!safe)return document.createDocumentFragment();const style=document.createElement("style");style.textContent=safe;return style;}
     const el=document.createElement(node.tagName.toLowerCase());
+    const inlineStyle=safeDeclarations(node.getAttribute("style")||"");if(inlineStyle)el.setAttribute("style",inlineStyle);
+    const classes=(node.getAttribute("class")||"").split(/\s+/).filter(name=>/^[\w-]{1,60}$/.test(name)).join(" ");if(classes)el.className=classes;
     if(node.tagName==="VIDEO"){
       el.controls=true;el.autoplay=true;el.muted=true;el.loop=true;el.playsInline=true;el.preload="metadata";el.setAttribute("aria-label","إعلان فيديو");el.className="cloud-ad-video";
     }
