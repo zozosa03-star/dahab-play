@@ -67,7 +67,6 @@
     catch { return {}; }
   }
   function saveSettings() {
-    const old = savedSettings();
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       city: cityInput?.value.trim() || "",
       country: countryInput?.value.trim() || "",
@@ -77,6 +76,21 @@
       voice: "mishary",
       coords: locationCoords
     }));
+    syncNativePrayerAlarms();
+  }
+  function syncNativePrayerAlarms() {
+    if (typeof window.DahabNative?.setAdhanEnabled === "function") {
+      try { window.DahabNative.setAdhanEnabled(!!adhanToggle?.checked); } catch { }
+    }
+    if (!currentTimings || typeof window.DahabNative?.schedulePrayerAlarms !== "function") return;
+    const settings = savedSettings();
+    const enabled = {};
+    for (const [key] of names) {
+      const individual = settings.prayerAlerts?.[key];
+      enabled[key] = !!settings.notifications && (individual === undefined || !!individual);
+    }
+    try { window.DahabNative.schedulePrayerAlarms(JSON.stringify({ timings: currentTimings, enabled })); }
+    catch { setStatus("تعذر مزامنة تنبيهات أندرويد. افتح التطبيق مجدداً وحاول.", true); }
   }
   function setStatus(message, error = false) {
     if (!status) return;
@@ -91,6 +105,7 @@
       (cleanTime(timings[key]) || "—:—") + '</strong></div>'
     ).join("");
     updateNextPrayer();
+    syncNativePrayerAlarms();
   }
   function updateNextPrayer() {
     if (!currentTimings || !nextRoot) return;
@@ -166,6 +181,12 @@
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 });
   }
   async function enableNotifications() {
+    if (typeof window.DahabNative?.schedulePrayerAlarms === "function") {
+      try { window.DahabNative.requestPrayerPermissions(); } catch { }
+      setStatus("طلبنا أذونات إشعارات ومواعيد الصلاة من أندرويد. وافق عليها من نافذة الهاتف.");
+      saveSettings();
+      return;
+    }
     if (!("Notification" in window)) {
       notificationToggle.checked = false;
       setStatus("هذا المتصفح لا يدعم إشعارات النظام.", true);
@@ -219,6 +240,20 @@
   document.querySelectorAll("[data-prayer-alert]").forEach(input => input.addEventListener("change", saveSettings));
   cityInput?.addEventListener("change", saveSettings);
   countryInput?.addEventListener("change", saveSettings);
+  fileInput?.addEventListener("click", event => {
+    if (typeof window.DahabNative?.pickAdhanAudio === "function") {
+      event.preventDefault();
+      try { window.DahabNative.pickAdhanAudio(); }
+      catch { setStatus("تعذر فتح اختيار ملف الأذان من الهاتف.", true); }
+    }
+  });
+  window.onNativeAdhanAudioSelected = saved => {
+    if (saved) {
+      setStatus("تم حفظ ملف الأذان على الهاتف. سيعمل عند الصلاة حتى لو أغلقت التطبيق.");
+    } else {
+      setStatus("لم يتم اختيار ملف صوتي صالح أو أن حجمه أكبر من 30 ميغابايت.", true);
+    }
+  };
   fileInput?.addEventListener("change", () => {
     const file = fileInput.files?.[0];
     if (!file) return;
@@ -230,7 +265,8 @@
   const settings = savedSettings();
   if (settings.city) cityInput.value = settings.city;
   if (settings.country) countryInput.value = settings.country;
-  notificationToggle.checked = !!settings.notifications && ("Notification" in window) && Notification.permission === "granted";
+  const nativeAndroid = typeof window.DahabNative?.schedulePrayerAlarms === "function";
+  notificationToggle.checked = !!settings.notifications && (nativeAndroid || (("Notification" in window) && Notification.permission === "granted"));
   adhanToggle.checked = !!settings.adhanEnabled;
   document.querySelectorAll("[data-prayer-alert]").forEach(input => {
     const saved = settings.prayerAlerts?.[input.dataset.prayerAlert];
