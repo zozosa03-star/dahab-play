@@ -513,7 +513,7 @@ export default {
     }
 
     if (url.pathname === "/api/account/settings" && ["GET","PATCH"].includes(request.method)) {
-      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
       if (!env.DB) return json({ error: "database_unavailable", message: "قاعدة البيانات غير جاهزة." }, 503);
       const user = await currentUser(request, env);
       if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً لفتح إعدادات الحساب." }, 401);
