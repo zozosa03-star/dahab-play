@@ -16,7 +16,9 @@ const cleanText = (value, max = 1000) =>
 
 const SESSION_COOKIE = "dahab_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;
-const PASSWORD_ITERATIONS = 310000;
+// Cloudflare Workers currently rejects PBKDF2 iteration counts above 100,000.
+// Keep hashing and verification on the same supported work factor.
+const PASSWORD_ITERATIONS = 100000;
 
 function bytesToHex(bytes) {
   return [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, "0")).join("");
