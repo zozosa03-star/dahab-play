@@ -11,6 +11,7 @@ import android.os.Build;
 
 public class PrayerAlarmReceiver extends BroadcastReceiver {
     private static final String CHANNEL_ID = "dahab_prayer_times";
+    private static final String SILENT_CHANNEL_ID = "dahab_prayer_times_silent";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -20,12 +21,17 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
         int minute = intent.getIntExtra("minute", -1);
         if (key == null || label == null || hour < 0 || minute < 0) return;
 
-        createChannel(context);
+        boolean adhanEnabled = context.getSharedPreferences(PrayerScheduler.PREFS, Context.MODE_PRIVATE)
+            .getBoolean("adhan_enabled", false);
+        java.io.File audio = new java.io.File(context.getFilesDir(), "adhan_audio");
+        boolean playAdhan = adhanEnabled && audio.isFile() && audio.length() > 0;
+        String channelId = playAdhan ? SILENT_CHANNEL_ID : CHANNEL_ID;
+        createChannel(context, playAdhan);
         Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         PendingIntent content = open == null ? null : PendingIntent.getActivity(context, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder notification = Build.VERSION.SDK_INT >= 26
-            ? new Notification.Builder(context, CHANNEL_ID)
+            ? new Notification.Builder(context, channelId)
             : new Notification.Builder(context);
         notification.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("حان الآن وقت صلاة " + label)
@@ -37,18 +43,26 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) manager.notify(key.hashCode(), notification.build());
 
+        if (playAdhan) {
+            Intent playback = new Intent(context, AdhanPlaybackService.class);
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(playback);
+            else context.startService(playback);
+        }
+
         PrayerScheduler.scheduleNext(context, key, label, hour, minute);
     }
 
-    private void createChannel(Context context) {
+    private void createChannel(Context context, boolean silent) {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (manager != null && manager.getNotificationChannel(CHANNEL_ID) == null) {
-                NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+            String id = silent ? SILENT_CHANNEL_ID : CHANNEL_ID;
+            if (manager != null && manager.getNotificationChannel(id) == null) {
+                NotificationChannel channel = new NotificationChannel(id,
                     "تنبيهات مواقيت الصلاة", NotificationManager.IMPORTANCE_HIGH);
                 channel.setDescription("تنبيه عند دخول وقت الصلاة");
                 channel.enableVibration(true);
-                channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, null);
+                if (silent) channel.setSound(null, null);
+                else channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, null);
                 manager.createNotificationChannel(channel);
             }
         }
