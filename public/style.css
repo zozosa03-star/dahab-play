@@ -402,3 +402,14 @@ footer{padding:28px 16px calc(28px + env(safe-area-inset-bottom));line-height:2}
 .settings-card button:disabled{opacity:.55}
 .settings-toggle{display:flex;align-items:center;gap:10px;margin:12px 0}
 .settings-toggle input{width:20px;height:20px;accent-color:#b58a35}
+
+
+/* Store application preferences */
+.settings-card{background:#1b1a17;color:#f8f5ed;border-color:#5d4b29}
+.settings-card h3{color:#e7c46b}
+.settings-field{display:grid;gap:8px;max-width:520px;margin:12px 0;color:inherit}
+.settings-field select{width:100%;padding:12px;border:1px solid #62583b;border-radius:10px;background:#24231f;color:#f8f5ed;font:inherit}
+.settings-card .panel-note{color:#aaa69b;line-height:1.7}
+body[data-store-font="large"]{font-size:18px}
+body[data-store-font="larger"]{font-size:20px}
+body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-motion *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
