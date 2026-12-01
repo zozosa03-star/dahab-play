@@ -501,7 +501,7 @@ export default {
         const q = cleanText(url.searchParams.get("q"), 80);
         const category = cleanText(url.searchParams.get("category"), 60);
         const { results } = await env.DB.prepare(
-          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND (?='' OR a.name LIKE '%' || ? || '%' OR a.description LIKE '%' || ? || '%') GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 100"
+          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND (?='' OR a.name LIKE '%' || ? || '%' OR a.description LIKE '%' || ? || '%') GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 100"
         ).bind(category, category, category, q, q, q).all();
         return json({ apps: results || [] });
       } catch {
