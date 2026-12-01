@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
+        webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         webView.getSettings().setGeolocationEnabled(true);
         webView.setWebViewClient(new WebViewClient() {
             @Override
