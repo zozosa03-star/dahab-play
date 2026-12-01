@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#fff">
+<title>إعداد مالك دهب بلاي</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#24211b;background:#faf8f2}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px}
+main{width:min(100%,440px);background:#fff;border:1px solid #eadfbe;border-radius:18px;padding:24px;box-shadow:0 12px 40px #30240d12}
+h1{margin:0 0 8px;color:#9a741d;font-size:24px}p{line-height:1.7;color:#665f50}
+label{display:block;margin:15px 0 6px;font-weight:650}
+input{display:block;width:100%;padding:13px;border:1px solid #d8cfba;border-radius:10px;font:inherit;margin-top:7px}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:#b88b27;color:white;font:inherit;font-weight:700;margin-top:20px}
+button:disabled{opacity:.6}#status{min-height:48px;white-space:pre-wrap}.hint{font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>✦ إعداد مالك دهب بلاي</h1>
+<p>أنشئ حساب المالك الأول. بيانات الحساب تُرسل مباشرة إلى خادم دهب بلاي عبر اتصال HTTPS. لا تحفظ هذه الصفحة سر التأسيس أو كلمة المرور.</p>
+<form id="setup">
+<label>الاسم الظاهر<input name="display_name" value="Owner" minlength="2" maxlength="80" required></label>
+<label>البريد الإلكتروني<input name="email" type="email" value="owner@dahab.com" maxlength="254" required></label>
+<label>كلمة مرور المالك<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+<label>تأكيد كلمة المرور<input name="confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+<label>سر التأسيس الموجود في Cloudflare<input name="secret" type="password" minlength="32" autocomplete="off" required></label>
+<button id="submit" type="submit">إنشاء حساب المالك</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+<p class="hint">لا تشارك سر التأسيس أو كلمة المرور مع أي شخص. بعد نجاح الإنشاء، احذف صفحة الإعداد هذه من ملفات الموقع.</p>
+</main>
+<script>
+const form=document.getElementById("setup"),button=document.getElementById("submit"),status=document.getElementById("status");
+form.addEventListener("submit",async event=>{
+ event.preventDefault();status.textContent="";
+ const data=new FormData(form),password=String(data.get("password")||""),confirm=String(data.get("confirm")||""),secret=String(data.get("secret")||"");
+ if(password!==confirm){status.textContent="كلمتا المرور غير متطابقتين.";return}
+ if(password.length<12){status.textContent="كلمة مرور المالك يجب أن تكون 12 حرفاً على الأقل.";return}
+ if(secret.length<32){status.textContent="سر التأسيس غير مكتمل.";return}
+ button.disabled=true;button.textContent="جارٍ إنشاء الحساب…";
+ try{
+  const response=await fetch("/api/auth/bootstrap-owner",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","x-owner-bootstrap-secret":secret},body:JSON.stringify({display_name:String(data.get("display_name")||""),email:String(data.get("email")||""),password})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok){status.textContent=result.message||"تعذر إنشاء الحساب. راجع إعدادات التأسيس وقاعدة البيانات.";return}
+  status.textContent="تم إنشاء حساب المالك بنجاح. يمكنك الآن الدخول إلى لوحة الإدارة.";
+  form.reset();
+  setTimeout(()=>location.href="/admin",1800);
+ }catch{status.textContent="تعذر الاتصال بالخادم. حاول مجدداً."}
+ finally{button.disabled=false;button.textContent="إنشاء حساب المالك"}
+});
+</script>
+</body>
+</html>
