@@ -12,6 +12,8 @@
     <application
         android:allowBackup="false"
         android:label="دهب بلاي"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
         <activity
