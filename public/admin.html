@@ -58,17 +58,56 @@ const $=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"']/g,c=>
 const loginPanel=$("#login-panel"),tools=$("#owner-tools"),statusEl=$("#status");
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذّر تنفيذ الطلب");return d}
 function msg(s){statusEl.textContent=s}
-async function checkSession(){try{const d=await api("/api/auth/session");if(d.user?.role==="owner"){loginPanel.hidden=true;tools.hidden=false;await loadOverview();await loadApps()}else{loginPanel.hidden=false;tools.hidden=true}}catch{loginPanel.hidden=false;tools.hidden=true}}
+async function checkSession(){try{const d=await api("/api/auth/session");if(d.user?.role==="owner"){loginPanel.hidden=true;tools.hidden=false;await loadOverview();await loadApps();await loadTrustedCatalog()}else{loginPanel.hidden=false;tools.hidden=true}}catch{loginPanel.hidden=false;tools.hidden=true}}
 $("#login-form").addEventListener("submit",async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget));$("#login-status").textContent="جارٍ التحقق...";try{const d=await api("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(d.user?.role!=="owner")throw Error("هذا الحساب ليس حساب مالك.");e.currentTarget.reset();await checkSession()}catch(err){$("#login-status").textContent=err.message}});
 $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{location.reload()}});
-async function loadOverview(){try{const d=await api("/api/owner/overview");const s=d.stats||{};const cards=[["كل التطبيقات",s.apps],["بانتظار المراجعة",s.pending_apps],["التحديثات المعلقة",s.pending_updates],["طلبات الإعلان",s.pending_ads],["الحسابات",s.users],["إجمالي الزيارات",s.total_visits],["زوار اليوم",s.today_visitors],["زوار آخر 7 أيام",s.week_visitors],["الزوار الفريدون",s.unique_visitors],["المتواجدون الآن",s.active_now]];$("#stats").innerHTML=cards.map(x=>'<div class="stat"><span>'+esc(x[0])+'</span><b>'+Number(x[1]||0).toLocaleString("ar")+'</b></div>').join("");if(s.tracking_ready===false)msg("إحصائيات الزوار تنتظر تطبيق تحديث قاعدة البيانات 0006.")}catch(e){msg(e.message)}}
+async function loadOverview(){try{const d=await api("/api/owner/overview");const s=d.stats||{};const cards=[["كل التطبيقات",s.apps],["بانتظار المراجعة",s.pending_apps],["التحديثات المعلقة",s.pending_updates],["طلبات الإعلان",s.pending_ads],["الحسابات",s.users],["إجمالي الزيارات",s.total_visits],["زوار اليوم",s.today_visitors],["زوار آخر 7 أيام",s.week_visitors],["الزوار الفريدون",s.unique_visitors],["المتواجدون الآن",s.active_now]];$("#stats").innerHTML=cards.map(x=>'<div class="stat"><span>'+esc(x[0])+'</span><b>'+Number(x[1]||0).toLocaleString("ar")+'</b></div>').join("");if(s.tracking_ready===false)msg("إحصائيات الزوار غير متاحة حالياً؛ بقية لوحة الإدارة تعمل بشكل مستقل.");if(Array.isArray(d.warnings)&&d.warnings.length)msg("تنبيه قاعدة البيانات: "+d.warnings.join("، "))}catch(e){msg(e.message)}}
 async function loadApps(){const box=$("#apps-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/apps?status="+encodeURIComponent($("#app-filter").value));const a=d.apps||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.name)+'</strong><p>'+esc(x.description)+'</p><div class="meta">القسم: '+esc(x.category)+' · الإصدار: '+esc(x.version)+' · الحزمة: '+esc(x.package_name)+'<br>معرّف المطوّر: '+esc(x.developer_uid)+' · التنزيلات: '+Number(x.downloads||0)+'<br>الحالة: '+esc(x.status)+' · '+esc(x.created_at)+'</div><div class="actions">'+(x.status==="pending_review"?'<button class="primary" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="approved">موافقة ونشر</button><button class="danger" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button>':'')+(x.status==="approved"?'<button class="danger" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="suspended">إيقاف النشر</button>':'')+(x.status==="suspended"?'<button class="primary" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="approved">إعادة النشر</button>':'')+'</div></article>').join(""):"لا توجد تطبيقات بهذه الحالة."}catch(e){box.textContent=e.message}}
 $("#app-filter").addEventListener("change",loadApps);
 const all=s=>Array.from(document.querySelectorAll(s));
 let trusted2113Catalog=[];
-$("#load-2113-catalog").addEventListener("click",async()=>{const b=$("#load-2113-catalog"),box=$("#2113-catalog-list");b.disabled=true;box.textContent="جارٍ تحميل القائمة وفحص شروط الترخيص والمتتبعات...";try{const d=await api("/api/owner/apps/2113-catalog");trusted2113Catalog=d.apps||[];box.innerHTML=trusted2113Catalog.length?trusted2113Catalog.map(a=>'<label class="item" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" class="trusted-2113-check" value="'+esc(a.package_name)+'" checked><span><strong>'+esc(a.name)+'</strong><div class="meta">الإصدار '+esc(a.version)+' · '+esc(a.license)+' · '+esc(a.category)+'<br>المصدر: '+esc(a.source)+' · التوقيع: '+esc(a.signed_by)+' · '+(a.size/1048576).toFixed(1)+' MB<br><code>'+esc(a.package_name)+'</code></div></span></label>').join(""):"لا توجد تطبيقات تستوفي شروط النشر التلقائي.";$("#2113-catalog-status").textContent="عُثر على "+trusted2113Catalog.length+" تطبيقاً مطابقاً للشروط."}catch(e){box.textContent=e.message}finally{b.disabled=false}});
-$("#select-all-2113").addEventListener("click",()=>{all(".trusted-2113-check").forEach(x=>x.checked=true)});
-$("#bulk-import-2113").addEventListener("click",async()=>{const selected=all(".trusted-2113-check").filter(x=>x.checked).map(x=>x.value);if(!selected.length){$("#2113-catalog-status").textContent="حدد تطبيقاً واحداً على الأقل.";return}const b=$("#bulk-import-2113");b.disabled=true;let ok=0,failed=0;const report=[];try{for(let i=0;i<selected.length;i++){const pkg=selected[i];$("#2113-catalog-status").textContent="جارٍ استيراد "+(i+1)+" من "+selected.length+" — "+pkg;try{const d=await api("/api/owner/apps/import-2113",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:pkg})});ok++;report.push("✓ "+d.app.name)}catch(e){failed++;report.push("✕ "+pkg+": "+e.message)}}$("#2113-catalog-status").textContent="اكتمل السحب: نجح "+ok+"، تعذّر "+failed+". "+report.join(" | ");$("#app-filter").value="approved";await loadOverview();await loadApps()}finally{b.disabled=false}});
+async function loadTrustedCatalog(){
+ const button=$("#load-2113-catalog"),box=$("#2113-catalog-list"),status=$("#2113-catalog-status");
+ if(button.disabled)return;
+ button.disabled=true;box.textContent="جارٍ تحميل القائمة وفحص شروط الترخيص والمتتبعات...";
+ try{
+  const d=await api("/api/owner/apps/2113-catalog");
+  trusted2113Catalog=Array.isArray(d.apps)?d.apps:[];
+  box.innerHTML=trusted2113Catalog.length?trusted2113Catalog.map(a=>'<label class="item" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" class="trusted-2113-check" value="'+esc(a.package_name)+'" checked><span><strong>'+esc(a.name)+'</strong><div class="meta">الإصدار '+esc(a.version)+' · '+esc(a.license)+' · '+esc(a.category)+'<br>المصدر: '+esc(a.source)+' · التوقيع المسجل: '+esc(a.signed_by)+' · '+(a.size/1048576).toFixed(1)+' MB<br><code>'+esc(a.package_name)+'</code></div></span></label>').join(""):"لا توجد تطبيقات تستوفي شروط النشر التلقائي.";
+  status.textContent="تم تحميل "+trusted2113Catalog.length+" تطبيقاً مؤهلاً، وكلها محددة تلقائياً.";
+  $("#select-all-2113").disabled=!trusted2113Catalog.length;
+  $("#bulk-import-2113").disabled=!trusted2113Catalog.length;
+ }catch(e){trusted2113Catalog=[];box.textContent=e.message;status.textContent="تعذر تحميل قائمة 2113؛ أعد المحاولة بعد إصلاح الاتصال أو صلاحية المالك."}
+ finally{button.disabled=false}
+}
+$("#load-2113-catalog").addEventListener("click",loadTrustedCatalog);
+$("#select-all-2113").addEventListener("click",async()=>{
+ if(!all(".trusted-2113-check").length)await loadTrustedCatalog();
+ all(".trusted-2113-check").forEach(x=>x.checked=true);
+});
+$("#bulk-import-2113").addEventListener("click",async()=>{
+ if(!all(".trusted-2113-check").length)await loadTrustedCatalog();
+ const selected=all(".trusted-2113-check").filter(x=>x.checked).map(x=>x.value);
+ if(!selected.length){$("#2113-catalog-status").textContent="لا توجد تطبيقات مؤهلة جاهزة للسحب.";return}
+ const button=$("#bulk-import-2113");button.disabled=true;
+ let ok=0,skipped=0,failed=0;const report=[];
+ try{
+  for(let i=0;i<selected.length;i++){
+   const pkg=selected[i];
+   $("#2113-catalog-status").textContent="السحب التلقائي "+(i+1)+" من "+selected.length+" — "+pkg;
+   try{
+    const d=await api("/api/owner/apps/import-2113",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:pkg})});
+    ok++;report.push("✓ "+(d.app?.name||pkg));
+   }catch(e){
+    if(/موجود مسبقاً|already exists|409/i.test(e.message)){skipped++;report.push("موجود: "+pkg)}
+    else{failed++;report.push("تعذّر: "+pkg+" ("+e.message+")")}
+   }
+   $("#2113-catalog-status").textContent="تم "+(i+1)+"/"+selected.length+" — نجح "+ok+"، موجود مسبقاً "+skipped+"، تعذّر "+failed;
+  }
+  $("#2113-catalog-status").textContent="انتهت دفعة السحب: نجح "+ok+"، موجود مسبقاً "+skipped+"، تعذّر "+failed+". "+report.join(" | ");
+  $("#app-filter").value="approved";await loadOverview();await loadApps();
+ }finally{button.disabled=false}
+});
 $("#owner-import-2113").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=$("#owner-import-2113-submit");const packageName=f.elements.package_name.value.trim();if(!packageName)return;b.disabled=true;msg("جارٍ سحب APK من 2113 والتحقق من SHA-256 ثم حفظه بالسحابة...");try{const d=await api("/api/owner/apps/import-2113",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:packageName})});msg(d.message||"تم الاستيراد.");f.reset();$("#app-filter").value="approved";await loadOverview();await loadApps()}catch(err){msg(err.message)}finally{b.disabled=false}});
 $("#owner-upload").addEventListener("submit",async e=>{e.preventDefault();const b=$("#owner-upload-submit");b.disabled=true;msg("جارٍ رفع ملف APK إلى التخزين السحابي...");try{const d=await api("/api/owner/apps",{method:"POST",body:new FormData(e.currentTarget)});msg(d.message||"تم الرفع.");e.currentTarget.reset();await loadOverview();await loadApps()}catch(err){msg(err.message)}finally{b.disabled=false}});
 async function loadOwnerUpdateTargets(){try{const d=await api("/api/owner/apps?status=approved");const s=$("#owner-update-app");s.replaceChildren();(d.apps||[]).forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — "+(a.version||"؟");s.append(o)});$("#owner-update-submit").disabled=!s.options.length}catch(e){msg(e.message)}}
