@@ -48,6 +48,11 @@ public class MainActivity extends Activity {
         webView.getSettings().setGeolocationEnabled(true);
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView view, String url) {
+                CookieManager.getInstance().flush();
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if ("https".equalsIgnoreCase(uri.getScheme()) &&
@@ -99,7 +104,9 @@ public class MainActivity extends Activity {
         });
         webView.addJavascriptInterface(new DahabBridge(this), "DahabNative");
         setContentView(webView);
-        webView.loadUrl("https://dahab-play.zozosa03.workers.dev/");
+        if (state == null || webView.restoreState(state) == null) {
+            webView.loadUrl("https://dahab-play.zozosa03.workers.dev/");
+        }
         requestNotificationPermission();
         requestExactAlarmPermissionIfNeeded();
     }
@@ -253,6 +260,12 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        if (webView != null) webView.saveState(outState);
+        super.onSaveInstanceState(outState);
     }
 
     @Override

@@ -407,11 +407,17 @@ async function refreshOwnerNavigation() {
   try {
     const response = await fetch("/api/auth/session", { credentials: "same-origin" });
     const data = await response.json();
-    setOwnerNavigationVisible(response.ok && data.user?.role === "owner");
+    const loginButton = document.querySelector("#login");
     if (response.ok && data.user) {
+      if (loginButton) loginButton.textContent = data.user.display_name || "حسابي";
+      setOwnerNavigationVisible(data.user.role === "owner");
       try { await loadAccountLibrary(data.user, { mergeLegacy: true }); }
       catch (error) { accountLibraryUid = ""; libraryStatus(error.message); }
-    } else clearAccountLibrarySession();
+    } else {
+      if (loginButton) loginButton.textContent = "الحساب / تسجيل الدخول";
+      setOwnerNavigationVisible(false);
+      clearAccountLibrarySession();
+    }
   } catch {
     setOwnerNavigationVisible(false);
     accountLibraryUid = "";
