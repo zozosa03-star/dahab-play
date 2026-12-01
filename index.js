@@ -749,6 +749,14 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/ads" && request.method === "GET") {
+      if (!env.DB) return json({ ads: [] });
+      try {
+        const { results } = await env.DB.prepare("SELECT id,title,html_code FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 10").all();
+        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=60" });
+      } catch { return json({ ads: [] }); }
+    }
+
     if (url.pathname.startsWith("/api/owner/")) {
       const uid = await requireOwner(request, env);
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
@@ -929,6 +937,34 @@ export default {
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "app_update_approved" : "app_update_rejected", "app_update", updateId, JSON.stringify({ app_id: update.app_id, version: update.version })).run();
           return json({ ok: true, message: status === "approved" ? "تم اعتماد التحديث ونشر الإصدار الجديد." : "تم رفض التحديث." });
         } catch { return json({ error: "update_review_failed", message: "تعذرت معالجة التحديث." }, 500); }
+      }
+
+      if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare("SELECT id,title,html_code,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
+          return json({ ads: results || [] });
+        } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
+      }
+      if (url.pathname === "/api/owner/ads/manage" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const id = cleanText(body?.id, 64) || crypto.randomUUID();
+        const title = cleanText(body?.title, 120);
+        const html = typeof body?.html_code === "string" ? body.html_code.trim() : "";
+        const enabled = body?.enabled === true ? 1 : 0;
+        if (title.length < 2 || html.length < 20 || html.length > 60000) return json({ error: "invalid_fields", message: "اكتب عنواناً والصق كود HTML بين 20 و60000 حرف." }, 400);
+        try {
+          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled) VALUES (?,?,?, ?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,enabled).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled})).run();
+          return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);
+        } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
+      }
+      const managedAd = url.pathname.match(/^\\/api\\/owner\\/ads\\/manage\\/([0-9a-f-]{36})$/i);
+      if (managedAd && request.method === "DELETE") {
+        try {
+          const result = await env.DB.prepare("DELETE FROM ads WHERE id=?").bind(managedAd[1]).run();
+          if (!result.meta?.changes) return json({ error: "not_found" }, 404);
+          return json({ ok: true, message: "تم حذف الإعلان." });
+        } catch { return json({ error: "ad_delete_failed" }, 500); }
       }
 
       if (url.pathname === "/api/owner/ads" && request.method === "GET") {
