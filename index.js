@@ -958,7 +958,7 @@ export default {
           return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);
         } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
       }
-      const managedAd = url.pathname.match(/^\\/api\\/owner\\/ads\\/manage\\/([0-9a-f-]{36})$/i);
+      const managedAd = url.pathname.match(/^\/api\/owner\/ads\/manage\/([0-9a-f-]{36})$/i);
       if (managedAd && request.method === "DELETE") {
         try {
           const result = await env.DB.prepare("DELETE FROM ads WHERE id=?").bind(managedAd[1]).run();
