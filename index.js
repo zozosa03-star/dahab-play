@@ -68,7 +68,7 @@ async function createSession(uid, env) {
 }
 async function authRoute(request, env, url) {
   if (!env.DB) return json({ error: "database_unavailable", message: "قاعدة البيانات غير جاهزة." }, 503);
-  if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+  if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
   if (url.pathname === "/api/auth/session" && request.method === "GET") {
     const user = await currentUser(request, env);
     return json({ user: user ? { uid: user.uid, display_name: user.display_name, role: user.role } : null });
