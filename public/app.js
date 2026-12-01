@@ -943,7 +943,16 @@ advertiseForm?.addEventListener("submit", async event => {
       if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
       const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
       const fragment=document.createDocumentFragment();
-      for(const child of parsed.body.childNodes)fragment.append(cleanNode(child));
+      // HTML parsers may move <style> blocks into <head>; collect them explicitly
+      // so safe, scoped animations are retained with the banner content.
+      for(const styleNode of parsed.querySelectorAll("style")){
+        const safe=safeStyleSheet(styleNode.textContent||"");
+        if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
+      }
+      for(const child of parsed.body.childNodes){
+        if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
+        fragment.append(cleanNode(child));
+      }
       if(!fragment.childNodes.length)return;
       root.replaceChildren(fragment);root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
       root.querySelectorAll("video").forEach(video=>{
