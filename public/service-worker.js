@@ -1,4 +1,4 @@
-const CACHE_NAME = "dahab-play-shell-v55";
+const CACHE_NAME = "dahab-play-shell-v56";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -43,19 +43,27 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
   if (url.pathname.endsWith(".apk") || url.pathname.includes("/download")) return;
 
+  // Only the public store shell is cached. Never let an admin/developer page
+  // overwrite the "/" cache entry or fall back to the store shell.
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("/", copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match("/")
-          .then((cached) => cached || caches.match("/index.html")))
-    );
+    if (url.pathname !== "/" && url.pathname !== "/index.html") return;
+
+    const refreshShell = fetch(request)
+      .then((response) => {
+        if (response.ok && response.type !== "opaque") {
+          const copy = response.clone();
+          return caches.open(CACHE_NAME).then((cache) => cache.put("/", copy)).then(() => response);
+        }
+        return response;
+      })
+      .catch(() => null);
+
+    event.waitUntil(refreshShell.then(() => {}));
+    event.respondWith((async () => {
+      const cached = await caches.match("/");
+      if (cached) return cached;
+      return (await refreshShell) || (await caches.match("/index.html"));
+    })());
     return;
   }
 
