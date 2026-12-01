@@ -364,11 +364,14 @@ async function refreshOwnerNavigation() {
     const response = await fetch("/api/auth/session", { credentials: "same-origin" });
     const data = await response.json();
     setOwnerNavigationVisible(response.ok && data.user?.role === "owner");
-    if (response.ok && data.user) await loadAccountLibrary(data.user, { mergeLegacy: true });
-    else clearAccountLibrarySession();
+    if (response.ok && data.user) {
+      try { await loadAccountLibrary(data.user, { mergeLegacy: true }); }
+      catch (error) { accountLibraryUid = ""; libraryStatus(error.message); }
+    } else clearAccountLibrarySession();
   } catch {
     setOwnerNavigationVisible(false);
-    clearAccountLibrarySession();
+    accountLibraryUid = "";
+    libraryStatus("تعذر الاتصال بالمكتبة حالياً؛ بقيت بياناتك المحفوظة على الجهاز.");
   }
 }
 refreshOwnerNavigation();
@@ -419,7 +422,8 @@ authForm?.addEventListener("submit", async event => {
     authMessage.textContent = "تم " + (authMode === "register" ? "إنشاء الحساب" : "تسجيل الدخول") + " بنجاح.";
     document.querySelector("#login").textContent = data.user?.display_name || "حسابي";
     setOwnerNavigationVisible(data.user?.role === "owner");
-    await loadAccountLibrary(data.user, { mergeLegacy: true });
+    try { await loadAccountLibrary(data.user, { mergeLegacy: true }); }
+    catch (error) { libraryStatus(error.message); }
     setTimeout(() => authDialog?.close(), 900);
   } catch (error) {
     authMessage.textContent = error.message || "صار خطأ. جرّب مرة ثانية.";
@@ -580,7 +584,7 @@ function renderLibrary() {
   if (libraryRoot) libraryRoot.innerHTML = rows.length ? rows.map(({item,latest,hasUpdate}) =>
     '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">نسختك المحفوظة: ' + escapeHtml(item.version || "غير محدد") + '</p>' +
     (hasUpdate ? '<p class="update-available">يتوفر إصدار أحدث: ' + escapeHtml(latest.version) + '</p>' : '<p class="meta">لا يوجد تحديث معروف لهذا التطبيق ضمن كتالوج المتجر.</p>') +
-    '<button type="button" class="remove-saved-btn" data-remove-app="' + escapeHtml(item.name) + '">إزالة من مكتبتي</button></article>'
+    '<button type="button" class="remove-saved-btn" data-remove-id="' + escapeHtml(item.id || "") + '" data-remove-app="' + escapeHtml(item.name) + '">إزالة من مكتبتي</button></article>'
   ).join("") : '<article class="empty">لم تحفظ أي تطبيق بعد. استخدم زر «أضف إلى مكتبتي» من بطاقة التطبيق.</article>';
   if (updatesRoot) {
     const updates = rows.filter(row => row.hasUpdate);
@@ -600,7 +604,7 @@ root?.addEventListener("click", async event => {
     } catch {}
   }
   if (removeButton) {
-    await removeLibraryItem("", removeButton.dataset.removeApp);
+    await removeLibraryItem(removeButton.dataset.removeId || "", removeButton.dataset.removeApp);
   }
 });
 function closeStoreMenu(){const backdrop=document.querySelector("#menu-backdrop");const toggle=document.querySelector("#menu-toggle");if(backdrop)backdrop.hidden=true;toggle?.setAttribute("aria-expanded","false");}
