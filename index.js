@@ -1027,28 +1027,34 @@ export default {
       }
 
       if (url.pathname === "/api/owner/overview" && request.method === "GET") {
+        const count = async (sql) => {
+          try { return Number((await env.DB.prepare(sql).first())?.total || 0); }
+          catch { return null; }
+        };
+        const [apps, pending, ads, users, updates] = await Promise.all([
+          count("SELECT COUNT(*) AS total FROM apps"),
+          count("SELECT COUNT(*) AS total FROM apps WHERE status='pending_review'"),
+          count("SELECT COUNT(*) AS total FROM ad_inquiries WHERE status='pending'"),
+          count("SELECT COUNT(*) AS total FROM users"),
+          count("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'")
+        ]);
+        let visitors = { total_visits: 0, today_visitors: 0, week_visitors: 0, unique_visitors: 0, active_now: 0, tracking_ready: false };
         try {
-          const [apps, pending, ads, users] = await Promise.all([
-            env.DB.prepare("SELECT COUNT(*) AS total FROM apps").first(),
-            env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE status='pending_review'").first(),
-            env.DB.prepare("SELECT COUNT(*) AS total FROM ad_inquiries WHERE status='pending'").first(),
-            env.DB.prepare("SELECT COUNT(*) AS total FROM users").first()
+          const [totals, today, week, unique, active] = await Promise.all([
+            env.DB.prepare("SELECT COALESCE(SUM(page_views),0) AS total FROM visitor_daily").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM visitor_daily WHERE visit_date=date('now')").first(),
+            env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) AS total FROM visitor_daily WHERE visit_date>=date('now','-6 days')").first(),
+            env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) AS total FROM visitor_daily").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM visitor_daily WHERE last_seen>=datetime('now','-5 minutes')").first()
           ]);
-          let updates = { total: 0 };
-          try { updates = await env.DB.prepare("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'").first() || updates; } catch {}
-          let visitors = { total_visits: 0, today_visitors: 0, week_visitors: 0, unique_visitors: 0, active_now: 0, tracking_ready: false };
-          try {
-            const [totals, today, week, unique, active] = await Promise.all([
-              env.DB.prepare("SELECT COALESCE(SUM(page_views),0) AS total FROM visitor_daily").first(),
-              env.DB.prepare("SELECT COUNT(*) AS total FROM visitor_daily WHERE visit_date=date('now')").first(),
-              env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) AS total FROM visitor_daily WHERE visit_date>=date('now','-6 days')").first(),
-              env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) AS total FROM visitor_daily").first(),
-              env.DB.prepare("SELECT COUNT(*) AS total FROM visitor_daily WHERE last_seen>=datetime('now','-5 minutes')").first()
-            ]);
-            visitors = { total_visits:Number(totals?.total||0), today_visitors:Number(today?.total||0), week_visitors:Number(week?.total||0), unique_visitors:Number(unique?.total||0), active_now:Number(active?.total||0), tracking_ready:true };
-          } catch {}
-          return json({ stats: { apps:apps?.total||0, pending_apps:pending?.total||0, pending_updates:updates?.total||0, pending_ads:ads?.total||0, users:users?.total||0, ...visitors } });
-        } catch { return json({ error: "database_error" }, 500); }
+          visitors = { total_visits:Number(totals?.total||0), today_visitors:Number(today?.total||0), week_visitors:Number(week?.total||0), unique_visitors:Number(unique?.total||0), active_now:Number(active?.total||0), tracking_ready:true };
+        } catch {}
+        const warnings = [];
+        if (apps === null || pending === null) warnings.push("apps");
+        if (ads === null) warnings.push("ad_inquiries");
+        if (users === null) warnings.push("users");
+        if (updates === null) warnings.push("app_updates");
+        return json({ stats: { apps:apps||0, pending_apps:pending||0, pending_updates:updates||0, pending_ads:ads||0, users:users||0, ...visitors }, warnings });
       }
 
       if (url.pathname === "/api/owner/apps/2113-catalog" && request.method === "GET") {
