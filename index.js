@@ -135,16 +135,22 @@ async function authRoute(request, env, url) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || displayName.length < 2 || password.length < 12 || password.length > 128) {
       return json({ error: "invalid_credentials", message: "أدخل اسماً وبريداً صحيحاً وكلمة مرور من 12 إلى 128 خانة." }, 400);
     }
+    let bootstrapStage = "check_owner";
     try {
       const existing = await env.DB.prepare("SELECT uid FROM users WHERE role='owner' LIMIT 1").first();
       if (existing) return json({ error: "owner_already_exists", message: "تم إعداد حساب المالك مسبقاً." }, 409);
       const uid = crypto.randomUUID();
       const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+      bootstrapStage = "hash_password";
       const hash = await passwordHash(password, salt);
+      bootstrapStage = "insert_user";
       await env.DB.prepare("INSERT INTO users (uid,display_name,role,status) VALUES (?,?, 'owner','active')").bind(uid, displayName).run();
       try {
+        bootstrapStage = "insert_auth_account";
         await env.DB.prepare("INSERT INTO auth_accounts (uid,email,password_hash,salt) VALUES (?,?,?,?)").bind(uid, email, hash, salt).run();
+        bootstrapStage = "create_session";
         const token = await createSession(uid, env);
+        bootstrapStage = "read_created_user";
         const user = await env.DB.prepare("SELECT uid,display_name,role FROM users WHERE uid=?").bind(uid).first();
         return new Response(JSON.stringify({ ok: true, user }), {
           status: 201,
@@ -155,8 +161,10 @@ async function authRoute(request, env, url) {
         throw error;
       }
     } catch (error) {
-      if (String(error?.message || "").includes("UNIQUE")) return json({ error: "owner_already_exists", message: "تم إعداد حساب المالك مسبقاً أو البريد مستخدم." }, 409);
-      return json({ error: "owner_bootstrap_failed", message: "تعذر إنشاء حساب المالك. تأكد من تطبيق تحديثات قاعدة البيانات." }, 500);
+      const detail = String(error?.message || error || "unknown").slice(0, 300);
+      console.error("Owner bootstrap failed at", bootstrapStage, detail);
+      if (detail.includes("UNIQUE")) return json({ error: "owner_already_exists", message: "تم إعداد حساب المالك مسبقاً أو البريد مستخدم." }, 409);
+      return json({ error: "owner_bootstrap_failed", stage: bootstrapStage, message: "تعذر إنشاء حساب المالك. رمز التشخيص: " + bootstrapStage }, 500);
     }
   }
   if (url.pathname !== "/api/auth/register" && url.pathname !== "/api/auth/login") return null;
