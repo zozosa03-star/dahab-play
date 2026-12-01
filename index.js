@@ -586,48 +586,6 @@ export default {
     }
 
 
-    if (url.pathname === "/api/fdroid/search" && request.method === "GET") {
-      const query = cleanText(url.searchParams.get("q"), 80);
-      if (query.length < 2) return json({ apps: [] });
-      try {
-        // F-Droid documents this search API for displaying repository metadata only.
-        // APK downloads are never inferred from this API; users are sent to the signed official app page.
-        const upstream = await fetch("https://search.f-droid.org/api/search_apps?q=" + encodeURIComponent(query), {
-          headers: { "accept": "application/json" },
-          cf: { cacheTtl: 300, cacheEverything: true }
-        });
-        if (!upstream.ok) return json({ error: "fdroid_unavailable", apps: [] }, 502);
-        const payload = await upstream.json();
-        const rows = Array.isArray(payload) ? payload :
-          Array.isArray(payload?.apps) ? payload.apps :
-          Array.isArray(payload?.results) ? payload.results : [];
-        const apps = rows.slice(0, 20).map(item => {
-          const packageName = String(item.packageName || item.package_name || item.package || "");
-          if (!/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/.test(packageName)) return null;
-          const nameValue = item.name || item.localized?.["en-US"]?.name || item.localized?.en?.name || packageName;
-          const summaryValue = item.summary || item.description || item.localized?.["en-US"]?.summary || "";
-          const iconValue = item.icon || item.iconUrl || item.icon_url || "";
-          const iconUrl = typeof iconValue === "string" && /^https:\/\//i.test(iconValue) ? iconValue : "";
-          return {
-            name: cleanText(typeof nameValue === "string" ? nameValue : packageName, 100),
-            package_name: packageName,
-            description: cleanText(typeof summaryValue === "string" ? summaryValue : "", 500),
-            version: cleanText(item.versionName || item.version || "", 40),
-            icon_url: iconUrl,
-            category: "F-Droid",
-            developer: cleanText(item.authorName || item.author || "", 100),
-            source_url: "https://f-droid.org/packages/" + encodeURIComponent(packageName) + "/",
-            source_kind: "fdroid",
-            source_label: "صفحة التطبيق الرسمية في F-Droid"
-          };
-        }).filter(Boolean);
-        return json({ apps });
-      } catch {
-        return json({ error: "fdroid_unavailable", apps: [] }, 502);
-      }
-    }
-
-
     if (url.pathname === "/api/account/library" && ["GET","POST","DELETE"].includes(request.method)) {
       if (!env.DB) return json({ error: "database_unavailable", message: "قاعدة البيانات غير متاحة حالياً." }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
@@ -866,44 +824,6 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
-
-      if (url.pathname === "/api/owner/fdroid/import" && request.method === "POST") {
-        let body;
-        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
-        const packageName = cleanText(body?.package_name, 160);
-        const allowedCategories = ["تواصل","ألعاب","أدوات","تعليم","تعديل","ترفيه","كتب","تسوق","خدمات","سفر","رياضة"];
-        const category = allowedCategories.includes(body?.category) ? body.category : "أدوات";
-        if (!PACKAGE_NAME.test(packageName)) return json({ error: "invalid_package_name", message: "اسم حزمة التطبيق غير صالح." }, 400);
-        try {
-          const existing = await env.DB.prepare("SELECT id,name FROM apps WHERE package_name=? LIMIT 1").bind(packageName).first();
-          if (existing) return json({ error: "already_imported", message: "هذا التطبيق موجود مسبقاً في المتجر.", app: existing }, 409);
-          const upstream = await fetch("https://search.f-droid.org/api/search_apps?q=" + encodeURIComponent(packageName), {
-            headers: { "accept": "application/json" },
-            cf: { cacheTtl: 300, cacheEverything: true }
-          });
-          if (!upstream.ok) return json({ error: "fdroid_unavailable", message: "تعذر التحقق من بيانات F-Droid حالياً." }, 502);
-          const payload = await upstream.json();
-          const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.apps) ? payload.apps : Array.isArray(payload?.results) ? payload.results : [];
-          const item = rows.find(value => String(value.packageName || value.package_name || value.package || "") === packageName);
-          if (!item) return json({ error: "fdroid_app_not_found", message: "لم نجد هذه الحزمة في بحث F-Droid الرسمي." }, 404);
-          const nameValue = item.name || item.localized?.["en-US"]?.name || item.localized?.en?.name || packageName;
-          const summaryValue = item.summary || item.description || item.localized?.["en-US"]?.summary || "";
-          const iconValue = item.icon || item.iconUrl || item.icon_url || "";
-          const iconUrl = typeof iconValue === "string" && /^https:\/\//i.test(iconValue) ? iconValue : "";
-          const version = cleanText(item.versionName || item.version || "", 40);
-          const license = cleanText(item.license || item.licenseName || "", 80);
-          const id = crypto.randomUUID();
-          const sourceUrl = "https://f-droid.org/packages/" + encodeURIComponent(packageName) + "/";
-          await env.DB.prepare("INSERT INTO apps (id,developer_uid,name,description,category,icon_url,version,package_name,object_key,source_url,source_kind,source_label,license,status) VALUES (?,?,?,?,?,?,?,?,NULL,?,'fdroid','F-Droid الرسمي',?,'approved')")
-            .bind(id, uid, cleanText(typeof nameValue === "string" ? nameValue : packageName, 80), cleanText(typeof summaryValue === "string" ? summaryValue : "", 1000), category, iconUrl, version, packageName, sourceUrl, license).run();
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
-            .bind(crypto.randomUUID(), uid, "owner_imported_fdroid_app", "app", id, JSON.stringify({ package_name: packageName, source_url: sourceUrl })).run();
-          return json({ ok: true, app: { id, package_name: packageName, source_url: sourceUrl }, message: "تمت إضافة التطبيق من بيانات F-Droid الرسمية. زر تثبيت يفتح صفحته الرسمية." }, 201);
-        } catch (error) {
-          console.error("F-Droid import failed:", String(error?.message || error).slice(0, 200));
-          return json({ error: "fdroid_import_failed", message: "تعذرت إضافة التطبيق. تأكد من تطبيق تحديث قاعدة البيانات 0007." }, 500);
-        }
-      }
 
       if (url.pathname === "/api/owner/messages" && request.method === "GET") {
         try {

@@ -27,15 +27,7 @@
 </nav>
 <section class="view panel" id="view-apps"><div class="topline"><h2>إدارة التطبيقات</h2><select id="app-filter" style="max-width:220px"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المنشورة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option><option value="all">كل التطبيقات</option></select></div><div id="apps-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-upload" hidden>
-<h2>إضافة تطبيق من F-Droid الرسمي</h2>
-<p class="note">ابحث باسم التطبيق أو اسم الحزمة، ثم أضف التطبيق بعد التحقق من ظهوره في مستودع F-Droid. لا يتم نسخ APK إلى Tigris؛ زر تثبيت يفتح صفحة التطبيق الرسمية.</p>
-<form id="fdroid-import-form"><div class="form-grid">
-<label class="field">اسم التطبيق أو الحزمة<input name="query" required minlength="2" maxlength="80" placeholder="مثال: NewPipe أو org.schabi.newpipe"></label>
-<label class="field">تصنيف المتجر<select name="category"><option>أدوات</option><option>تواصل</option><option>ألعاب</option><option>تعليم</option><option>تعديل</option><option>ترفيه</option><option>كتب</option><option>تسوق</option><option>خدمات</option><option>سفر</option><option>رياضة</option></select></label>
-</div><button class="primary" type="submit">بحث في F-Droid</button></form>
-<div id="fdroid-import-results" aria-live="polite"></div>
-<hr>
-<h2>رفع تطبيق APK من حساب المالك</h2><p class="note">ارفع ملف APK تملك حق توزيعه. سيُحفظ في التخزين السحابي ويُنشر مباشرة بعد نجاح الحفظ. فحص الامتداد وترويسة ZIP لا يُعد فحصاً أمنياً أو كشفاً للبرمجيات الخبيثة.</p>
+<h2>رفع تطبيق APK إلى دهب بلاي</h2><p class="note">ارفع ملف APK تملك حق توزيعه. سيُحفظ في التخزين السحابي ويُنشر مباشرة بعد نجاح الحفظ. فحص الامتداد وترويسة ZIP لا يُعد فحصاً أمنياً أو كشفاً للبرمجيات الخبيثة.</p>
 <form id="owner-upload"><div class="form-grid">
 <label class="field">اسم التطبيق<input name="name" required minlength="2" maxlength="80"></label>
 <label class="field">القسم<select name="category"><option>أدوات</option><option>تواصل</option><option>ألعاب</option><option>تعليم</option><option>ترفيه</option><option>كتب</option><option>أخرى</option></select></label>
@@ -70,28 +62,6 @@ $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout"
 async function loadOverview(){try{const d=await api("/api/owner/overview");const s=d.stats||{};const cards=[["كل التطبيقات",s.apps],["بانتظار المراجعة",s.pending_apps],["التحديثات المعلقة",s.pending_updates],["طلبات الإعلان",s.pending_ads],["الحسابات",s.users],["إجمالي الزيارات",s.total_visits],["زوار اليوم",s.today_visitors],["زوار آخر 7 أيام",s.week_visitors],["الزوار الفريدون",s.unique_visitors],["المتواجدون الآن",s.active_now]];$("#stats").innerHTML=cards.map(x=>'<div class="stat"><span>'+esc(x[0])+'</span><b>'+Number(x[1]||0).toLocaleString("ar")+'</b></div>').join("");if(s.tracking_ready===false)msg("إحصائيات الزوار تنتظر تطبيق تحديث قاعدة البيانات 0006.")}catch(e){msg(e.message)}}
 async function loadApps(){const box=$("#apps-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/apps?status="+encodeURIComponent($("#app-filter").value));const a=d.apps||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.name)+'</strong><p>'+esc(x.description)+'</p><div class="meta">القسم: '+esc(x.category)+' · الإصدار: '+esc(x.version)+' · الحزمة: '+esc(x.package_name)+'<br>معرّف المطوّر: '+esc(x.developer_uid)+' · التنزيلات: '+Number(x.downloads||0)+'<br>الحالة: '+esc(x.status)+' · '+esc(x.created_at)+'</div><div class="actions">'+(x.status==="pending_review"?'<button class="primary" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="approved">موافقة ونشر</button><button class="danger" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button>':'')+(x.status==="approved"?'<button class="danger" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="suspended">إيقاف النشر</button>':'')+(x.status==="suspended"?'<button class="primary" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="approved">إعادة النشر</button>':'')+'</div></article>').join(""):"لا توجد تطبيقات بهذه الحالة."}catch(e){box.textContent=e.message}}
 $("#app-filter").addEventListener("change",loadApps);
-$("#fdroid-import-form").addEventListener("submit",async e=>{
- e.preventDefault();
- const form=e.currentTarget, query=form.elements.query.value.trim(), box=$("#fdroid-import-results"), submit=form.querySelector('button[type="submit"]');
- submit.disabled=true; box.textContent="جارٍ البحث في F-Droid الرسمي...";
- try{
-  const response=await fetch("/api/fdroid/search?q="+encodeURIComponent(query),{credentials:"same-origin"});
-  const data=await response.json();
-  if(!response.ok)throw Error(data.message||data.error||"تعذر البحث");
-  const results=Array.isArray(data.apps)?data.apps:[];
-  box.innerHTML=results.length?results.map(a=>'<article class="item"><strong>'+esc(a.name)+'</strong><p>'+esc(a.description||"")+'</p><div class="meta">الحزمة: '+esc(a.package_name)+' · المطوّر: '+esc(a.developer||"غير محدد")+' · الإصدار: '+esc(a.version||"غير محدد")+'</div><div class="actions"><button class="primary" type="button" data-fdroid-import="'+esc(a.package_name)+'">إضافة للمتجر</button><a href="'+esc(a.source_url)+'" target="_blank" rel="noopener noreferrer">صفحة F-Droid الرسمية</a></div></article>').join(""):"لم تظهر نتائج مطابقة في F-Droid.";
- }catch(err){box.textContent=err.message}
- finally{submit.disabled=false}
-});
-$("#fdroid-import-results").addEventListener("click",async e=>{
- const b=e.target.closest("[data-fdroid-import]");if(!b)return;
- b.disabled=true;const form=$("#fdroid-import-form");
- try{
-  const response=await fetch("/api/owner/fdroid/import",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:b.dataset.fdroidImport,category:form.elements.category.value})});
-  const data=await response.json();if(!response.ok)throw Error(data.message||data.error||"تعذرت الإضافة");
-  b.textContent="أُضيف للمتجر";b.disabled=true;msg(data.message||"تمت الإضافة.");await loadOverview();await loadApps();
- }catch(err){msg(err.message);b.disabled=false}
-});
 $("#owner-upload").addEventListener("submit",async e=>{e.preventDefault();const b=$("#owner-upload-submit");b.disabled=true;msg("جارٍ رفع ملف APK إلى التخزين السحابي...");try{const d=await api("/api/owner/apps",{method:"POST",body:new FormData(e.currentTarget)});msg(d.message||"تم الرفع.");e.currentTarget.reset();await loadOverview();await loadApps()}catch(err){msg(err.message)}finally{b.disabled=false}});
 async function loadOwnerUpdateTargets(){try{const d=await api("/api/owner/apps?status=approved");const s=$("#owner-update-app");s.replaceChildren();(d.apps||[]).forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — "+(a.version||"؟");s.append(o)});$("#owner-update-submit").disabled=!s.options.length}catch(e){msg(e.message)}}
 $("#owner-update-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=$("#owner-update-submit"),file=f.elements.apk.files[0];if(!file||file.size>100*1024*1024){msg("اختر APK لا يتجاوز 100 ميغابايت.");return}if(!f.elements.app_id.value){msg("لا يوجد تطبيق منشور لتحديثه.");return}b.disabled=true;msg("جارٍ رفع التحديث...");try{const d=await api("/api/owner/apps/"+encodeURIComponent(f.elements.app_id.value)+"/updates",{method:"POST",body:new FormData(f)});msg(d.message||"تم إرسال التحديث للمراجعة.");f.reset();await loadUpdates();await loadOverview()}catch(err){msg(err.message)}finally{b.disabled=false}});
