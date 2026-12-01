@@ -522,6 +522,32 @@ function closeStoreMenu(){const backdrop=document.querySelector("#menu-backdrop"
 document.querySelector("#menu-toggle")?.addEventListener("click",()=>{const backdrop=document.querySelector("#menu-backdrop");if(backdrop)backdrop.hidden=false;document.querySelector("#menu-toggle")?.setAttribute("aria-expanded","true");});
 document.querySelector("#menu-close")?.addEventListener("click",closeStoreMenu);
 document.querySelector("#menu-backdrop")?.addEventListener("click",event=>{if(event.target.id==="menu-backdrop")closeStoreMenu();});
+
+async function loadPoints() {
+  const balance = document.querySelector("#points-balance");
+  const history = document.querySelector("#points-history");
+  if (balance) balance.textContent = "جارٍ تحميل رصيدك…";
+  if (history) history.replaceChildren();
+  try {
+    const response = await fetch("/api/points", { credentials: "same-origin" });
+    const data = await response.json();
+    if (response.status === 401) {
+      if (balance) balance.textContent = "سجّل الدخول حتى تجمع نقاطك وتشاهد رصيدك.";
+      return;
+    }
+    if (!response.ok) throw new Error(data.message || "تعذر تحميل النقاط.");
+    if (balance) balance.textContent = "رصيدك الحالي: " + Number(data.balance || 0) + " نقطة";
+    const rows = Array.isArray(data.history) ? data.history : [];
+    if (history) history.innerHTML = rows.length ? rows.map(row =>
+      '<article class="point-row"><strong>' + (Number(row.delta) > 0 ? "+" : "") + Number(row.delta) +
+      ' نقطة</strong><span>' + (row.reason === "successful_app_download" ? "تنزيل تطبيق مكتمل" : "حركة نقاط") +
+      '</span><small>' + escapeHtml(row.created_at || "") + '</small></article>'
+    ).join("") : '<p class="panel-note">لا توجد حركات نقاط بعد.</p>';
+  } catch (error) {
+    if (balance) balance.textContent = error.message || "تعذر تحميل النقاط حالياً.";
+  }
+}
+
 function setStoreView(view) {
   currentView = view;
   const panels = {
@@ -541,6 +567,7 @@ document.querySelectorAll(".view-button[data-view]").forEach(button => {
     const view = button.dataset.view;
     setStoreView(view);
     if (view === "library" || view === "updates") renderLibrary();
+    if (view === "points") loadPoints();
     closeStoreMenu();
     window.scrollTo({top:0,behavior:"smooth"});
   });
