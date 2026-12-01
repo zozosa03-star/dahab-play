@@ -276,6 +276,185 @@ function getAppFiles(env) {
 const MAX_APK_BYTES = 100 * 1024 * 1024;
 const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
 
+function decodeHtmlText(value) {
+  return String(value || "").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
+    .replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">");
+}
+
+async function readBoundedApk(response, expectedSize) {
+  if (!response.body) throw new Error("apk_download_failed");
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    total += part.value.byteLength;
+    if (total > expectedSize || total > MAX_APK_BYTES) {
+      try { await reader.cancel(); } catch {}
+      throw new Error(total > MAX_APK_BYTES ? "apk_too_large" : "apk_size_mismatch");
+    }
+    chunks.push(part.value);
+  }
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { output.set(chunk, offset); offset += chunk.byteLength; }
+  return output.buffer;
+}
+
+function metaDescription(html) {
+  for (const tag of String(html || "").match(/<meta\b[^>]*>/gi) || []) {
+    const name = tag.match(/\b(?:name|property)\s*=\s*["'](?:description|og:description)["']/i);
+    const content = tag.match(/\bcontent\s*=\s*(["'])(.*?)\1/i);
+    if (name && content) return cleanText(decodeHtmlText(content[2]), 1000);
+  }
+  return "";
+}
+
+async function import2113App(request, env, uid) {
+  const storage = getAppFiles(env);
+  if (!storage?.put || !storage?.delete) {
+    return json({ error: "storage_not_configured", message: "التخزين السحابي Tigris غير مضبوط." }, 503);
+  }
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+  const packageName = cleanText(body?.package_name, 160);
+  if (!PACKAGE_NAME.test(packageName)) return json({ error: "invalid_package", message: "أدخل اسم حزمة صحيحاً." }, 400);
+
+  let catalogResponse;
+  try {
+    catalogResponse = await fetch("https://raw.githubusercontent.com/2113apps/verified-android-apps/main/apps.json", {
+      headers: { accept: "application/json" }
+    });
+    if (!catalogResponse.ok) throw new Error("catalog_unavailable");
+  } catch {
+    return json({ error: "source_unavailable", message: "تعذر الوصول إلى قائمة تطبيقات 2113 حالياً." }, 502);
+  }
+  let catalog;
+  try { catalog = await catalogResponse.json(); } catch {
+    return json({ error: "invalid_source_catalog", message: "قائمة التطبيقات المستلمة غير صالحة." }, 502);
+  }
+  const app = (Array.isArray(catalog?.apps) ? catalog.apps : []).find(item => item?.package === packageName);
+  if (!app) return json({ error: "app_not_found", message: "لم نجد هذه الحزمة ضمن قائمة 2113 Apps." }, 404);
+
+  const expectedHash = String(app.sha256 || "").toLowerCase();
+  const signerHashes = Array.isArray(app.signers) ? app.signers.map(value => String(value).toLowerCase()) : [];
+  const expectedSize = Number(app.size);
+  const version = cleanText(app.version, 40);
+  const name = cleanText(app.name, 80);
+  const license = cleanText(app.license, 80);
+  if (!name || !version || !license || !/^[a-f0-9]{64}$/.test(expectedHash) ||
+      !signerHashes.length || signerHashes.some(value => !/^[a-f0-9]{64}$/.test(value)) ||
+      !Number.isSafeInteger(expectedSize) || expectedSize < 4 || expectedSize > MAX_APK_BYTES) {
+    return json({ error: "unverified_catalog_entry", message: "بيانات التطبيق لا تستوفي شروط التحقق أو يتجاوز الحجم 100 ميغابايت." }, 422);
+  }
+
+  let pageUrl;
+  try { pageUrl = new URL(String(app.page || "")); } catch { return json({ error: "invalid_source_page" }, 422); }
+  if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !pageUrl.pathname.startsWith("/apps/")) {
+    return json({ error: "invalid_source_page", message: "رابط صفحة المصدر غير موثوق." }, 422);
+  }
+  const existing = await env.DB.prepare(
+    "SELECT id,name,version,status FROM apps WHERE package_name=? LIMIT 1"
+  ).bind(packageName).first();
+  if (existing) {
+    return json({ error: "app_already_exists", message: "هذا التطبيق موجود مسبقاً في دهب بلاي.", app: existing }, 409);
+  }
+
+  let pageHtml;
+  try {
+    const pageResponse = await fetch(pageUrl.toString(), { headers: { accept: "text/html" } });
+    if (!pageResponse.ok || new URL(pageResponse.url || pageUrl.toString()).hostname !== "h5.2113.net") {
+      throw new Error("source_page_unavailable");
+    }
+    pageHtml = await pageResponse.text();
+  } catch {
+    return json({ error: "source_page_unavailable", message: "تعذر قراءة صفحة التطبيق على 2113." }, 502);
+  }
+
+  const downloadMatch = pageHtml.match(/\bhref\s*=\s*(["'])(https:\/\/h5-dl\.2113\.net\/[^"']+\.apk(?:\?[^"']*)?)\1/i);
+  if (!downloadMatch) {
+    return json({ error: "direct_apk_missing", message: "صفحة 2113 لا تعرض رابط APK مباشر لهذا التطبيق." }, 422);
+  }
+  const downloadUrl = new URL(decodeHtmlText(downloadMatch[2]));
+  if (downloadUrl.protocol !== "https:" || downloadUrl.hostname !== "h5-dl.2113.net" ||
+      !downloadUrl.pathname.toLowerCase().endsWith(".apk")) {
+    return json({ error: "invalid_download_url", message: "رابط ملف APK غير مقبول." }, 422);
+  }
+
+  let bytes;
+  try {
+    const apkResponse = await fetch(downloadUrl.toString(), { headers: { accept: "application/vnd.android.package-archive, application/octet-stream" } });
+    const finalUrl = new URL(apkResponse.url || downloadUrl.toString());
+    if (!apkResponse.ok || finalUrl.protocol !== "https:" || finalUrl.hostname !== "h5-dl.2113.net") {
+      throw new Error("apk_download_failed");
+    }
+    const declaredSize = Number(apkResponse.headers.get("content-length") || 0);
+    if (declaredSize && declaredSize !== expectedSize) throw new Error("apk_size_mismatch");
+    if (declaredSize > MAX_APK_BYTES) throw new Error("apk_too_large");
+    bytes = await readBoundedApk(apkResponse, expectedSize);
+  } catch (error) {
+    const reason = String(error?.message || "");
+    if (reason === "apk_size_mismatch") return json({ error: "apk_size_mismatch", message: "حجم الملف لا يطابق بيانات 2113." }, 422);
+    if (reason === "apk_too_large") return json({ error: "apk_too_large", message: "حجم APK يتجاوز الحد الأقصى 100 ميغابايت." }, 413);
+    return json({ error: "apk_download_failed", message: "تعذر تنزيل ملف APK من مصدر 2113." }, 502);
+  }
+
+  if (bytes.byteLength !== expectedSize) {
+    return json({ error: "apk_size_mismatch", message: "حجم الملف المستلم لا يطابق الحجم المسجل في 2113." }, 422);
+  }
+  const signature = new Uint8Array(bytes, 0, 4);
+  if (signature[0] !== 0x50 || signature[1] !== 0x4b || signature[2] !== 0x03 || signature[3] !== 0x04) {
+    return json({ error: "invalid_apk", message: "الملف المستلم ليس APK/ZIP صالحاً." }, 422);
+  }
+  const actualHash = bytesToHex(await crypto.subtle.digest("SHA-256", bytes));
+  if (actualHash !== expectedHash) {
+    return json({ error: "apk_hash_mismatch", message: "فشل تطابق SHA-256؛ لم يتم حفظ الملف." }, 422);
+  }
+
+  const categoryMap = {
+    "System Tools": "أدوات", "Productivity": "أدوات", "Network & Privacy": "أدوات",
+    "Media": "ترفيه", "Reading & Maps": "كتب", "Cloud & Self-Hosted": "أدوات",
+    "Customization": "أخرى", "Strategy Games": "ألعاب", "Sandbox Games": "ألعاب",
+    "Adventure & RPG": "ألعاب", "Simulation Games": "ألعاب", "Puzzle & Arcade": "ألعاب",
+    "PC Emulators": "ألعاب", "Minecraft Launchers": "ألعاب", "Console Emulators": "ألعاب"
+  };
+  const category = categoryMap[cleanText(app.category, 80)] || "أخرى";
+  const description = metaDescription(pageHtml) || ("تطبيق مجاني من 2113 Apps. الترخيص: " + license + ".");
+  const id = crypto.randomUUID();
+  const objectKey = "apps/" + id + ".apk";
+  const sourceLabel = "2113 Apps · " + cleanText(app.source, 32) + " · " + cleanText(app.signedBy, 32);
+  try {
+    await storage.put(objectKey, bytes, {
+      httpMetadata: { contentType: "application/vnd.android.package-archive" },
+      customMetadata: {
+        appId: id, ownerUid: uid, packageName, version, sha256: actualHash,
+        sourcePage: pageUrl.toString(), sourceLabel, license,
+        signerSha256: signerHashes.join(",")
+      }
+    });
+    await env.DB.prepare(
+      "INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,source_url,source_kind,source_label,license,status) VALUES (?,?,?,?,?,?,?,?,?,'2113',?,?, 'approved')"
+    ).bind(id, uid, name, description, category, version, packageName, objectKey,
+      pageUrl.toString(), sourceLabel, license).run();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)"
+      ).bind(crypto.randomUUID(), uid, "owner_app_imported_2113", "app", id,
+        JSON.stringify({ package_name: packageName, version, sha256: actualHash, signer_sha256: signerHashes, source: app.source })).run();
+    } catch {}
+  } catch {
+    try { await storage.delete(objectKey); } catch {}
+    return json({ error: "import_failed", message: "تم التحقق من الملف لكن تعذر حفظه في سحابة دهب بلاي." }, 500);
+  }
+
+  return json({
+    ok: true,
+    app: { id, name, version, package_name: packageName, status: "approved", sha256: actualHash },
+    message: "تم استيراد " + name + " والتحقق من SHA-256 وحفظه في سحابة دهب بلاي."
+  }, 201);
+}
+
 async function requireDeveloper(request, env) {
   const sessionUser = await currentUser(request, env);
   if (sessionUser?.role === "developer") return sessionUser.uid;
@@ -870,6 +1049,10 @@ export default {
           } catch {}
           return json({ stats: { apps:apps?.total||0, pending_apps:pending?.total||0, pending_updates:updates?.total||0, pending_ads:ads?.total||0, users:users?.total||0, ...visitors } });
         } catch { return json({ error: "database_error" }, 500); }
+      }
+
+      if (url.pathname === "/api/owner/apps/import-2113" && request.method === "POST") {
+        return import2113App(request, env, uid);
       }
 
       if (url.pathname === "/api/owner/apps" && request.method === "GET") {
