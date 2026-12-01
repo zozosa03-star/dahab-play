@@ -615,7 +615,7 @@ export default {
       try {
         // Full catalog query: ratings, developer name, and category aliases.
         const { results } = await env.DB.prepare(
-          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND " + searchFilter + " GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 300"
+          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,a.source_url,a.source_kind,a.source_label,a.license,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND " + searchFilter + " GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 300"
         ).bind(category, category, category, q, q, q).all();
         return json({ apps: results || [] });
       } catch (primaryError) {
@@ -625,7 +625,7 @@ export default {
 
       try {
         const { results } = await env.DB.prepare(
-          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,NULL AS rating,0 AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid WHERE a.status='approved' AND (?='' OR a.category=?) AND " + searchFilter + " ORDER BY a.downloads DESC,a.created_at DESC LIMIT 300"
+          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,a.source_url,a.source_kind,a.source_label,a.license,NULL AS rating,0 AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid WHERE a.status='approved' AND (?='' OR a.category=?) AND " + searchFilter + " ORDER BY a.downloads DESC,a.created_at DESC LIMIT 300"
         ).bind(category, category, q, q, q).all();
         return json({ apps: results || [] });
       } catch (fallbackError) {
@@ -636,7 +636,7 @@ export default {
         // Last safe fallback: list only app metadata that exists in the apps table.
         // Without an object_key, the frontend will not present an unverified download.
         const { results } = await env.DB.prepare(
-          "SELECT id,name,description,category,icon_url,version,package_name,downloads,NULL AS download_url,NULL AS developer,NULL AS rating,0 AS review_count FROM apps WHERE status='approved' AND (?='' OR category=?) AND (?='' OR name LIKE '%' || ? || '%' OR description LIKE '%' || ? || '%') ORDER BY downloads DESC,created_at DESC LIMIT 300"
+          "SELECT id,name,description,category,icon_url,version,package_name,downloads,CASE WHEN object_key IS NOT NULL THEN '/api/apps/' || id || '/download' ELSE NULL END AS download_url,source_url,source_kind,source_label,license,NULL AS developer,NULL AS rating,0 AS review_count FROM apps WHERE status='approved' AND (?='' OR category=?) AND (?='' OR name LIKE '%' || ? || '%' OR description LIKE '%' || ? || '%') ORDER BY downloads DESC,created_at DESC LIMIT 300"
         ).bind(category, category, q, q, q).all();
         return json({ apps: results || [] });
       } catch (finalError) {
@@ -783,6 +783,44 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/fdroid/import" && request.method === "POST") {
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const packageName = cleanText(body?.package_name, 160);
+        const allowedCategories = ["تواصل","ألعاب","أدوات","تعليم","تعديل","ترفيه","كتب","تسوق","خدمات","سفر","رياضة"];
+        const category = allowedCategories.includes(body?.category) ? body.category : "أدوات";
+        if (!PACKAGE_NAME.test(packageName)) return json({ error: "invalid_package_name", message: "اسم حزمة التطبيق غير صالح." }, 400);
+        try {
+          const existing = await env.DB.prepare("SELECT id,name FROM apps WHERE package_name=? LIMIT 1").bind(packageName).first();
+          if (existing) return json({ error: "already_imported", message: "هذا التطبيق موجود مسبقاً في المتجر.", app: existing }, 409);
+          const upstream = await fetch("https://search.f-droid.org/api/search_apps?q=" + encodeURIComponent(packageName), {
+            headers: { "accept": "application/json" },
+            cf: { cacheTtl: 300, cacheEverything: true }
+          });
+          if (!upstream.ok) return json({ error: "fdroid_unavailable", message: "تعذر التحقق من بيانات F-Droid حالياً." }, 502);
+          const payload = await upstream.json();
+          const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.apps) ? payload.apps : Array.isArray(payload?.results) ? payload.results : [];
+          const item = rows.find(value => String(value.packageName || value.package_name || value.package || "") === packageName);
+          if (!item) return json({ error: "fdroid_app_not_found", message: "لم نجد هذه الحزمة في بحث F-Droid الرسمي." }, 404);
+          const nameValue = item.name || item.localized?.["en-US"]?.name || item.localized?.en?.name || packageName;
+          const summaryValue = item.summary || item.description || item.localized?.["en-US"]?.summary || "";
+          const iconValue = item.icon || item.iconUrl || item.icon_url || "";
+          const iconUrl = typeof iconValue === "string" && /^https:\/\//i.test(iconValue) ? iconValue : "";
+          const version = cleanText(item.versionName || item.version || "", 40);
+          const license = cleanText(item.license || item.licenseName || "", 80);
+          const id = crypto.randomUUID();
+          const sourceUrl = "https://f-droid.org/packages/" + encodeURIComponent(packageName) + "/";
+          await env.DB.prepare("INSERT INTO apps (id,developer_uid,name,description,category,icon_url,version,package_name,object_key,source_url,source_kind,source_label,license,status) VALUES (?,?,?,?,?,?,?,?,NULL,?,'fdroid','F-Droid الرسمي',?,'approved')")
+            .bind(id, uid, cleanText(typeof nameValue === "string" ? nameValue : packageName, 80), cleanText(typeof summaryValue === "string" ? summaryValue : "", 1000), category, iconUrl, version, packageName, sourceUrl, license).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), uid, "owner_imported_fdroid_app", "app", id, JSON.stringify({ package_name: packageName, source_url: sourceUrl })).run();
+          return json({ ok: true, app: { id, package_name: packageName, source_url: sourceUrl }, message: "تمت إضافة التطبيق من بيانات F-Droid الرسمية. زر تثبيت يفتح صفحته الرسمية." }, 201);
+        } catch (error) {
+          console.error("F-Droid import failed:", String(error?.message || error).slice(0, 200));
+          return json({ error: "fdroid_import_failed", message: "تعذرت إضافة التطبيق. تأكد من تطبيق تحديث قاعدة البيانات 0007." }, 500);
+        }
+      }
 
       if (url.pathname === "/api/owner/messages" && request.method === "GET") {
         try {
