@@ -251,7 +251,9 @@ async function openAppDetails(app) {
     const sourceLabel = escapeHtml(app.source_label || "المصدر الخارجي");
     const sourceNote = app.wallet_kind === "sham"
       ? "لماذا نوجهك إلى موقع شام كاش؟ لأن ملف التثبيت يجب أن يأتي من الشركة المالكة نفسها حتى تحصل على النسخة الصحيحة والآمنة، ولا نضع ملف APK غير موثّق أو قديماً. افتح الموقع الرسمي واتبع خيار التنزيل المتاح هناك."
-      : app.source_kind === "fdroid"
+      : app.wallet_kind === "syriatel"
+        ? "سيريتل كاش خدمة ضمن تطبيق «أقرب إليك» وليست تطبيقاً مستقلاً. زر التثبيت يفتح رابط سيريتل الرسمي الخاص بالتطبيق، وقد يحوّلك إلى مسار التحميل المناسب؛ لم نسمّه APK مباشراً لأن الرابط قد يمر بصفحة أو تحويل. ويمكنك أيضاً طلب الرمز *580# من خط سيريتل لتحميل التطبيق."
+        : app.source_kind === "fdroid"
         ? "لماذا يتم توجيهك؟ هذه صفحة التطبيق في F-Droid، وتعرض الإصدار ومتطلبات Android ومعلومات التوقيع قبل التنزيل. تنزيل APK مباشرة من صفحة F-Droid لا يوفّر إشعارات تحديث تلقائية؛ يُنصح بعميل F-Droid لإدارة التحديثات."
         : app.source_kind === "official_web"
           ? "لماذا يتم توجيهك؟ هذا الموقع الرسمي للمطوّر أو اللعبة. قد يوفّر معلومات أو خدمة ويب فقط ولا يقدّم ملف APK؛ زر «تثبيت» يفتح المصدر الرسمي ولا يعني تثبيتاً تلقائياً."
@@ -315,9 +317,9 @@ const walletApps = {
     wallet_kind:"syriatel", name:"سيريتل كاش", category:"محافظ إلكترونية",
     icon_markup:'<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="7" width="32" height="50" rx="8" fill="#e8e5df"/><rect x="20" y="13" width="24" height="34" rx="3" fill="#a8212c"/><circle cx="32" cy="52" r="2.5" fill="#a8212c"/><path d="M25 29c4-5 10-5 14 0M28 34c2-2 6-2 8 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
     description:"خدمة الدفع والتحويل الإلكتروني من سيريتل. الخدمة تعمل عبر تطبيق «أقرب إليك» أو الرمز *3040#، وليست تطبيقاً مستقلاً باسم سيريتل كاش.",
-    developer:"سيريتل", direct_apk:true, download_url:"http://app.syriatel.sy/a/AAE",
-    source_url:"http://app.syriatel.sy/a/AAE", source_kind:"direct_apk",
-    source_label:"رابط سيريتل المعتمد لتطبيق أقرب إليك"
+    developer:"سيريتل",
+    source_url:"http://app.syriatel.sy/a/AAE", source_kind:"official_web",
+    source_label:"رابط سيريتل الرسمي لتطبيق أقرب إليك"
   },
   mtn: {
     wallet_kind:"mtn", name:"MTN كاش", category:"محافظ إلكترونية",
