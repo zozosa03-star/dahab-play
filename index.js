@@ -525,8 +525,8 @@ export default {
         const apps = rows.slice(0, 20).map(item => {
           const packageName = String(item.packageName || item.package_name || item.package || "");
           if (!/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/.test(packageName)) return null;
-          const nameValue = item.name || item.localized?.en-US?.name || item.localized?.en?.name || packageName;
-          const summaryValue = item.summary || item.description || item.localized?.en-US?.summary || "";
+          const nameValue = item.name || item.localized?.["en-US"]?.name || item.localized?.en?.name || packageName;
+          const summaryValue = item.summary || item.description || item.localized?.["en-US"]?.summary || "";
           const iconValue = item.icon || item.iconUrl || item.icon_url || "";
           const iconUrl = typeof iconValue === "string" && /^https:\/\//i.test(iconValue) ? iconValue : "";
           return {
