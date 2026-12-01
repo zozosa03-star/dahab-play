@@ -9,11 +9,11 @@
   <meta name="apple-mobile-web-app-title" content="دهب بلاي">
   <meta name="description" content="دهب بلاي متجر تطبيقات مستقل بواجهة عربية وتنزيلات APK موثوقة.">
   <title>دهب بلاي | Dahab Play</title>
-  <link rel="stylesheet" href="/style.css?v=20261201-store-3">
+  <link rel="stylesheet" href="/style.css?v=20261201-settings-1">
 </head>
 <body>
 <header class="top"><div class="top-brand"><button id="menu-toggle" class="menu-toggle" type="button" aria-controls="store-menu" aria-expanded="false" aria-label="فتح القائمة">☰</button><div class="brand">✦ دهب بلاي</div></div><label class="search-capsule"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="ابحث عن تطبيق أو لعبة..." aria-label="البحث عن تطبيق"></label><div class="top-actions"><button id="install-app" type="button">تثبيت المتجر</button><a class="download-btn" href="/developer.html">للمطورين</a></div></header>
-<div class="menu-backdrop" id="menu-backdrop" hidden><aside class="store-menu" id="store-menu" aria-label="القائمة الرئيسية"><div class="menu-heading"><strong>قائمة دهب بلاي</strong><button id="menu-close" type="button" aria-label="إغلاق القائمة">×</button></div><button id="login" class="menu-link" type="button">الحساب / تسجيل الدخول</button><button class="menu-link view-button" type="button" data-view="library">مكتبتي</button><button class="menu-link view-button" type="button" data-view="updates">التحديثات</button><button class="menu-link view-button" type="button" data-view="points">النقاط</button><a class="menu-link" href="#banner-top">الإعلانات وطلب إعلان</a><a class="menu-link" data-owner-only hidden href="/admin.html">الإدارة</a><a class="menu-link" href="/developer.html">المطورون</a><a class="menu-link" href="/terms.html">الشروط والأحكام</a><a class="menu-link" href="/privacy.html">سياسة الخصوصية</a><a class="menu-link" href="/rights.html">الملكية الفكرية</a><a class="menu-link" href="/licenses.html">التراخيص ومصادر التطبيقات</a><a class="menu-link" href="/contact.html">مراسلة الإدارة</a><a class="menu-link" href="#settings">الإعدادات</a></aside></div><div class="store-layout"><div class="store-content">
+<div class="menu-backdrop" id="menu-backdrop" hidden><aside class="store-menu" id="store-menu" aria-label="القائمة الرئيسية"><div class="menu-heading"><strong>قائمة دهب بلاي</strong><button id="menu-close" type="button" aria-label="إغلاق القائمة">×</button></div><button id="login" class="menu-link" type="button">الحساب / تسجيل الدخول</button><button class="menu-link view-button" type="button" data-view="library">مكتبتي</button><button class="menu-link view-button" type="button" data-view="updates">التحديثات</button><button class="menu-link view-button" type="button" data-view="points">النقاط</button><a class="menu-link" href="#banner-top">الإعلانات وطلب إعلان</a><a class="menu-link" data-owner-only hidden href="/admin.html">الإدارة</a><a class="menu-link" href="/developer.html">المطورون</a><a class="menu-link" href="/terms.html">الشروط والأحكام</a><a class="menu-link" href="/privacy.html">سياسة الخصوصية</a><a class="menu-link" href="/rights.html">الملكية الفكرية</a><a class="menu-link" href="/licenses.html">التراخيص ومصادر التطبيقات</a><a class="menu-link" href="/contact.html">مراسلة الإدارة</a><button class="menu-link view-button" type="button" data-view="settings">الإعدادات</button></aside></div><div class="store-layout"><div class="store-content">
 <nav class="cats category-tabs" id="categories" aria-label="أقسام التطبيقات"><button class="active" data-category="تواصل" aria-pressed="true">تواصل</button><button data-category="ألعاب" aria-pressed="false">ألعاب</button><button data-category="أدوات" aria-pressed="false">أدوات</button><button data-category="تعليم" aria-pressed="false">تعليم</button><button data-category="تعديل" aria-pressed="false">تعديل</button><button data-category="ترفيه" aria-pressed="false">ترفيه</button><button data-category="كتب" aria-pressed="false">كتب</button><button data-category="تسوق" aria-pressed="false">تسوق</button><button data-category="خدمات" aria-pressed="false">خدمات</button><button data-category="سفر" aria-pressed="false">سفر</button><button data-category="رياضة" aria-pressed="false">رياضة</button></nav>
 <dialog id="advertise-dialog" aria-labelledby="advertise-title">
   <form id="advertise-form" class="auth-form">
@@ -34,6 +34,37 @@
 <section id="library-panel" class="view-panel" hidden><div class="section-head"><h2>مكتبتي</h2><span id="library-count">0 تطبيق</span></div><p class="panel-note">تُحفظ التطبيقات في حسابك لتظهر معك عند تسجيل الدخول من أي جهاز.</p><p id="library-status" class="panel-note" role="status" aria-live="polite"></p><div id="library-apps" class="apps"><article class="empty">لم تحفظ أي تطبيق بعد.</article></div></section>
 <section id="updates-panel" class="view-panel" hidden><div class="section-head"><h2>تحديثات التطبيقات</h2></div><p class="panel-note">سنقارن إصدارات التطبيقات التي حفظتها في مكتبتك. فحص التطبيقات المثبتة فعلياً على الهاتف يحتاج تطبيق دهب بلاي المرافق لنظام أندرويد وإذن منك.</p><div id="updates-apps" class="apps"><article class="empty">لا توجد تحديثات محفوظة حالياً.</article></div></section>
 <section id="points-panel" class="view-panel" hidden><div class="section-head"><h2>نقاط دهب</h2></div><p id="points-balance" class="points-balance">سجّل الدخول لعرض رصيدك.</p><div id="points-history" class="points-history"></div><p class="panel-note">تُضاف نقطتان بعد اكتمال تنزيل ملف APK حتى النهاية. إلغاء التنزيل أو فشله لا يمنح نقاطاً.</p></section>
+<section id="settings-panel" class="view-panel" hidden>
+  <div class="section-head"><h2>إعدادات الحساب</h2><span>حسابك وأمانك</span></div>
+  <div class="settings-card">
+    <h3>بيانات الحساب</h3>
+    <p id="settings-status" class="panel-note" role="status" aria-live="polite">جارٍ تحميل بيانات الحساب…</p>
+    <form id="settings-profile-form" class="auth-form">
+      <label>الاسم الظاهر <input id="settings-name" name="display_name" minlength="2" maxlength="80" required autocomplete="name"></label>
+      <label>البريد الإلكتروني <input id="settings-email" name="email" type="email" maxlength="254" required autocomplete="email"></label>
+      <label>كلمة المرور الحالية للتأكيد <input id="settings-current-password" name="current_password" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></label>
+      <button id="settings-save-profile" type="submit">حفظ بيانات الحساب</button>
+    </form>
+  </div>
+  <div class="settings-card">
+    <h3>تغيير كلمة المرور</h3>
+    <form id="settings-password-form" class="auth-form">
+      <label>كلمة المرور الحالية <input id="settings-password-current" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></label>
+      <label>كلمة المرور الجديدة <input id="settings-new-password" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label>
+      <label>تأكيد كلمة المرور الجديدة <input id="settings-confirm-password" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label>
+      <button id="settings-save-password" type="submit">تحديث كلمة المرور</button>
+    </form>
+  </div>
+  <div class="settings-card">
+    <h3>الإشعارات</h3>
+    <label class="settings-toggle"><input id="settings-notifications" type="checkbox"> تفعيل تنبيهات المتجر داخل الموقع</label>
+    <p class="panel-note">هذا الخيار يحفظ تفضيلك داخل المتصفح. إشعارات الهاتف حتى عند إغلاق التطبيق تحتاج نسخة أندرويد مخصصة.</p>
+  </div>
+  <div class="settings-card">
+    <h3>الجلسة</h3>
+    <button id="settings-logout" type="button">تسجيل الخروج من الحساب</button>
+  </div>
+</section>
 
 </main></div></div>
 <nav class="bottom-nav" aria-label="التنقل الرئيسي"><button class="view-button active" type="button" data-view="home">الرئيسية</button><button class="view-button" type="button" data-view="library">المكتبة</button><button class="view-button" type="button" data-view="updates">التحديثات</button><button class="view-button" type="button" data-view="points">النقاط</button></nav>
@@ -109,5 +140,5 @@
 (async()=>{try{const r=await fetch("/api/ads",{credentials:"omit"});if(!r.ok)return;const d=await r.json();const slots=[document.getElementById("banner-top"),document.getElementById("banner-bottom")].filter(Boolean);for(const [i,ad] of (d.ads||[]).slice(0,slots.length).entries()){const slot=slots[i];slot.replaceChildren();const frame=document.createElement("iframe");frame.title=ad.title||"إعلان";frame.setAttribute("sandbox","allow-scripts allow-forms allow-popups");frame.setAttribute("referrerpolicy","no-referrer");frame.loading="lazy";frame.style.cssText="display:block;width:100%;min-height:280px;border:0;border-radius:16px;background:transparent";frame.srcdoc=ad.html_code;slot.append(frame)}}catch{} })();
 </script>
 
-<script src="/app.js?v=20261201-library-1"></script>
+<script src="/app.js?v=20261201-settings-2"></script>
 </body></html>

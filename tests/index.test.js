@@ -12,6 +12,14 @@ test("health endpoint reports the API is alive", async () => {
   assert.equal(body.ok, true);
 });
 
+test("account settings require an authenticated account", async () => {
+  const DB = { prepare() { return { bind() { return { first: async () => null }; } }; } };
+  const response = await worker.fetch(request("/api/account/settings"), { DB });
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.equal(body.error, "unauthorized");
+});
+
 test("assistant keeps working when D1 is not configured", async () => {
   const response = await worker.fetch(request("/api/bot", {
     method: "POST",
