@@ -512,6 +512,54 @@ export default {
       if (authResponse) return authResponse;
     }
 
+    if (url.pathname === "/api/account/settings" && ["GET","PATCH"].includes(request.method)) {
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      if (!env.DB) return json({ error: "database_unavailable", message: "قاعدة البيانات غير جاهزة." }, 503);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً لفتح إعدادات الحساب." }, 401);
+      if (request.method === "GET") {
+        try {
+          const account = await env.DB.prepare("SELECT u.uid,u.display_name,u.role,a.email FROM users u JOIN auth_accounts a ON a.uid=u.uid WHERE u.uid=? LIMIT 1").bind(user.uid).first();
+          if (!account) return json({ error: "account_not_found", message: "بيانات الحساب غير متاحة." }, 404);
+          return json({ user: { display_name: account.display_name, email: account.email, role: account.role } });
+        } catch {
+          return json({ error: "settings_load_failed", message: "تعذر تحميل بيانات الحساب." }, 500);
+        }
+      }
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json", message: "البيانات المرسلة غير صحيحة." }, 400); }
+      const currentPassword = String(body?.current_password || "");
+      const displayName = cleanText(body?.display_name, 80);
+      const email = cleanText(body?.email, 254).toLowerCase();
+      const newPassword = String(body?.new_password || "");
+      if (currentPassword.length < 8 || currentPassword.length > 128 ||
+          displayName.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+          (newPassword && (newPassword.length < 8 || newPassword.length > 128))) {
+        return json({ error: "invalid_settings", message: "تحقق من الاسم والبريد وكلمات المرور؛ كلمة المرور الجديدة يجب أن تكون 8 خانات على الأقل." }, 400);
+      }
+      try {
+        const account = await env.DB.prepare("SELECT a.uid,a.email,a.password_hash,a.salt FROM auth_accounts a JOIN users u ON u.uid=a.uid WHERE a.uid=? AND u.status='active' LIMIT 1").bind(user.uid).first();
+        if (!account || await passwordHash(currentPassword, account.salt) !== account.password_hash) {
+          return json({ error: "wrong_current_password", message: "كلمة المرور الحالية غير صحيحة." }, 403);
+        }
+        const statements = [
+          env.DB.prepare("UPDATE users SET display_name=? WHERE uid=?").bind(displayName, user.uid),
+          env.DB.prepare("UPDATE auth_accounts SET email=? WHERE uid=?").bind(email, user.uid)
+        ];
+        if (newPassword) {
+          const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+          const hash = await passwordHash(newPassword, salt);
+          statements.push(env.DB.prepare("UPDATE auth_accounts SET password_hash=?,salt=? WHERE uid=?").bind(hash, salt, user.uid));
+        }
+        await env.DB.batch(statements);
+        return json({ ok: true, user: { display_name: displayName, email, role: user.role } });
+      } catch (error) {
+        if (String(error?.message || "").includes("UNIQUE")) return json({ error: "email_exists", message: "هذا البريد الإلكتروني مستخدم بحساب آخر." }, 409);
+        console.error("Account settings update failed:", String(error?.message || error).slice(0, 180));
+        return json({ error: "settings_save_failed", message: "تعذر حفظ الإعدادات حالياً." }, 500);
+      }
+    }
+
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({ ok: true, service: "Dahab Play API", version: "0.3.0" });
     }
