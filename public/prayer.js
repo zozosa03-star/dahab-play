@@ -73,8 +73,9 @@
       country: countryInput?.value.trim() || "",
       notifications: !!notificationToggle?.checked,
       adhanEnabled: !!adhanToggle?.checked,
+      prayerAlerts: Object.fromEntries([...document.querySelectorAll("[data-prayer-alert]")].map(input => [input.dataset.prayerAlert, input.checked])),
       voice: "mishary",
-      coords: locationCoords || old.coords || null
+      coords: locationCoords
     }));
   }
   function setStatus(message, error = false) {
@@ -184,6 +185,8 @@
     const now = new Date();
     const nowMinute = now.getHours() * 60 + now.getMinutes();
     for (const [key, label] of names) {
+      const individualToggle = document.querySelector('[data-prayer-alert="' + key + '"]');
+      if (individualToggle && !individualToggle.checked) continue;
       const prayerMinute = minutesOf(currentTimings[key]);
       if (!Number.isFinite(prayerMinute) || nowMinute !== prayerMinute || now.getSeconds() > 15) continue;
       const alertKey = localDateKey() + ":" + key;
@@ -213,6 +216,7 @@
     else saveSettings();
   });
   adhanToggle?.addEventListener("change", saveSettings);
+  document.querySelectorAll("[data-prayer-alert]").forEach(input => input.addEventListener("change", saveSettings));
   cityInput?.addEventListener("change", saveSettings);
   countryInput?.addEventListener("change", saveSettings);
   fileInput?.addEventListener("change", () => {
@@ -228,6 +232,10 @@
   if (settings.country) countryInput.value = settings.country;
   notificationToggle.checked = !!settings.notifications && ("Notification" in window) && Notification.permission === "granted";
   adhanToggle.checked = !!settings.adhanEnabled;
+  document.querySelectorAll("[data-prayer-alert]").forEach(input => {
+    const saved = settings.prayerAlerts?.[input.dataset.prayerAlert];
+    input.checked = saved === undefined ? true : !!saved;
+  });
   if (settings.coords && Number.isFinite(settings.coords.latitude) && Number.isFinite(settings.coords.longitude)) {
     locationCoords = settings.coords;
     fetchTimings("coords", locationCoords).catch(() => setStatus("تعذر تحديث مواقيت الموقع المحفوظ. استخدم زر تحديد موقعي.", true));
