@@ -281,6 +281,27 @@ function decodeHtmlText(value) {
     .replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">");
 }
 
+async function readBoundedApk(response, expectedSize) {
+  if (!response.body) throw new Error("apk_download_failed");
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    total += part.value.byteLength;
+    if (total > expectedSize || total > MAX_APK_BYTES) {
+      try { await reader.cancel(); } catch {}
+      throw new Error(total > MAX_APK_BYTES ? "apk_too_large" : "apk_size_mismatch");
+    }
+    chunks.push(part.value);
+  }
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { output.set(chunk, offset); offset += chunk.byteLength; }
+  return output.buffer;
+}
+
 function metaDescription(html) {
   for (const tag of String(html || "").match(/<meta\b[^>]*>/gi) || []) {
     const name = tag.match(/\b(?:name|property)\s*=\s*["'](?:description|og:description)["']/i);
@@ -371,7 +392,7 @@ async function import2113App(request, env, uid) {
     const declaredSize = Number(apkResponse.headers.get("content-length") || 0);
     if (declaredSize && declaredSize !== expectedSize) throw new Error("apk_size_mismatch");
     if (declaredSize > MAX_APK_BYTES) throw new Error("apk_too_large");
-    bytes = await apkResponse.arrayBuffer();
+    bytes = await readBoundedApk(apkResponse, expectedSize);
   } catch (error) {
     const reason = String(error?.message || "");
     if (reason === "apk_size_mismatch") return json({ error: "apk_size_mismatch", message: "حجم الملف لا يطابق بيانات 2113." }, 422);
