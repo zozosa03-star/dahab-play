@@ -388,3 +388,8 @@ footer{padding:28px 16px calc(28px + env(safe-area-inset-bottom));line-height:2}
 .install-unavailable{opacity:.55;cursor:not-allowed}
 .fdroid-section{margin-top:24px;padding-top:14px;border-top:1px solid #eadbb8}
 @media(max-width:600px){#home-panel .banner-slot{min-height:100px}.category-tabs{top:0}}
+
+.points-balance{padding:16px;border:1px solid #eadbb8;border-radius:14px;background:#fffaf0;color:#805a10;font-weight:850}
+.points-history{display:grid;gap:8px;margin:12px 0}
+.point-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:12px;border:1px solid #eee8dc;border-radius:12px;background:#fff}
+.point-row strong{color:#805a10}.point-row small{color:#888;font-size:11px}
