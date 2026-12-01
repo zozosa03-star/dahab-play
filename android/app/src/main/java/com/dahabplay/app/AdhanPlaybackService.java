@@ -80,7 +80,7 @@ public class AdhanPlaybackService extends Service {
     @Override
     public void onDestroy() {
         releasePlayer();
-        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopForeground(true);
         super.onDestroy();
     }
 
