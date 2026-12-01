@@ -343,7 +343,7 @@ async function import2113App(request, env, uid) {
   const version = cleanText(app.version, 40);
   const name = cleanText(app.name, 80);
   const license = cleanText(app.license, 80);
-  const allowedLicense = /^(Apache-2\\.0|MIT|GPL-[0-9.]+(?:-only|-or-later)?|AGPL-[0-9.]+(?:-only|-or-later)?|LGPL-[0-9.]+(?:-only|-or-later)?|MPL-2\\.0|BSD-[0-9]-Clause|ISC|Unlicense|CC0-1\\.0|EPL-[0-9.]+|Artistic-2\\.0)$/i;
+  const allowedLicense = /^(Apache-2\.0|MIT|GPL-[0-9.]+(?:-only|-or-later)?|AGPL-[0-9.]+(?:-only|-or-later)?|LGPL-[0-9.]+(?:-only|-or-later)?|MPL-2\.0|BSD-[0-9]-Clause|ISC|Unlicense|CC0-1\.0|EPL-[0-9.]+|Artistic-2\.0)$/i;
   if (!allowedLicense.test(license) || !Array.isArray(app.trackers) || app.trackers.length !== 0 ||
       !Array.isArray(app.antiFeatures) || app.antiFeatures.length !== 0) {
     return json({ error: "app_policy_rejected", message: "التطبيق لا يطابق سياسة التراخيص الحرة ومنع المتتبعات والميزات غير الحرة." }, 422);
