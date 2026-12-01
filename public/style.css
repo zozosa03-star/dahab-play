@@ -393,3 +393,12 @@ footer{padding:28px 16px calc(28px + env(safe-area-inset-bottom));line-height:2}
 .points-history{display:grid;gap:8px;margin:12px 0}
 .point-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:12px;border:1px solid #eee8dc;border-radius:12px;background:#fff}
 .point-row strong{color:#805a10}.point-row small{color:#888;font-size:11px}
+
+/* Account settings panel */
+.settings-card{margin:16px 0;padding:18px;border:1px solid var(--gold-line,#e5d4aa);border-radius:16px;background:var(--surface,#fff);color:inherit}
+.settings-card h3{margin:0 0 10px;color:var(--gold-deep,#805a10)}
+.settings-card .auth-form{padding:8px 0 0;max-width:520px}
+.settings-card button{border:1px solid var(--gold-line,#d7bd7d);border-radius:10px;padding:11px 14px;background:var(--gold-soft,#fff7e6);color:var(--gold-deep,#805a10);font-weight:700}
+.settings-card button:disabled{opacity:.55}
+.settings-toggle{display:flex;align-items:center;gap:10px;margin:12px 0}
+.settings-toggle input{width:20px;height:20px;accent-color:#b58a35}
