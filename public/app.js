@@ -227,7 +227,8 @@ async function openAppDetails(app) {
   if (developer) developer.textContent = "المطوّر: " + (app.developer || "غير محدد");
   const icon = document.querySelector("#app-detail-icon");
   icon.replaceChildren();
-  if (app.icon_url && /^https:\/\//i.test(app.icon_url)) {
+  if (app.icon_markup) icon.innerHTML = app.icon_markup;
+  else if (app.icon_url && /^https:\/\//i.test(app.icon_url)) {
     const img = document.createElement("img"); img.src = app.icon_url; img.alt = ""; icon.append(img);
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
@@ -243,17 +244,19 @@ async function openAppDetails(app) {
     const directNote = app.wallet_kind === "syriatel"
       ? "هذا تنزيل تطبيق أقرب إليك من رابط سيريتل المعتمد؛ خدمة سيريتل كاش موجودة داخله وليست تطبيقاً مستقلاً. بعد تنزيل APK وافق على التثبيت من Android."
       : "هذا رابط ملف APK مباشر منشور من قناة MTN الرسمية، من دون المرور بصفحة تعريفية. بعد اكتمال التنزيل وافق على التثبيت من Android.";
-    download.innerHTML = '<section class="source-note"><h3>تنزيل مباشر من المصدر الرسمي</h3><p>' + escapeHtml(directNote) + '</p></section><div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" href="' + escapeHtml(app.download_url) + '" target="_blank" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div>';
+    download.innerHTML = '<section class="source-note"><h3>تنزيل مباشر من المصدر الرسمي</h3><p>' + escapeHtml(directNote) + '</p></section><div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div>';
   } else if (hasInternalApk) {
     download.innerHTML = '<p class="link-note">ملف APK متاح من دهب بلاي. بعد التنزيل، يعرض Android خطوة التثبيت وموافقتك.</p><div class="detail-actions"><a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تثبيت</a>' + cancelAction + '</div>';
   } else if (externalSource) {
     const sourceLabel = escapeHtml(app.source_label || "المصدر الخارجي");
-    const sourceNote = app.source_kind === "fdroid"
-      ? "لماذا يتم توجيهك؟ هذه صفحة التطبيق في F-Droid، وتعرض الإصدار ومتطلبات Android ومعلومات التوقيع قبل التنزيل. تنزيل APK مباشرة من صفحة F-Droid لا يوفّر إشعارات تحديث تلقائية؛ يُنصح بعميل F-Droid لإدارة التحديثات."
-      : app.source_kind === "official_web"
-        ? "لماذا يتم توجيهك؟ هذا الموقع الرسمي للمطوّر أو اللعبة. قد يوفّر معلومات أو خدمة ويب فقط ولا يقدّم ملف APK؛ زر «تثبيت» يفتح المصدر الرسمي ولا يعني تثبيتاً تلقائياً."
-        : "لماذا يتم توجيهك؟ ملف أو صفحة التنزيل موجودة لدى المطوّر نفسه، لذلك نفتح المصدر الرسمي بدلاً من استضافة نسخة غير مصرح بها داخل دهب بلاي.";
-    download.innerHTML = '<section class="source-note"><h3>مصدر التنزيل: ' + sourceLabel + '</h3><p>' + escapeHtml(sourceNote) + '</p><p>دهب بلاي لا يحجب هذا الرابط. لكن فتح الموقع وتوفر التنزيل قد يتأثران بالبلد واتصال الإنترنت وسياسات المصدر.</p></section><div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div><p class="link-note">سيُفتح المصدر في صفحة جديدة، وتبقى تفاصيل التطبيق في دهب بلاي.</p>';
+    const sourceNote = app.wallet_kind === "sham"
+      ? "لماذا نوجهك إلى موقع شام كاش؟ لأن ملف التثبيت يجب أن يأتي من الشركة المالكة نفسها حتى تحصل على النسخة الصحيحة والآمنة، ولا نضع ملف APK غير موثّق أو قديماً. افتح الموقع الرسمي واتبع خيار التنزيل المتاح هناك."
+      : app.source_kind === "fdroid"
+        ? "لماذا يتم توجيهك؟ هذه صفحة التطبيق في F-Droid، وتعرض الإصدار ومتطلبات Android ومعلومات التوقيع قبل التنزيل. تنزيل APK مباشرة من صفحة F-Droid لا يوفّر إشعارات تحديث تلقائية؛ يُنصح بعميل F-Droid لإدارة التحديثات."
+        : app.source_kind === "official_web"
+          ? "لماذا يتم توجيهك؟ هذا الموقع الرسمي للمطوّر أو اللعبة. قد يوفّر معلومات أو خدمة ويب فقط ولا يقدّم ملف APK؛ زر «تثبيت» يفتح المصدر الرسمي ولا يعني تثبيتاً تلقائياً."
+          : "لماذا يتم توجيهك؟ ملف أو صفحة التنزيل موجودة لدى المطوّر نفسه، لذلك نفتح المصدر الرسمي بدلاً من استضافة نسخة غير مصرح بها داخل دهب بلاي.";
+    download.innerHTML = '<section class="source-note"><h3>مصدر التنزيل: ' + sourceLabel + '</h3><p>' + escapeHtml(sourceNote) + '</p><p>دهب بلاي لا يحجب هذا الرابط. لكن فتح الموقع وتوفر التنزيل قد يتأثران بالبلد واتصال الإنترنت وسياسات المصدر.</p></section><div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_self" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div><p class="link-note">سيُفتح المصدر في صفحة جديدة، وتبقى تفاصيل التطبيق في دهب بلاي.</p>';
   } else {
     download.innerHTML = '<span class="unavailable-download">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</span><div class="detail-actions"><button type="button" class="download-btn install-btn install-unavailable" disabled>تثبيت</button>' + cancelAction + '</div>';
   }
@@ -303,12 +306,14 @@ async function openAppDetails(app) {
 const walletApps = {
   sham: {
     wallet_kind:"sham", name:"شام كاش", category:"محافظ إلكترونية",
+    icon_markup:'<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="15" width="48" height="36" rx="9" fill="#e7b84f"/><path d="M8 24h48" stroke="#5c3d08" stroke-width="4"/><path d="M40 32h16v12H40a6 6 0 0 1 0-12Z" fill="#fff1c4"/><circle cx="44" cy="38" r="2.5" fill="#6c4a0b"/><path d="M17 11h26" stroke="#fff0bd" stroke-width="4" stroke-linecap="round"/></svg>',
     description:"محفظة إلكترونية لإدارة المدفوعات والخدمات المالية. للوصول إلى التنزيل الصحيح نفتح الموقع الرسمي لشام كاش حتى لا نوزّع ملف APK غير موثّق أو نسخة قديمة.",
     developer:"شام كاش", source_url:"https://shamcash.sy/ar", source_kind:"official_web",
     source_label:"الموقع الرسمي لشام كاش"
   },
   syriatel: {
     wallet_kind:"syriatel", name:"سيريتل كاش", category:"محافظ إلكترونية",
+    icon_markup:'<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="7" width="32" height="50" rx="8" fill="#e8e5df"/><rect x="20" y="13" width="24" height="34" rx="3" fill="#a8212c"/><circle cx="32" cy="52" r="2.5" fill="#a8212c"/><path d="M25 29c4-5 10-5 14 0M28 34c2-2 6-2 8 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
     description:"خدمة الدفع والتحويل الإلكتروني من سيريتل. الخدمة تعمل عبر تطبيق «أقرب إليك» أو الرمز *3040#، وليست تطبيقاً مستقلاً باسم سيريتل كاش.",
     developer:"سيريتل", direct_apk:true, download_url:"http://app.syriatel.sy/a/AAE",
     source_url:"http://app.syriatel.sy/a/AAE", source_kind:"direct_apk",
@@ -316,6 +321,7 @@ const walletApps = {
   },
   mtn: {
     wallet_kind:"mtn", name:"MTN كاش", category:"محافظ إلكترونية",
+    icon_markup:'<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="9" width="50" height="46" rx="13" fill="#ffdf00"/><path d="M15 43V21h7l10 12 10-12h7v22h-8V33l-9 10-9-10v10Z" fill="#242018"/><circle cx="49" cy="17" r="4" fill="#fff4a5"/></svg>',
     description:"تطبيق كاش موبايل من MTN للدفع الإلكتروني وإدارة المحفظة. رابط APK المباشر منشور من قناة MTN الرسمية.",
     developer:"MTN Syria", direct_apk:true,
     download_url:"https://mtnsyr.com/Sites/CMS//Files//34551536-5549-457a-af57-9b71317fde1f//CashMobile2022.apk",
@@ -899,7 +905,7 @@ advertiseForm?.addEventListener("submit", async event => {
       if(clean)rules.push("#main-ad-content "+sel+"{"+clean+"}");
       return all;
     });
-    return keyframes.concat(rules).join("\\n");
+    return keyframes.concat(rules).join("\n");
   }
   function safeUrl(value){
     try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin||(u.protocol==="http:"&&u.hostname==="app.syriatel.sy"))?u.href:"";}catch{return "";}
@@ -924,7 +930,7 @@ advertiseForm?.addEventListener("submit", async event => {
     }
     if(node.tagName==="A"){
       const href=safeUrl(node.getAttribute("href")||"");if(!href)return document.createDocumentFragment();
-      el.href=href;el.target="_blank";el.rel="noopener noreferrer sponsored";
+      el.href=href;el.target="_self";el.rel="noopener noreferrer sponsored";
     }
     for(const child of node.childNodes)el.append(cleanNode(child));
     return el;
