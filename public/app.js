@@ -318,14 +318,11 @@ fdroidRoot?.addEventListener("keydown", event => {
   try { openAppDetails(JSON.parse(trigger.dataset.openApp)); } catch {}
 });
 document.querySelector("#app-detail-close")?.addEventListener("click", () => appDetailDialog?.close());
-document.querySelector("#app-detail-download")?.addEventListener("click", event => {
+document.querySelector("#app-detail-download")?.addEventListener("click", async event => {
   if (event.target.closest("[data-detail-cancel]")) appDetailDialog?.close();
   const saveButton = event.target.closest("[data-save-selected-app]");
   if (saveButton && selectedDetailApp) {
-    const items = readLibrary().filter(item => item.name !== selectedDetailApp.name);
-    items.push({id:selectedDetailApp.id || "",name:selectedDetailApp.name,version:selectedDetailApp.version || "",saved_at:new Date().toISOString()});
-    writeLibrary(items);
-    renderLibrary();
+    await saveLibraryItem(selectedDetailApp);
     saveButton.textContent = "موجود في مكتبتي";
   }
 });
@@ -367,8 +364,14 @@ async function refreshOwnerNavigation() {
     const response = await fetch("/api/auth/session", { credentials: "same-origin" });
     const data = await response.json();
     setOwnerNavigationVisible(response.ok && data.user?.role === "owner");
+    if (response.ok && data.user) {
+      try { await loadAccountLibrary(data.user, { mergeLegacy: true }); }
+      catch (error) { accountLibraryUid = ""; libraryStatus(error.message); }
+    } else clearAccountLibrarySession();
   } catch {
     setOwnerNavigationVisible(false);
+    accountLibraryUid = "";
+    libraryStatus("تعذر الاتصال بالمكتبة حالياً؛ بقيت بياناتك المحفوظة على الجهاز.");
   }
 }
 refreshOwnerNavigation();
@@ -419,6 +422,8 @@ authForm?.addEventListener("submit", async event => {
     authMessage.textContent = "تم " + (authMode === "register" ? "إنشاء الحساب" : "تسجيل الدخول") + " بنجاح.";
     document.querySelector("#login").textContent = data.user?.display_name || "حسابي";
     setOwnerNavigationVisible(data.user?.role === "owner");
+    try { await loadAccountLibrary(data.user, { mergeLegacy: true }); }
+    catch (error) { libraryStatus(error.message); }
     setTimeout(() => authDialog?.close(), 900);
   } catch (error) {
     authMessage.textContent = error.message || "صار خطأ. جرّب مرة ثانية.";
@@ -480,6 +485,8 @@ chatForm?.addEventListener("submit", async event => {
 
 
 const LIBRARY_KEY = "dahab-play-library-v1";
+const LIBRARY_OWNER_KEY = "dahab-play-library-owner-v1";
+let accountLibraryUid = "";
 function readLibrary() {
   try {
     const value = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]");
@@ -488,6 +495,80 @@ function readLibrary() {
 }
 function writeLibrary(items) {
   try { localStorage.setItem(LIBRARY_KEY, JSON.stringify(items)); } catch {}
+}
+function libraryStatus(message) {
+  const status = document.querySelector("#library-status");
+  if (status) status.textContent = message || "";
+}
+async function loadAccountLibrary(user, options = {}) {
+  const uid = String(user?.uid || "");
+  if (!uid) return;
+  const previousOwner = localStorage.getItem(LIBRARY_OWNER_KEY) || "";
+  const canImportLegacy = !previousOwner || previousOwner === uid;
+  if (options.mergeLegacy && canImportLegacy) {
+    for (const item of readLibrary()) {
+      if (!/^[0-9a-f-]{36}$/i.test(String(item.id || ""))) continue;
+      try {
+        await fetch("/api/account/library", {
+          method: "POST", credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ app_id: item.id })
+        });
+      } catch {}
+    }
+  }
+  const response = await fetch("/api/account/library", { credentials: "same-origin" });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || "تعذرت مزامنة مكتبتك.");
+  accountLibraryUid = uid;
+  localStorage.setItem(LIBRARY_OWNER_KEY, uid);
+  writeLibrary((Array.isArray(data.apps) ? data.apps : []).map(item => ({
+    id: item.id, name: item.name, version: item.version || "", saved_at: item.saved_at || ""
+  })));
+  libraryStatus("مكتبتك محفوظة على حسابك وتظهر على أجهزتك الأخرى.");
+  renderLibrary();
+}
+function clearAccountLibrarySession() {
+  accountLibraryUid = "";
+  const previousOwner = localStorage.getItem(LIBRARY_OWNER_KEY);
+  if (previousOwner) {
+    writeLibrary([]);
+    localStorage.removeItem(LIBRARY_OWNER_KEY);
+    renderLibrary();
+  }
+}
+async function saveLibraryItem(app) {
+  const item = { id: app.id || "", name: app.name || "تطبيق", version: app.version || "", saved_at: new Date().toISOString() };
+  const items = readLibrary().filter(saved => (item.id && saved.id !== item.id) || (!item.id && saved.name !== item.name));
+  items.push(item);
+  writeLibrary(items);
+  renderLibrary();
+  if (accountLibraryUid && item.id) {
+    try {
+      const response = await fetch("/api/account/library", {
+        method: "POST", credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ app_id: item.id })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "تعذر حفظ التطبيق على الحساب.");
+      libraryStatus(data.message || "تم حفظ التطبيق على حسابك.");
+    } catch (error) { libraryStatus(error.message); }
+  }
+}
+async function removeLibraryItem(appId, appName) {
+  writeLibrary(readLibrary().filter(item => appId ? item.id !== appId : item.name !== appName));
+  renderLibrary();
+  if (accountLibraryUid && appId) {
+    try {
+      const response = await fetch("/api/account/library?app_id=" + encodeURIComponent(appId), {
+        method: "DELETE", credentials: "same-origin"
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "تعذرت إزالة التطبيق من الحساب.");
+      libraryStatus(data.message || "تمت إزالة التطبيق.");
+    } catch (error) { libraryStatus(error.message); }
+  }
 }
 function renderLibrary() {
   const saved = readLibrary();
@@ -503,7 +584,7 @@ function renderLibrary() {
   if (libraryRoot) libraryRoot.innerHTML = rows.length ? rows.map(({item,latest,hasUpdate}) =>
     '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">نسختك المحفوظة: ' + escapeHtml(item.version || "غير محدد") + '</p>' +
     (hasUpdate ? '<p class="update-available">يتوفر إصدار أحدث: ' + escapeHtml(latest.version) + '</p>' : '<p class="meta">لا يوجد تحديث معروف لهذا التطبيق ضمن كتالوج المتجر.</p>') +
-    '<button type="button" class="remove-saved-btn" data-remove-app="' + escapeHtml(item.name) + '">إزالة من مكتبتي</button></article>'
+    '<button type="button" class="remove-saved-btn" data-remove-id="' + escapeHtml(item.id || "") + '" data-remove-app="' + escapeHtml(item.name) + '">إزالة من مكتبتي</button></article>'
   ).join("") : '<article class="empty">لم تحفظ أي تطبيق بعد. استخدم زر «أضف إلى مكتبتي» من بطاقة التطبيق.</article>';
   if (updatesRoot) {
     const updates = rows.filter(row => row.hasUpdate);
@@ -512,22 +593,18 @@ function renderLibrary() {
     ).join("") : '<article class="empty">لا توجد تحديثات للتطبيقات المحفوظة حالياً.</article>';
   }
 }
-root?.addEventListener("click", event => {
+root?.addEventListener("click", async event => {
   const saveButton = event.target.closest("button[data-save-app]");
   const removeButton = event.target.closest("button[data-remove-app]");
   if (saveButton) {
     try {
       const app = JSON.parse(saveButton.dataset.saveApp);
-      const items = readLibrary().filter(item => item.name !== app.name);
-      items.push({id:app.id || "",name:app.name,version:app.version || "",saved_at:new Date().toISOString()});
-      writeLibrary(items);
-      renderLibrary();
+      await saveLibraryItem(app);
       saveButton.textContent = "أُضيف إلى مكتبتي";
     } catch {}
   }
   if (removeButton) {
-    writeLibrary(readLibrary().filter(item => item.name !== removeButton.dataset.removeApp));
-    renderLibrary();
+    await removeLibraryItem(removeButton.dataset.removeId || "", removeButton.dataset.removeApp);
   }
 });
 function closeStoreMenu(){const backdrop=document.querySelector("#menu-backdrop");const toggle=document.querySelector("#menu-toggle");if(backdrop)backdrop.hidden=true;toggle?.setAttribute("aria-expanded","false");}
