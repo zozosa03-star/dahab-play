@@ -575,15 +575,42 @@ export default {
     }
 
     if (url.pathname === "/api/apps" && request.method === "GET") {
+      if (!env.DB) {
+        return json({ error: "database_unavailable", message: "قاعدة بيانات التطبيقات غير متصلة حالياً." }, 503);
+      }
+      const q = cleanText(url.searchParams.get("q"), 80);
+      const category = cleanText(url.searchParams.get("category"), 60);
+      const searchFilter = "(?='' OR a.name LIKE '%' || ? || '%' OR a.description LIKE '%' || ? || '%')";
       try {
-        const q = cleanText(url.searchParams.get("q"), 80);
-        const category = cleanText(url.searchParams.get("category"), 60);
+        // Full catalog query: ratings, developer name, and category aliases.
         const { results } = await env.DB.prepare(
-          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND (?='' OR a.name LIKE '%' || ? || '%' OR a.description LIKE '%' || ? || '%') GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 300"
+          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,ROUND(AVG(r.rating),1) AS rating,COUNT(r.id) AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid LEFT JOIN app_reviews r ON r.app_id=a.id AND r.status='published' WHERE a.status='approved' AND (?='' OR a.category=? OR EXISTS (SELECT 1 FROM categories c WHERE c.slug=? AND c.name=a.category)) AND " + searchFilter + " GROUP BY a.id ORDER BY a.downloads DESC,a.created_at DESC LIMIT 300"
         ).bind(category, category, category, q, q, q).all();
         return json({ apps: results || [] });
-      } catch {
-        return json({ error: "database_error", message: "قاعدة البيانات غير جاهزة. طبّق ملف schema.sql أولاً." }, 500);
+      } catch (primaryError) {
+        // Older D1 databases may not yet have the optional reviews/categories tables.
+        console.error("Catalog full query failed:", String(primaryError?.message || primaryError).slice(0, 300));
+      }
+
+      try {
+        const { results } = await env.DB.prepare(
+          "SELECT a.id,a.name,a.description,a.category,a.icon_url,a.version,a.package_name,u.display_name AS developer,a.downloads,CASE WHEN a.object_key IS NOT NULL THEN '/api/apps/' || a.id || '/download' ELSE NULL END AS download_url,NULL AS rating,0 AS review_count FROM apps a LEFT JOIN users u ON u.uid=a.developer_uid WHERE a.status='approved' AND (?='' OR a.category=?) AND " + searchFilter + " ORDER BY a.downloads DESC,a.created_at DESC LIMIT 300"
+        ).bind(category, category, q, q, q).all();
+        return json({ apps: results || [] });
+      } catch (fallbackError) {
+        console.error("Catalog fallback query failed:", String(fallbackError?.message || fallbackError).slice(0, 300));
+      }
+
+      try {
+        // Last safe fallback: list only app metadata that exists in the apps table.
+        // Without an object_key, the frontend will not present an unverified download.
+        const { results } = await env.DB.prepare(
+          "SELECT id,name,description,category,icon_url,version,package_name,downloads,NULL AS download_url,NULL AS developer,NULL AS rating,0 AS review_count FROM apps WHERE status='approved' AND (?='' OR category=?) AND (?='' OR name LIKE '%' || ? || '%' OR description LIKE '%' || ? || '%') ORDER BY downloads DESC,created_at DESC LIMIT 300"
+        ).bind(category, category, q, q, q).all();
+        return json({ apps: results || [] });
+      } catch (finalError) {
+        console.error("Catalog metadata query failed:", String(finalError?.message || finalError).slice(0, 300));
+        return json({ error: "database_error", message: "تعذر قراءة كتالوج التطبيقات. تحقق من مخطط قاعدة البيانات وسجلات Worker." }, 500);
       }
     }
 
