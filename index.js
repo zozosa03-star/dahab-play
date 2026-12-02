@@ -405,6 +405,28 @@ async function run2113Automation(env, force = false) {
     if (!response.ok) throw new Error("catalog_unavailable");
     const catalog = await response.json();
     const eligible = (Array.isArray(catalog?.apps) ? catalog.apps : []).filter(isEligible2113Entry);
+    // Bring broadly useful, recognizable apps forward while keeping every existing
+    // license, tracker, anti-feature, signer, hash, size, and source check intact.
+    const featuredPackages = [
+      "org.telegram.messenger.web",
+      "org.videolan.vlc",
+      "org.localsend.localsend_app",
+      "com.b44t.messenger",
+      "com.beemdevelopment.aegis",
+      "com.akylas.documentscanner",
+      "de.danoeh.antennapod",
+      "com.fsck.k9",
+      "com.kunzisoft.keepass.libre",
+      "com.github.catfriend1.syncthingfork",
+      "org.documentfoundation.libreoffice",
+      "com.celzero.bravedns",
+      "app.lawnchair"
+    ];
+    const featuredRank = new Map(featuredPackages.map((packageName, index) => [packageName, index]));
+    eligible.sort((a, b) =>
+      (featuredRank.get(a.package) ?? Number.MAX_SAFE_INTEGER) -
+      (featuredRank.get(b.package) ?? Number.MAX_SAFE_INTEGER)
+    );
     const countRow = await db.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
     let remaining = Math.max(0, 150 - Number(countRow?.total || 0));
     const limit = Math.min(remaining, Math.max(1, Math.min(5, Number(settings?.batch_size || 5))));
