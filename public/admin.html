@@ -23,7 +23,7 @@
 <div id="stats" class="stats"></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <nav class="tabs" aria-label="أقسام الإدارة">
-<button class="active" data-tab="apps">التطبيقات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button>
+<button class="active" data-tab="apps">التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button>
 </nav>
 <section class="view panel" id="view-apps"><div class="topline"><h2>إدارة التطبيقات</h2><select id="app-filter" style="max-width:220px"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المنشورة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option><option value="all">كل التطبيقات</option></select></div><div id="apps-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-upload" hidden>
@@ -50,6 +50,13 @@
 <section class="view panel" id="view-ads" hidden><h2>طلبات الإعلانات</h2><div id="ads-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-my-ads" hidden><div class="topline"><h2>إعلاناتي</h2><button id="new-owner-ad" type="button">إنشاء إعلان جديد</button></div><p class="note">الصق كود HTML للإعلان. يُعرض داخل البنر بعد تنقية العناصر والروابط المسموح بها؛ لا تضع كلمات مرور أو مفاتيح سرية داخل الكود. الحد الأقصى 60,000 حرف.</p><form id="owner-ad-form" hidden><input type="hidden" name="id"><label class="field">عنوان الإعلان<input name="title" required minlength="2" maxlength="120"></label><label class="field">كود HTML<textarea name="html_code" required minlength="20" maxlength="60000" rows="12" spellcheck="false" placeholder="الصق كود HTML هنا"></textarea></label><label class="field">رابط فيديو MP4 (HTTPS)<input name="video_url" type="url" inputmode="url" placeholder="https://example.com/ad.mp4"></label><div class="actions"><button id="insert-video-ad" type="button">إضافة الفيديو إلى الإعلان</button></div><label class="field"><input name="enabled" type="checkbox" checked> نشر الإعلان فور الحفظ</label><div class="actions"><button class="primary" type="submit">حفظ الإعلان</button><button id="preview-owner-ad" type="button">معاينة</button><button id="cancel-owner-ad" type="button">إلغاء</button></div></form><div id="owner-ad-preview" class="panel" hidden></div><div id="my-ads-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-users" hidden><h2>حسابات المستخدمين والمطورين</h2><div id="users-list">جارٍ التحميل...</div></section>
+<section class="view panel" id="view-automation" hidden>
+<div class="topline"><h2>مركز النشر التلقائي</h2><button id="refresh-automation">تحديث الحالة</button></div>
+<p class="note">يسحب المركز التطبيقات المؤهلة من مصدر 2113 Apps فقط، ويستخرج بياناتها من المصدر، ويفحص الترخيص والمتتبعات وميزات منع الاستخدام والتوقيع المسجل والحجم وSHA-256 قبل نشرها. الحد الإجمالي 150 تطبيقاً، وبحد أقصى 5 تطبيقات في كل تشغيل مجدول كل ساعة. لا يشمل ذلك فحصاً تشفيرياً مستقلاً لتوقيع APK.</p>
+<div class="panel"><strong id="automation-state">جارٍ تحميل الحالة...</strong><p class="note" id="automation-last">—</p><div class="actions"><button class="primary" id="automation-toggle">...</button><button id="automation-run">تشغيل دفعة الآن</button></div></div>
+<h3>آخر عمليات السحب والنشر</h3><div id="automation-runs">جارٍ تحميل السجل...</div>
+<hr><h3>نشر تحديثات الموقع</h3><p class="note">نشر ملفات المتجر يتم عبر GitHub Actions عند دمج التغييرات في الفرع الرئيسي، ثم نشر Worker على Cloudflare. مفاتيح النشر تبقى محفوظة في إعدادات الخدمة ولا تظهر في هذه اللوحة.</p>
+</section>
 <section class="view panel" id="view-security" hidden>
 <div class="topline"><h2>مركز حماية الإدارة</h2><button id="refresh-security">تحديث بيانات الحماية</button></div>
 <p class="note">راقب جلسات الدخول وسجل عمليات الإدارة. يمكنك إنهاء الجلسات الأخرى مع إبقاء هذا الجهاز متصلاً.</p>
@@ -75,7 +82,7 @@ async function checkSession(){
  }
  if(d.user?.role!=="owner"){loginPanel.hidden=false;tools.hidden=true;return}
  loginPanel.hidden=true;tools.hidden=false;
- await loadOverview();await loadApps();await loadTrustedCatalog();await autoImportTrustedCatalog();
+ await loadOverview();await loadApps();await loadTrustedCatalog();await loadAutomation();
 }
 $("#login-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const b=Object.fromEntries(new FormData(form));const submit=form.querySelector('button[type="submit"]');submit.disabled=true;$("#login-status").textContent="جارٍ التحقق...";try{const d=await api("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(d.user?.role!=="owner")throw Error("هذا الحساب ليس حساب مالك.");form.reset();$("#login-status").textContent="تم تسجيل الدخول؛ جارٍ فتح لوحة الإدارة...";await checkSession()}catch(err){$("#login-status").textContent=err.message}finally{submit.disabled=false}});
 $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{location.reload()}});
@@ -183,7 +190,30 @@ $("#security-sessions").addEventListener("click",async e=>{
 async function loadMessages(){const box=$("#messages-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/messages?status=all");const a=d.messages||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.subject)+'</strong><div class="meta">من: '+esc(x.sender_name)+' · '+esc(x.sender_email)+' · النوع: '+esc(x.kind)+'<br>الحالة: '+esc(x.status)+' · '+esc(x.created_at)+'</div><p>'+esc(x.message)+'</p>'+(x.reply_text?'<div class="note"><strong>رد الإدارة:</strong><p>'+esc(x.reply_text)+'</p></div>':'')+(x.status!=="closed"?'<form class="reply-form" data-message-id="'+esc(x.id)+'"><label class="field">الرد<textarea name="reply" required minlength="2" maxlength="3000" rows="3"></textarea></label><button class="primary" type="submit">إرسال الرد</button></form>':'')+'</article>').join(""):"لا توجد رسائل حالياً."}catch(e){box.textContent=e.message}}
 $("#refresh-messages").addEventListener("click",loadMessages);
 $("#messages-list").addEventListener("submit",async e=>{const f=e.target.closest("form.reply-form");if(!f)return;e.preventDefault();const b=f.querySelector("button");b.disabled=true;try{const d=await api("/api/owner/messages/"+encodeURIComponent(f.dataset.messageId)+"/reply",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({reply:f.elements.reply.value})});msg(d.message||"تم إرسال الرد.");await loadMessages()}catch(err){msg(err.message);b.disabled=false}});
-document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
+async function loadAutomation(){
+ const state=$("#automation-state"),last=$("#automation-last"),runs=$("#automation-runs"),toggle=$("#automation-toggle");
+ try{
+  const d=await api("/api/owner/automation");
+  const s=d.settings||{},enabled=Number(s.enabled)===1;
+  state.textContent=enabled?"السحب التلقائي مفعّل":"السحب التلقائي متوقف";
+  toggle.textContent=enabled?"إيقاف السحب التلقائي":"تشغيل السحب التلقائي";
+  toggle.dataset.enabled=enabled?"0":"1";
+  last.textContent=(s.last_run_at?"آخر تشغيل: "+s.last_run_at+" · الحالة: "+(s.last_status||"—")+" · "+(s.last_summary||""):"لم تُنفّذ أي عملية تلقائية بعد.");
+  runs.innerHTML=(d.runs||[]).length?d.runs.map(x=>'<article class="item"><strong>'+esc(x.status)+'</strong><div class="meta">'+esc(x.created_at)+'<br>نجح '+Number(x.imported||0)+' · موجود '+Number(x.skipped||0)+' · تعذّر '+Number(x.failed||0)+'</div><p>'+esc(x.summary)+'</p></article>').join(""):"لا يوجد سجل عمليات بعد.";
+ }catch(e){state.textContent=e.message;runs.textContent="تعذر تحميل السجل."}
+}
+$("#refresh-automation").addEventListener("click",loadAutomation);
+$("#automation-toggle").addEventListener("click",async e=>{
+ const b=e.currentTarget;b.disabled=true;
+ try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"toggle",enabled:b.dataset.enabled==="1"})});msg(d.message);await loadAutomation()}
+ catch(err){msg(err.message)}finally{b.disabled=false}
+});
+$("#automation-run").addEventListener("click",async e=>{
+ const b=e.currentTarget;b.disabled=true;msg("جارٍ تنفيذ دفعة الاستيراد والتحقق...");
+ try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"run"})});msg(d.summary||d.message||"انتهت العملية.");await loadAutomation();await loadOverview();await loadApps()}
+ catch(err){msg(err.message);await loadAutomation()}finally{b.disabled=false}
+});
+document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
 tools.addEventListener("click",async e=>{const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");try{const path=b.dataset.kind==="app-review"?"/api/owner/apps/"+b.dataset.id+"/review":b.dataset.kind==="app-status"?"/api/owner/apps/"+b.dataset.id+"/status":b.dataset.kind==="update-review"?"/api/owner/updates/"+b.dataset.id+"/review":b.dataset.kind==="ad-review"?"/api/owner/ads/"+b.dataset.id+"/review":"/api/owner/users/"+b.dataset.id+"/status";const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});msg(d.message||"تم.");await loadOverview();await loadApps();if(b.dataset.kind==="update-review")await loadUpdates();if(b.dataset.kind==="ad-review")await loadAds();if(b.dataset.kind==="user-status")await loadUsers()}catch(err){msg(err.message);b.disabled=false}});
 
 async function loadMyAds(){const box=$("#my-ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads/manage");const a=d.ads||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><div class="meta">'+(x.enabled?'منشور':'مسودة')+' · '+esc(x.created_at)+'</div><div class="actions"><button data-my-ad-edit="'+esc(x.id)+'">تعديل</button><button data-my-ad-toggle="'+esc(x.id)+'" data-enabled="'+(x.enabled?0:1)+'">'+(x.enabled?'إيقاف':'نشر')+'</button><button class="danger" data-my-ad-delete="'+esc(x.id)+'">حذف</button></div></article>').join(""):"لا توجد إعلانات بعد. أنشئ أول إعلان من الزر أعلاه."}catch(e){box.textContent=e.message}}
