@@ -39,6 +39,21 @@ const officialCompanyApps = [
   {name:"Free Fire",category:"ألعاب",developer:"Garena",description:"لعبة باتل رويال سريعة متعددة اللاعبين من Garena.",icon_url:"https://ff.garena.com/favicon.ico",source_url:"https://ff.garena.com/",source_kind:"official_web",source_label:"موقع Free Fire الرسمي",source_reason:"نوجّهك إلى موقع Garena الرسمي للوصول إلى خيار التنزيل الصحيح حسب بلدك وجهازك، بدلاً من ملف APK غير موثّق."}
 ];
 
+function attachAppIconFallbacks(container) {
+  if (!container) return;
+  container.querySelectorAll(".app-icon img").forEach(img => {
+    img.addEventListener("error", () => {
+      const card = img.closest(".app-open-card");
+      const name = card?.querySelector("h3")?.textContent?.trim() || "ت";
+      const fallback = document.createElement("span");
+      fallback.className = "icon-pending";
+      fallback.setAttribute("aria-hidden", "true");
+      fallback.textContent = Array.from(name)[0] || "ت";
+      img.replaceWith(fallback);
+    }, { once: true });
+  });
+}
+
 async function loadApps() {
   syncCategoryUI();
   const query = searchInput?.value.trim() || "";
@@ -83,7 +98,7 @@ async function loadApps() {
       const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
       const initial = String(app.name || "ت").trim().charAt(0) || "ت";
       const iconMarkup = app.icon_markup || (safeIcon
-        ? '<img src="' + escapeHtml(app.icon_url) + '" alt="" loading="lazy" onerror="this.remove()">'
+        ? '<img src="' + escapeHtml(app.icon_url) + '" alt="" loading="lazy">'
         : '<span class="icon-pending" aria-hidden="true">' + escapeHtml(initial) + '</span>');
       const payload = escapeHtml(JSON.stringify({
         id:app.id || "", name:app.name || "", description:app.description || "",
@@ -105,6 +120,7 @@ async function loadApps() {
         '<div class="meta app-meta">الإصدار: ' + escapeHtml(app.version || "—") +
         ' · التنزيلات: ' + (Number(app.downloads) || 0) + '</div></article>';
     }).join("") : '<article class="empty">لا توجد تطبيقات بهذا القسم اجتازت التحقق من ملف APK ومصدره بعد.</article>';
+    attachAppIconFallbacks(root);
 
     const fdroidRoot = document.querySelector("#fdroid-apps");
     const fdroidSection = document.querySelector("#fdroid-section");
@@ -119,7 +135,7 @@ async function loadApps() {
           const cards = fdroidApps.map(app => {
             const payload = escapeHtml(JSON.stringify(app));
             const icon = app.icon_url
-              ? '<img src="' + escapeHtml(app.icon_url) + '" alt="" loading="lazy" onerror="this.remove()">'
+              ? '<img src="' + escapeHtml(app.icon_url) + '" alt="" loading="lazy">'
               : '<span aria-hidden="true">' + escapeHtml((app.name || "F").charAt(0)) + '</span>';
             return '<article class="app app-open-card" role="button" tabindex="0" data-open-app="' + payload +
               '" aria-label="تفاصيل ' + escapeHtml(app.name) + '">' +
@@ -130,6 +146,7 @@ async function loadApps() {
           });
           fdroidRoot.innerHTML = cards.length ? cards.join("") :
             '<article class="empty">ما لقينا نتائج مطابقة في F-Droid.</article>';
+          attachAppIconFallbacks(fdroidRoot);
           window.dahabCatalog = [...verifiedApps, ...officialCompanyApps, ...Object.values(walletApps || {}), ...fdroidApps];
         } catch {
           fdroidRoot.innerHTML = '<article class="empty">تعذر الاتصال بمستودع F-Droid حالياً.</article>';
@@ -261,7 +278,9 @@ async function openAppDetails(app) {
   icon.replaceChildren();
   if (app.icon_markup) icon.innerHTML = app.icon_markup;
   else if (app.icon_url && /^https:\/\//i.test(app.icon_url)) {
-    const img = document.createElement("img"); img.src = app.icon_url; img.alt = ""; icon.append(img);
+    const img = document.createElement("img"); img.src = app.icon_url; img.alt = "";
+    img.addEventListener("error", () => { icon.textContent = (app.name || "ت").trim().charAt(0) || "ت"; }, { once: true });
+    icon.append(img);
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
