@@ -1530,8 +1530,8 @@ export default {
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       try {
-        const { results } = await env.DB.prepare("SELECT id,title,html_code FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 10").all();
-        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=60" });
+        const { results } = await env.DB.prepare("SELECT id,title,html_code,starts_at,ends_at FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at ASC LIMIT 100").all();
+        return json({ ads: results || [] }, 200, { "cache-control": "no-store" });
       } catch { return json({ ads: [] }); }
     }
 
