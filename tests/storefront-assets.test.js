@@ -130,3 +130,17 @@ test("curated Android games are imported before general apps and popular officia
     assert.ok(app.includes('name:' + JSON.stringify(game)), "missing official game listing " + game);
   }
 });
+
+test("home screen loads real featured apps on first launch instead of placeholder slots", async () => {
+  const app = await read("../public/app.js");
+  assert.match(app, /async function loadHomeFeaturedApps\(\)/);
+  assert.match(app, /const preferred = \["Telegram","WhatsApp Messenger","Google Maps"/);
+  assert.match(app, /loadApps\(\);\s*loadHomeFeaturedApps\(\);/);
+  assert.match(app, /homeFeaturedGrid\?\.addEventListener\("click"/);
+});
+
+test("Android requests exact-alarm access after notification permission and restores saved alarms", async () => {
+  const activity = await read("../android/app/src/main/java/com/dahabplay/app/MainActivity.java");
+  assert.match(activity, /if \(requestCode == 4101\)[\s\S]*?requestExactAlarmPermissionIfNeeded\(\);/);
+  assert.match(activity, /PrayerScheduler\.restore\(this\);/);
+});
