@@ -408,18 +408,18 @@ async function openAppDetails(app) {
     const directNote = app.wallet_kind === "syriatel"
       ? "هذا رابط التنزيل المعتمد لتطبيق «أقرب إليك» من سيريتل؛ خدمة سيريتل كاش تعمل ضمن التطبيق وليست تطبيقاً مستقلاً."
       : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
-    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a>' '</div><p class="link-note">' + escapeHtml(directNote) + '</p>';
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a></div><p class="link-note">' + escapeHtml(directNote) + '</p>';
   } else if (hasInternalApk) {
     const nativeReady = Boolean(window.DahabNative);
     actionMarkup = '<div class="detail-actions">' +
       (nativeReady
         ? '<button type="button" class="download-btn install-btn" data-native-action="download"><span class="install-button-icon">↓</span><span>تنزيل وتثبيت</span></button>'
         : '<a class="download-btn install-btn" data-internal-apk-download href="' + escapeHtml(app.download_url) + '" target="_self"><span class="install-button-icon" aria-hidden="true">↓</span><span>تنزيل APK</span></a>') +
-      cancelAction + '</div><div class="detail-download-progress" id="app-detail-progress" hidden aria-live="polite"><div class="progress-ring" role="img" aria-label="تقدم التنزيل"><span class="progress-value">0%</span></div><div class="detail-progress-copy"><strong class="progress-status">جاهز للتنزيل</strong><small class="progress-size">0.00 MB / —</small></div></div><p id="app-detail-download-status" class="link-note" aria-live="polite">سيُعرض التقدم والحجم، وبعد اكتمال التنزيل سيظهر زر تثبيت Android.</p>';
+      '</div><div class="detail-download-progress" id="app-detail-progress" hidden aria-live="polite"><div class="progress-ring" role="img" aria-label="تقدم التنزيل"><span class="progress-value">0%</span></div><div class="detail-progress-copy"><strong class="progress-status">جاهز للتنزيل</strong><small class="progress-size">0.00 MB / —</small></div></div><p id="app-detail-download-status" class="link-note" aria-live="polite">سيُعرض التقدم والحجم، وبعد اكتمال التنزيل سيظهر زر تثبيت Android.</p>';
   } else if (externalSource) {
-    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">فتح المصدر للتثبيت</a>' + cancelAction + '</div><p class="link-note">هذا الزر يفتح صفحة المطوّر الرسمية ولا يثبت التطبيق تلقائياً؛ أكمل التنزيل من الموقع إذا كان متاحاً.</p>';
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">فتح المصدر للتثبيت</a></div><p class="link-note">هذا الزر يفتح صفحة المطوّر الرسمية ولا يثبت التطبيق تلقائياً؛ أكمل التنزيل من الموقع إذا كان متاحاً.</p>';
   } else {
-    actionMarkup = '<div class="detail-actions"><button type="button" class="download-btn install-btn install-unavailable" disabled>التثبيت غير متاح حالياً</button>' + cancelAction + '</div><p class="link-note">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</p>';
+    actionMarkup = '<div class="detail-actions"><button type="button" class="download-btn install-btn install-unavailable" disabled>التثبيت غير متاح حالياً</button></div><p class="link-note">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</p>';
   }
   const sourceMarkup = hasInternalApk ? "" : (sourceUrl
     ? '<section class="source-note"><h3>المصدر الرسمي</h3><p><strong>' + sourceLabel + '</strong></p><p>' + escapeHtml(sourceReason) + '</p><a class="official-source-link" href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">زيارة المصدر الرسمي</a></section>'
@@ -547,7 +547,7 @@ fdroidRoot?.addEventListener("keydown", event => {
 });
 document.querySelector("#app-detail-close")?.addEventListener("click", () => {
   if (activeDetailDownloadController) activeDetailDownloadController.abort();
-  else appDetailDialog?.close();
+  appDetailDialog?.close();
 });
 let activeDetailDownloadController = null;
 function updateDetailDownloadProgress(percent, label, indeterminate = false) {
