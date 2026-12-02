@@ -348,6 +348,16 @@ async function import2113App(request, env, uid) {
   const packageName = cleanText(body?.package_name, 160);
   if (!PACKAGE_NAME.test(packageName)) return json({ error: "invalid_package", message: "أدخل اسم حزمة صحيحاً." }, 400);
 
+  // Enforce the agreed 150-app import target on the server, including manual bulk imports.
+  try {
+    const imported = await env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
+    if (Number(imported?.total || 0) >= 150) {
+      return json({ error: "import_target_reached", message: "اكتمل هدف استيراد 150 تطبيقاً من 2113." }, 409);
+    }
+  } catch {
+    return json({ error: "import_count_unavailable", message: "تعذر التحقق من عدد التطبيقات المستوردة؛ لم يبدأ السحب." }, 503);
+  }
+
   let catalogResponse;
   try {
     catalogResponse = await fetch("https://raw.githubusercontent.com/2113apps/verified-android-apps/main/apps.json", {
