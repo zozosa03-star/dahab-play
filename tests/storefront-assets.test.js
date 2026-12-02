@@ -73,3 +73,29 @@ test("broken remote app icons fall back to the app initial in cards and details"
   assert.match(app, /attachAppIconFallbacks\(fdroidRoot\)/);
   assert.doesNotMatch(app, /onerror="this\.remove\(\)"/);
 });
+
+
+test("automatic imports prioritize useful well-known apps without bypassing source eligibility", async () => {
+  const worker = await read("../index.js");
+  const priority = [
+    "org.telegram.messenger.web",
+    "org.videolan.vlc",
+    "org.localsend.localsend_app",
+    "com.b44t.messenger",
+    "com.beemdevelopment.aegis",
+    "com.akylas.documentscanner",
+    "de.danoeh.antennapod",
+    "com.fsck.k9",
+    "com.kunzisoft.keepass.libre",
+    "com.github.catfriend1.syncthingfork",
+    "org.documentfoundation.libreoffice"
+  ];
+  let previous = -1;
+  for (const packageName of priority) {
+    const index = worker.indexOf('"' + packageName + '"');
+    assert.ok(index > previous, "featured packages should remain in curated priority order");
+    previous = index;
+  }
+  assert.match(worker, /filter\(isEligible2113Entry\)/);
+  assert.match(worker, /featuredRank\.get\(a\.package\)/);
+});
