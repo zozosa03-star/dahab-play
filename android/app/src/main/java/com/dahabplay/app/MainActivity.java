@@ -275,19 +275,33 @@ public class MainActivity extends Activity {
             try {
                 File apk = apkFile(appId, version);
                 boolean downloaded = apk.isFile() && apk.length() > 0;
+                String safeId = (appId == null ? "" : appId).replaceAll("[^A-Za-z0-9._-]", "_");
+                android.content.SharedPreferences prefs = context.getSharedPreferences("dahab_app_packages", Context.MODE_PRIVATE);
+                String resolvedPackage = packageName == null ? "" : packageName.trim();
+                if (resolvedPackage.isEmpty()) resolvedPackage = prefs.getString("pkg:" + safeId, "");
+                if (resolvedPackage.isEmpty() && downloaded) {
+                    PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+                    if (archive != null && archive.packageName != null) {
+                        resolvedPackage = archive.packageName;
+                        prefs.edit().putString("pkg:" + safeId, resolvedPackage).apply();
+                    }
+                } else if (!resolvedPackage.isEmpty()) {
+                    prefs.edit().putString("pkg:" + safeId, resolvedPackage).apply();
+                }
                 result.put("appId", appId);
+                result.put("packageName", resolvedPackage);
                 result.put("downloaded", downloaded);
                 result.put("downloadedBytes", downloaded ? apk.length() : 0);
                 result.put("installed", false);
                 result.put("versionName", "");
                 result.put("launchable", false);
-                if (packageName != null && packageName.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) {
+                if (resolvedPackage.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) {
                     try {
-                        PackageInfo info = context.getPackageManager().getPackageInfo(packageName, 0);
+                        PackageInfo info = context.getPackageManager().getPackageInfo(resolvedPackage, 0);
                         String installedVersion = info.versionName == null ? "" : info.versionName;
                         result.put("installed", true);
                         result.put("versionName", installedVersion);
-                        result.put("launchable", context.getPackageManager().getLaunchIntentForPackage(packageName) != null);
+                        result.put("launchable", context.getPackageManager().getLaunchIntentForPackage(resolvedPackage) != null);
                         if (version != null && !version.isEmpty() && installedVersion.equals(version)) {
                             if (apk.exists()) apk.delete();
                             result.put("downloaded", false);
