@@ -271,7 +271,7 @@ async function openAppDetails(app) {
         : app.source_kind === "2113"
           ? "لماذا نوجّهك إلى مصدر التطبيق؟ نعرض بيانات المصدر المتاحة للتطبيق، ويجب أن تتطابق معلومات الحزمة والإصدار والتوقيع والترخيص قبل اعتماد أي ملف. لا نعرض ملفاً غير موثّق على أنه رسمي."
           : app.source_reason || "لماذا نوجّهك إلى المصدر الرسمي؟ لأن المطوّر هو المرجع للتحقق من أصالة النسخة وحقوق النشر والتحديثات. نفضّل فتح مصدره الموثوق بدلاً من توزيع ملف غير معتمد.";
-  const sourceUrl = externalSource || (isDirectApk ? app.download_url : "");
+  const sourceUrl = hasInternalApk ? "" : (externalSource || (isDirectApk ? app.download_url : ""));
   let actionMarkup = "";
   if (isDirectApk) {
     const directNote = app.wallet_kind === "syriatel"
@@ -279,15 +279,15 @@ async function openAppDetails(app) {
       : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
     actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p class="link-note">' + escapeHtml(directNote) + '</p>';
   } else if (hasInternalApk) {
-    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p class="link-note">سيتم تنزيل ملف APK أولاً؛ افتحه من إشعار التنزيلات ووافق على التثبيت في Android.</p>';
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn" data-internal-apk-download href="' + escapeHtml(app.download_url) + '" target="_self">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p id="app-detail-download-status" class="link-note" aria-live="polite">سيتم تنزيل ملف APK من دهب بلاي مباشرةً؛ افتحه بعد اكتمال التنزيل ووافق على التثبيت في Android.</p>';
   } else if (externalSource) {
     actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">فتح المصدر للتثبيت</a>' + cancelAction + '</div><p class="link-note">هذا الزر يفتح صفحة المطوّر الرسمية ولا يثبت التطبيق تلقائياً؛ أكمل التنزيل من الموقع إذا كان متاحاً.</p>';
   } else {
     actionMarkup = '<div class="detail-actions"><button type="button" class="download-btn install-btn install-unavailable" disabled>التثبيت غير متاح حالياً</button>' + cancelAction + '</div><p class="link-note">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</p>';
   }
-  const sourceMarkup = sourceUrl
+  const sourceMarkup = hasInternalApk ? "" : (sourceUrl
     ? '<section class="source-note"><h3>المصدر الرسمي</h3><p><strong>' + sourceLabel + '</strong></p><p>' + escapeHtml(sourceReason) + '</p><a class="official-source-link" href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">زيارة المصدر الرسمي</a></section>'
-    : '<section class="source-note"><h3>المصدر الرسمي</h3><p>' + escapeHtml(sourceReason) + '</p><p>رابط المصدر الرسمي غير متاح حالياً؛ لن نعرض رابطاً غير متحقق منه.</p></section>';
+    : '<section class="source-note"><h3>المصدر الرسمي</h3><p>' + escapeHtml(sourceReason) + '</p><p>رابط المصدر الرسمي غير متاح حالياً؛ لن نعرض رابطاً غير متحقق منه.</p></section>');
   download.innerHTML = actionMarkup + sourceMarkup;
   const saved = readLibrary().some(item => (app.id && item.id === app.id) || item.name === app.name);
   download.insertAdjacentHTML("beforeend", '<button type="button" class="save-app-btn detail-save-btn" data-save-selected-app>' + (saved ? 'موجود في مكتبتي' : 'إضافة إلى مكتبتي') + '</button>');
@@ -389,14 +389,67 @@ fdroidRoot?.addEventListener("keydown", event => {
   try { openAppDetails(JSON.parse(trigger.dataset.openApp)); } catch {}
 });
 document.querySelector("#app-detail-close")?.addEventListener("click", () => appDetailDialog?.close());
+let activeDetailDownloadController = null;
 document.querySelector("#app-detail-download")?.addEventListener("click", async event => {
-  const apkLink = event.target.closest("a[data-apk-download]");
+  const apkLink = event.target.closest("a[data-internal-apk-download]");
   if (apkLink) {
-    // The endpoint responds with an APK attachment; Android completes installation only after the user opens and approves it.
+    event.preventDefault();
+    if (activeDetailDownloadController) return;
+    const controller = new AbortController();
+    activeDetailDownloadController = controller;
+    const cancelButton = document.querySelector("#app-detail-download [data-detail-cancel]");
+    const status = document.querySelector("#app-detail-download-status");
     apkLink.setAttribute("aria-busy", "true");
-    apkLink.textContent = "جارٍ بدء تنزيل ملف APK…";
+    apkLink.textContent = "جاري التنزيل…";
+    if (cancelButton) cancelButton.textContent = "إلغاء التنزيل";
+    try {
+      const response = await fetch(apkLink.href, { signal: controller.signal, credentials: "same-origin" });
+      if (!response.ok) throw new Error("download_failed");
+      const total = Number(response.headers.get("Content-Length")) || 0;
+      let blob;
+      if (response.body?.getReader) {
+        const reader = response.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          chunks.push(part.value);
+          received += part.value.byteLength;
+          const progress = total ? "جاري التنزيل " + Math.min(100, Math.round(received / total * 100)) + "%" : "تم تنزيل " + (received / 1048576).toFixed(1) + " MB";
+          apkLink.textContent = progress;
+          if (status) status.textContent = progress;
+        }
+        blob = new Blob(chunks, { type: "application/vnd.android.package-archive" });
+      } else {
+        blob = await response.blob();
+      }
+      if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = (selectedDetailApp?.name || "Dahab-Play-App").replace(/[^\\w\\u0600-\\u06FF-]+/g, "_") + ".apk";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      if (status) status.textContent = "اكتمل التنزيل. افتح الملف ووافق على التثبيت من Android.";
+    } catch (error) {
+      if (status) status.textContent = error?.name === "AbortError" ? "تم إلغاء التنزيل." : "تعذّر التنزيل؛ حاول مرة ثانية.";
+    } finally {
+      activeDetailDownloadController = null;
+      apkLink.removeAttribute("aria-busy");
+      apkLink.textContent = "تنزيل APK مرة أخرى";
+      if (cancelButton) cancelButton.textContent = "إغلاق";
+    }
   }
-  if (event.target.closest("[data-detail-cancel]")) appDetailDialog?.close();
+  if (event.target.closest("[data-detail-cancel]")) {
+    if (activeDetailDownloadController) {
+      activeDetailDownloadController.abort();
+      return;
+    }
+    appDetailDialog?.close();
+  }
   const saveButton = event.target.closest("[data-save-selected-app]");
   if (saveButton && selectedDetailApp) {
     await saveLibraryItem(selectedDetailApp);
