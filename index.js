@@ -408,7 +408,7 @@ async function run2113Automation(env, force = false) {
     let remaining = Math.max(0, 150 - Number(countRow?.total || 0));
     const limit = Math.min(remaining, Math.max(1, Math.min(5, Number(settings?.batch_size || 5))));
     for (const item of eligible) {
-      if (imported + skipped + failed >= limit || remaining <= 0) break;
+      if (imported + failed >= limit || remaining <= 0) break;
       const exists = await db.prepare("SELECT id FROM apps WHERE package_name=? LIMIT 1").bind(item.package).first();
       if (exists) { skipped++; continue; }
       const result = await import2113App(new Request("https://internal.dahab-play/api/owner/apps/import-2113", {
@@ -1168,7 +1168,7 @@ export default {
             await ensureAutomationTables(env);
             await env.DB.prepare("UPDATE owner_automation SET enabled=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(body.enabled?1:0).run();
             await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,body.enabled?"automation_enabled":"automation_disabled","automation","2113",JSON.stringify({enabled:body.enabled})).run();
-            return json({ok:true,enabled:body.enabled,message:body.enabled?"تم تشغيل السحب التلقائي؛ سيعمل مرة كل ساعة بحد أقصى 5 تطبيقات في الدورة.":"تم إيقاف السحب التلقائي."});
+            return json({ok:true,enabled:body.enabled,message:body.enabled?"تم تشغيل السحب التلقائي؛ سيعمل كل 30 دقيقة بحد أقصى 5 تطبيقات جديدة في الدورة، مع تجاوز الموجود مسبقاً.":"تم إيقاف السحب التلقائي."});
           } catch { return json({error:"automation_save_failed",message:"تعذر حفظ إعداد التشغيل التلقائي."},500); }
         }
         if (body?.action === "run") {
