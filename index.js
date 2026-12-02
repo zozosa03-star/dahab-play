@@ -1496,8 +1496,11 @@ export default {
     if (url.pathname === "/api/payments/fees" && request.method === "GET") {
       if (!env.DB) return json({error:"database_unavailable"},503);
       try {
-        const {results}=await env.DB.prepare("SELECT fee_key,amount_minor,currency FROM commission_settings ORDER BY fee_key").all();
-        return json({fees:results||[]},200,{"cache-control":"no-store"});
+        const [fees,barcode]=await Promise.all([
+          env.DB.prepare("SELECT fee_key,amount_minor,currency FROM commission_settings ORDER BY fee_key").all(),
+          env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_key' LIMIT 1").first()
+        ]);
+        return json({fees:fees.results||[],barcode_configured:!!barcode?.value},200,{"cache-control":"no-store"});
       } catch { return json({error:"payment_fees_unavailable"},503); }
     }
 
@@ -1509,7 +1512,7 @@ export default {
       let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
       const purpose = cleanText(body?.purpose, 24);
       const targetId = cleanText(body?.target_id, 64);
-      const reference = cleanText(body?.provider_reference, 80).replace(/\\s+/g, "");
+      const reference = cleanText(body?.provider_reference, 80).replace(/\s+/g, "");
       if (!["app_submission","ad_campaign"].includes(purpose) || !/^[0-9a-f-]{36}$/i.test(targetId) || reference.length < 5) {
         return json({ error: "invalid_payment_details", message: "تحقق من نوع الطلب ورقم الطلب ورقم الحوالة." }, 400);
       }
