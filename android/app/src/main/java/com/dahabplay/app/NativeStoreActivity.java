@@ -387,6 +387,7 @@ public class NativeStoreActivity extends Activity {
     private void renderAdmin() {
         if (!isOwner) { activeView = "settings"; renderSettings(); return; }
         if ("updates".equals(adminSection)) { renderAdminUpdates(); return; }
+        if ("ads".equals(adminSection)) { renderAdminAds(); return; }
         setBusy(true);
         request("GET", "/api/owner/apps?status=" + enc(adminStatus), null, (data,error) -> {
             setBusy(false);
@@ -401,6 +402,9 @@ public class NativeStoreActivity extends Activity {
             updatesTab.setOnClickListener(v -> { adminSection = "updates"; renderAdminUpdates(); });
             sections.addView(appsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
             sections.addView(updatesTab, new LinearLayout.LayoutParams(0, dp(44), 1));
+            Button adsTab = button("الإعلانات", "ads".equals(adminSection));
+            adsTab.setOnClickListener(v -> { adminSection = "ads"; renderAdminAds(); });
+            sections.addView(adsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
             body.addView(sections, spaced());
 
             LinearLayout filters = new LinearLayout(this);
@@ -495,6 +499,9 @@ public class NativeStoreActivity extends Activity {
             updatesTab.setOnClickListener(v -> { adminSection = "updates"; renderAdminUpdates(); });
             sections.addView(appsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
             sections.addView(updatesTab, new LinearLayout.LayoutParams(0, dp(44), 1));
+            Button adsTab = button("الإعلانات", "ads".equals(adminSection));
+            adsTab.setOnClickListener(v -> { adminSection = "ads"; renderAdminAds(); });
+            sections.addView(adsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
             body.addView(sections, spaced());
 
             LinearLayout filters = new LinearLayout(this);
@@ -552,6 +559,116 @@ public class NativeStoreActivity extends Activity {
                     actions.addView(reject,new LinearLayout.LayoutParams(0,dp(46),1));
                     card.addView(actions,spaced());
                 }
+                body.addView(card,spaced());
+            }
+        });
+    }
+
+
+    private void renderAdminAds() {
+        if (!isOwner) { activeView = "settings"; renderSettings(); return; }
+        setBusy(true);
+        request("GET", "/api/owner/ads/manage", null, (data,error) -> {
+            setBusy(false);
+            body.removeAllViews();
+            body.addView(label("إدارة دهب بلاي",22,GOLD,true));
+            body.addView(label("إنشاء الإعلانات وإيقافها أو نشرها",13,MUTED,false), spaced());
+            LinearLayout sections = new LinearLayout(this);
+            sections.setOrientation(LinearLayout.HORIZONTAL);
+            Button appsTab = button("التطبيقات", false);
+            Button updatesTab = button("تحديثات المطورين", false);
+            Button adsTab = button("الإعلانات", true);
+            appsTab.setOnClickListener(v -> { adminSection="apps"; renderAdmin(); });
+            updatesTab.setOnClickListener(v -> { adminSection="updates"; renderAdminUpdates(); });
+            adsTab.setOnClickListener(v -> { adminSection="ads"; renderAdminAds(); });
+            sections.addView(appsTab,new LinearLayout.LayoutParams(0,dp(44),1));
+            sections.addView(updatesTab,new LinearLayout.LayoutParams(0,dp(44),1));
+            sections.addView(adsTab,new LinearLayout.LayoutParams(0,dp(44),1));
+            body.addView(sections,spaced());
+            if (error != null) { body.addView(label(error,14,MUTED,false),spaced()); return; }
+
+            body.addView(label("إضافة إعلان جديد",17,GOLD,true),spaced());
+            EditText titleField = field("عنوان الإعلان");
+            EditText codeField = field("كود HTML للإعلان");
+            codeField.setSingleLine(false);
+            codeField.setMinLines(5);
+            codeField.setGravity(Gravity.TOP|Gravity.START);
+            codeField.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            LinearLayout.LayoutParams codeLp = new LinearLayout.LayoutParams(-1,dp(150));
+            codeLp.setMargins(0,dp(6),0,dp(6));
+            body.addView(titleField,spacedSmall());
+            body.addView(codeField,codeLp);
+            final boolean[] enabled = {true};
+            Button visibility = button("حالة الإعلان: منشور",true);
+            visibility.setOnClickListener(v -> {
+                enabled[0] = !enabled[0];
+                visibility.setText(enabled[0] ? "حالة الإعلان: منشور" : "حالة الإعلان: مسودة");
+            });
+            body.addView(visibility,spacedSmall());
+            body.addView(actionButton("حفظ الإعلان",true,v -> {
+                String title = titleField.getText().toString().trim();
+                String html = codeField.getText().toString().trim();
+                if (title.length()<2 || html.length()<20) {
+                    Toast.makeText(this,"اكتب عنوان الإعلان وكود HTML صالحاً.",Toast.LENGTH_LONG).show();
+                    return;
+                }
+                try {
+                    JSONObject payload = new JSONObject();
+                    payload.put("title",title);
+                    payload.put("html_code",html);
+                    payload.put("enabled",enabled[0]);
+                    request("POST","/api/owner/ads/manage",payload,(saved,saveError) -> {
+                        Toast.makeText(this,saveError==null?saved.optString("message","تم حفظ الإعلان."):saveError,Toast.LENGTH_LONG).show();
+                        if(saveError==null) renderAdminAds();
+                    });
+                } catch(Exception e) { Toast.makeText(this,"تعذر تجهيز الإعلان.",Toast.LENGTH_SHORT).show(); }
+            }),spaced());
+
+            body.addView(label("الإعلانات المحفوظة",17,GOLD,true),spaced());
+            JSONArray ads = data.optJSONArray("ads");
+            if (ads == null || ads.length()==0) {
+                body.addView(label("لا توجد إعلانات محفوظة حالياً.",14,MUTED,false),spaced());
+                return;
+            }
+            for(int i=0;i<ads.length();i++) {
+                JSONObject ad=ads.optJSONObject(i);
+                if(ad==null) continue;
+                String id=ad.optString("id","");
+                String adTitle=ad.optString("title","إعلان");
+                String html=ad.optString("html_code","");
+                boolean isEnabled=ad.optInt("enabled",0)==1;
+                LinearLayout card=new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(14),dp(12),dp(14),dp(12));
+                card.setBackground(round(PANEL,14));
+                card.addView(label(adTitle,16,TEXT,true));
+                card.addView(label(isEnabled?"الحالة: منشور":"الحالة: مسودة",12,MUTED,false),spacedSmall());
+                LinearLayout actions=new LinearLayout(this);
+                actions.setOrientation(LinearLayout.HORIZONTAL);
+                Button toggle=button(isEnabled?"إيقاف الإعلان":"نشر الإعلان",true);
+                Button delete=button("حذف",false);
+                toggle.setOnClickListener(v -> {
+                    try {
+                        JSONObject payload=new JSONObject();
+                        payload.put("id",id); payload.put("title",adTitle);
+                        payload.put("html_code",html); payload.put("enabled",!isEnabled);
+                        request("POST","/api/owner/ads/manage",payload,(saved,saveError)->{
+                            Toast.makeText(this,saveError==null?saved.optString("message","تم تحديث الإعلان."):saveError,Toast.LENGTH_LONG).show();
+                            if(saveError==null) renderAdminAds();
+                        });
+                    } catch(Exception e) { Toast.makeText(this,"تعذر تحديث الإعلان.",Toast.LENGTH_SHORT).show(); }
+                });
+                delete.setOnClickListener(v -> new AlertDialog.Builder(this)
+                    .setTitle("حذف الإعلان")
+                    .setMessage("هل تريد حذف «"+adTitle+"» نهائياً؟")
+                    .setNegativeButton("إلغاء",null)
+                    .setPositiveButton("حذف",(d,w)->request("DELETE","/api/owner/ads/manage/"+id,null,(removed,removeError)->{
+                        Toast.makeText(this,removeError==null?removed.optString("message","تم حذف الإعلان."):removeError,Toast.LENGTH_LONG).show();
+                        if(removeError==null) renderAdminAds();
+                    })).show());
+                actions.addView(toggle,new LinearLayout.LayoutParams(0,dp(44),1));
+                actions.addView(delete,new LinearLayout.LayoutParams(0,dp(44),1));
+                card.addView(actions,spaced());
                 body.addView(card,spaced());
             }
         });
