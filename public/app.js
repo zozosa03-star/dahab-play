@@ -1374,11 +1374,11 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   const dialog=document.getElementById("welcome-announcement");
   const close=document.getElementById("welcome-announcement-close");
   if(!dialog||!close)return;
-  const key="dahab-play-welcome-announcement-v1";
+  const key="dahab-play-welcome-announcement-v2";
   let alreadyShown=false;
-  try{alreadyShown=sessionStorage.getItem(key)==="shown";}catch{}
+  try{alreadyShown=localStorage.getItem(key)==="shown";}catch{}
   if(alreadyShown)return;
-  const show=()=>{if(typeof dialog.showModal==="function"&&!dialog.open){dialog.showModal();try{sessionStorage.setItem(key,"shown");}catch{}}};
+  const show=()=>{if(typeof dialog.showModal==="function"&&!dialog.open){dialog.showModal();try{localStorage.setItem(key,"shown");}catch{}}};
   close.addEventListener("click",()=>dialog.close());
   dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",show,{once:true});else show();
