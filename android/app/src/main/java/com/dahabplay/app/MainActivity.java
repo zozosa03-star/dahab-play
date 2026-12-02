@@ -244,7 +244,28 @@ public class MainActivity extends Activity {
         private File apkFile(String appId, String version) {
             String safeId = (appId == null ? "" : appId).replaceAll("[^A-Za-z0-9._-]", "_");
             String safeVersion = (version == null ? "" : version).replaceAll("[^A-Za-z0-9._-]", "_");
-            return new File(new File(context.getCacheDir(), "store-apks"), safeId + "-" + safeVersion + ".apk");
+            String fileName = safeId + "-" + safeVersion + ".apk";
+            File persistentDir = new File(context.getFilesDir(), "store-apks");
+            if (!persistentDir.exists()) persistentDir.mkdirs();
+            File target = new File(persistentDir, fileName);
+
+            // Migrate previously downloaded APKs out of the evictable cache directory.
+            File legacy = new File(new File(context.getCacheDir(), "store-apks"), fileName);
+            if (!target.isFile() && legacy.isFile()) {
+                if (!legacy.renameTo(target)) {
+                    try (InputStream in = new FileInputStream(legacy);
+                         FileOutputStream out = new FileOutputStream(target)) {
+                        byte[] buffer = new byte[32768];
+                        int count;
+                        while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                        out.getFD().sync();
+                        legacy.delete();
+                    } catch (Exception error) {
+                        target.delete();
+                    }
+                }
+            }
+            return target;
         }
 
         @JavascriptInterface
