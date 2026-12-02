@@ -5,7 +5,7 @@ const APP_SHELL = [
   "/style.css?v=20261202-install-progress-1",
   "/prayer.css?v=20261201-prayer-1",
   "/prayer.js?v=20261202-settings-controls-1",
-  "/app.js?v=20261202-native-install-flow-2",
+  "/app.js?v=20261202-bot-float-1",
   "/developer.html",
   "/terms.html",
   "/privacy.html",
