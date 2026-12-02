@@ -99,3 +99,23 @@ test("automatic imports prioritize useful well-known apps without bypassing sour
   assert.match(worker, /filter\(isEligible2113Entry\)/);
   assert.match(worker, /featuredRank\.get\(a\.package\)/);
 });
+
+test("advertising requests support image, video, banner files, and review-only code", async () => {
+  const [html, app, worker, admin, schema] = await Promise.all([
+    read("../public/index.html"),
+    read("../public/app.js"),
+    read("../index.js"),
+    read("../public/admin.html"),
+    read("../schema.sql")
+  ]);
+  for (const type of ["image", "video", "banner_file", "banner_code"]) {
+    assert.ok(html.includes('value="' + type + '"'), "advertiser form exposes " + type);
+    assert.ok(worker.includes('"' + type + '"'), "API accepts " + type);
+  }
+  assert.match(app, /new FormData\(advertiseForm\)/);
+  assert.match(worker, /storage\.put\(fileKey,bytes/);
+  assert.match(worker, /invalid_file_signature/);
+  assert.match(admin, /معاينة الملف المرفوع/);
+  assert.match(admin, /عرض كود البنر/);
+  assert.match(schema, /ad_type TEXT NOT NULL DEFAULT 'image'/);
+});
