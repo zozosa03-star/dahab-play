@@ -482,3 +482,36 @@ test("skipping the notification prompt still offers exact-alarm permission", asy
   assert.match(source, /setNegativeButton\("ليس الآن"[\s\S]{0,500}mainHandler\.post\(this::requestExactAlarmPermissionIfNeeded\)/);
   assert.match(source, /setOnCancelListener\(dialog -> \{[\s\S]{0,300}mainHandler\.post\(this::requestExactAlarmPermissionIfNeeded\)/);
 });
+
+test("banner ads add the missing HTML column before reading existing ads", async () => {
+  let hasHtmlCode = false;
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        all: async () => {
+          if (sql === "PRAGMA table_info(ads)") {
+            return { results: hasHtmlCode ? [{ name: "id" }, { name: "html_code" }] : [{ name: "id" }] };
+          }
+          if (sql.includes("SELECT id,title,html_code FROM ads")) {
+            assert.equal(hasHtmlCode, true);
+            return { results: [{ id: "ad-1", title: "Test banner", html_code: "<div>Banner</div>" }] };
+          }
+          throw new Error("Unexpected SQL: " + sql);
+        },
+        run: async () => {
+          statements.push(sql);
+          if (sql === "ALTER TABLE ads ADD COLUMN html_code TEXT") hasHtmlCode = true;
+          return { success: true };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/ads"), { DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ads[0].title, "Test banner");
+  assert.ok(statements.includes("ALTER TABLE ads ADD COLUMN html_code TEXT"));
+  const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS ads[\s\S]*?html_code TEXT/);
+});
