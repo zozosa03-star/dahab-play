@@ -1998,7 +1998,7 @@ export default {
           await env.DB.prepare("UPDATE apps SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending_review'").bind(status, appId).run();
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "app_approved" : "app_rejected", "app", appId, JSON.stringify({ note })).run();
           return json({ ok: true, app: { id: appId, name: app.name, status }, message: status === "approved" ? "تمت الموافقة ونشر التطبيق." : "تم رفض التطبيق." });
-        } catch { return json({ error: "review_failed", message: "تعذرت معالجة المراجعة." }, 500); }
+        } catch (error) { console.error("App review failed:", String(error?.message || error).slice(0, 180)); return json({ error: "review_failed", message: "تعذرت معالجة المراجعة." }, 500); }
       }
 
       const ownerUpdateUpload = url.pathname.match(/^\/api\/owner\/apps\/([0-9a-f-]{36})\/updates$/i);
