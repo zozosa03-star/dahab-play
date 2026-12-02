@@ -943,3 +943,34 @@ html[data-store-theme="dark"] #app-detail-dialog{
 html[data-store-theme="dark"] .prayer-audio-actions button,
 html[data-store-theme="dark"] .prayer-clock-settings button{min-height:42px}
 @media(max-width:600px){.prayer-audio-actions button,.prayer-clock-settings button{flex:1 1 100%}}
+
+
+/* Full-screen app details, matching a native app-store detail page */
+#app-detail-dialog[open]{
+  position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;
+  box-sizing:border-box;border:0;border-radius:0;padding:calc(18px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom));
+  overflow-x:hidden;overflow-y:auto;background:#fff;color:#202124;
+}
+.app-detail-content{width:min(100%,760px);min-height:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:16px}
+.app-detail-content>.dialog-close,.app-detail-heading,#app-detail-description,#app-detail-version,#app-detail-download .source-note,.app-detail-content>.rights-note{grid-row:auto}
+.app-detail-content>.dialog-close{justify-self:start;padding:9px 15px;font-size:14px}
+.app-detail-heading{gap:16px;min-height:88px}
+.app-detail-heading .app-icon{width:80px;height:80px;flex:0 0 80px;border-radius:18px}
+.app-detail-heading h2{font-size:23px;line-height:1.35}
+#app-detail-description{font-size:15px;line-height:1.9;margin:0}
+#app-detail-version{font-size:13px}
+#app-detail-download{display:block!important}
+.detail-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:8px 0}
+.detail-actions .download-btn,.detail-actions .detail-cancel-btn{min-height:50px;font-size:15px}
+#app-detail-download-status{margin:8px 0;font-size:13px;line-height:1.7}
+#app-detail-download .source-note{margin-top:14px}
+#app-detail-download .detail-save-btn{margin-top:12px;min-height:46px}
+#app-review-form,#app-review-list{margin-top:8px}
+@media(max-width:480px){
+  #app-detail-dialog[open]{padding:calc(14px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom))}
+  .app-detail-content{gap:14px}
+  .app-detail-heading .app-icon{width:72px;height:72px;flex-basis:72px}
+  .app-detail-heading h2{font-size:20px}
+  .detail-actions{grid-template-columns:1fr 1fr;gap:8px}
+  .detail-actions .download-btn,.detail-actions .detail-cancel-btn{font-size:13px;min-height:48px}
+}
