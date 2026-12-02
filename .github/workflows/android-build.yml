@@ -1,5 +1,10 @@
 name: Build Dahab Play Android
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-build.yml"
   pull_request:
     paths:
       - "android/**"
