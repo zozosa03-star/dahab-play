@@ -262,7 +262,9 @@
       saveSettings();
     } else setAudioStatus("لم يتم اختيار ملف صوتي صالح أو أن حجمه أكبر من 30 ميغابايت.", true);
   };
-  window.onNativeAdhanAudioCleared = () => setAudioStatus("تم حذف ملف الأذان المحفوظ من التطبيق.");
+  window.onNativeAdhanAudioCleared = deleted => setAudioStatus(
+    deleted ? "تم حذف ملف الأذان المحفوظ من التطبيق." : "تعذر حذف ملف الأذان من الهاتف.", !deleted
+  );
   window.onNativeAdhanPreviewResult = played => setAudioStatus(
     played ? "بدأ تشغيل تجربة الأذان." : "لم يتم العثور على ملف أذان محفوظ. اختر ملفاً من الهاتف أولاً.",
     !played
