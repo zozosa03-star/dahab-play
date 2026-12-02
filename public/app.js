@@ -928,6 +928,7 @@ const chatMessages = document.querySelector("#chat-messages");
 
 function toggleBot(open) {
   assistant?.classList.toggle("open", open);
+  openBot?.classList.toggle("is-chat-open", open);
   openBot?.setAttribute("aria-expanded", String(open));
   if (open) chatInput?.focus();
 }
