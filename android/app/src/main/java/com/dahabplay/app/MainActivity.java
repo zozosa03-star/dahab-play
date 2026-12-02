@@ -306,7 +306,7 @@ public class MainActivity extends Activity {
                     connection.setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream");
                     int code = connection.getResponseCode();
                     if (code < 200 || code >= 300) throw new Exception("فشل الخادم (" + code + ")");
-                    total = connection.getContentLengthLong();
+                    total = connection.getContentLength();
                     try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(temp)) {
                         byte[] buffer = new byte[65536];
                         int count;
@@ -499,7 +499,11 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         CookieManager.getInstance().flush();
-        if (webView != null) webView.onResume();
+        if (webView != null) {
+            webView.onResume();
+            webView.postDelayed(() -> webView.evaluateJavascript(
+                "window.refreshDahabCurrentAppStatus && window.refreshDahabCurrentAppStatus()", null), 700);
+        }
     }
 
     @Override
