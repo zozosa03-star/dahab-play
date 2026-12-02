@@ -260,28 +260,35 @@ async function openAppDetails(app) {
     if (parsedSource.protocol === "https:" || (parsedSource.protocol === "http:" && parsedSource.hostname === "app.syriatel.sy")) externalSource = parsedSource.href;
   } catch {}
   const cancelAction = '<button type="button" class="detail-cancel-btn" data-detail-cancel>إلغاء</button>';
+  const sourceLabel = escapeHtml(app.source_label || (app.wallet_kind === "sham" ? "الموقع الرسمي لشام كاش" : "الموقع الرسمي للمطوّر"));
+  const isWallet = ["sham", "syriatel", "mtn"].includes(app.wallet_kind);
+  const sourceReason = app.wallet_kind === "sham"
+    ? "لماذا نوجّهك إلى المصدر الرسمي؟ لأن شام كاش محفظة مالية، وسلامة الحساب والبيانات والمعاملات مهمة. نفتح موقع الشركة الرسمي حتى تحصل على النسخة الصحيحة والحديثة، ولا نستضيف APK غير موثّق أو قديم."
+    : isWallet
+      ? "لماذا نوجّهك إلى المصدر الرسمي؟ لأن تطبيقات الدفع والمحافظ تتعامل مع حسابك وبياناتك المالية. نعتمد رابط الشركة نفسها لتقليل مخاطر النسخ المعدّلة أو غير الموثّقة وحماية حقوق المطوّر."
+      : app.source_kind === "fdroid"
+        ? "لماذا نوجّهك إلى هذا المصدر؟ صفحة F-Droid تعرض الإصدار ومتطلبات Android ومعلومات التوقيع والترخيص، ويمكنك مراجعة هذه التفاصيل قبل التنزيل."
+        : app.source_kind === "2113"
+          ? "لماذا نوجّهك إلى مصدر التطبيق؟ نعرض بيانات المصدر المتاحة للتطبيق، ويجب أن تتطابق معلومات الحزمة والإصدار والتوقيع والترخيص قبل اعتماد أي ملف. لا نعرض ملفاً غير موثّق على أنه رسمي."
+          : app.source_reason || "لماذا نوجّهك إلى المصدر الرسمي؟ لأن المطوّر هو المرجع للتحقق من أصالة النسخة وحقوق النشر والتحديثات. نفضّل فتح مصدره الموثوق بدلاً من توزيع ملف غير معتمد.";
+  const sourceUrl = externalSource || (isDirectApk ? app.download_url : "");
+  let actionMarkup = "";
   if (isDirectApk) {
     const directNote = app.wallet_kind === "syriatel"
-      ? "هذا تنزيل تطبيق أقرب إليك من رابط سيريتل المعتمد؛ خدمة سيريتل كاش موجودة داخله وليست تطبيقاً مستقلاً. بعد تنزيل APK وافق على التثبيت من Android."
-      : "هذا رابط ملف APK مباشر منشور من قناة MTN الرسمية، من دون المرور بصفحة تعريفية. بعد اكتمال التنزيل وافق على التثبيت من Android.";
-    download.innerHTML = '<section class="source-note"><h3>ملف APK مباشر من المصدر الرسمي</h3><p>' + escapeHtml(directNote) + '</p><p>اضغط «تنزيل APK»، وبعد اكتمال التنزيل افتح الملف من إشعار التنزيلات ووافق على التثبيت في Android.</p></section><div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تنزيل APK الرسمي</a>' + cancelAction + '</div>';
+      ? "هذا رابط التنزيل المعتمد لتطبيق «أقرب إليك» من سيريتل؛ خدمة سيريتل كاش تعمل ضمن التطبيق وليست تطبيقاً مستقلاً."
+      : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p class="link-note">' + escapeHtml(directNote) + '</p>';
   } else if (hasInternalApk) {
-    download.innerHTML = '<p class="link-note">ملف APK موثّق وموجود في سحابة دهب بلاي. سيبدأ تنزيل الملف مباشرةً، ثم افتحه من إشعار التنزيلات لإكمال التثبيت بموافقتك.</p><div class="detail-actions"><a class="download-btn install-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self">تنزيل APK وتثبيته</a>' + cancelAction + '</div>';
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p class="link-note">سيتم تنزيل ملف APK أولاً؛ افتحه من إشعار التنزيلات ووافق على التثبيت في Android.</p>';
   } else if (externalSource) {
-    const sourceLabel = escapeHtml(app.source_label || "المصدر الخارجي");
-    const sourceNote = app.wallet_kind === "sham"
-      ? "لماذا نوجهك إلى موقع شام كاش؟ لأن ملف التثبيت يجب أن يأتي من الشركة المالكة نفسها حتى تحصل على النسخة الصحيحة والآمنة، ولا نضع ملف APK غير موثّق أو قديماً. افتح الموقع الرسمي واتبع خيار التنزيل المتاح هناك."
-      : app.source_reason || (app.wallet_kind === "syriatel"
-        ? "سيريتل كاش خدمة ضمن تطبيق «أقرب إليك» وليست تطبيقاً مستقلاً. زر التثبيت يفتح رابط سيريتل الرسمي الخاص بالتطبيق، وقد يحوّلك إلى مسار التحميل المناسب؛ لم نسمّه APK مباشراً لأن الرابط قد يمر بصفحة أو تحويل. ويمكنك أيضاً طلب الرمز *580# من خط سيريتل لتحميل التطبيق."
-        : app.source_kind === "fdroid"
-        ? "لماذا يتم توجيهك؟ هذه صفحة التطبيق في F-Droid، وتعرض الإصدار ومتطلبات Android ومعلومات التوقيع قبل التنزيل. تنزيل APK مباشرة من صفحة F-Droid لا يوفّر إشعارات تحديث تلقائية؛ يُنصح بعميل F-Droid لإدارة التحديثات."
-        : app.source_kind === "official_web"
-          ? "لماذا يتم توجيهك؟ هذا الموقع الرسمي للمطوّر أو اللعبة. قد يوفّر معلومات أو خدمة ويب فقط ولا يقدّم ملف APK؛ زر «تثبيت» يفتح المصدر الرسمي ولا يعني تثبيتاً تلقائياً."
-          : "لماذا يتم توجيهك؟ ملف أو صفحة التنزيل موجودة لدى المطوّر نفسه، لذلك نفتح المصدر الرسمي بدلاً من استضافة نسخة غير مصرح بها داخل دهب بلاي.");
-    download.innerHTML = '<section class="source-note"><h3>المصدر الرسمي: ' + sourceLabel + '</h3><p>' + escapeHtml(sourceNote) + '</p><p>هذا الرابط يفتح موقع المطوّر فقط؛ لا يثبت التطبيق تلقائياً. اتبع تعليمات التنزيل داخل الموقع الرسمي.</p></section><div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">زيارة المصدر الرسمي</a>' + cancelAction + '</div><p class="link-note">سيبقى دهب بلاي مفتوحاً، وقد ينتقل المصدر إلى المتصفح بحسب إعدادات Android.</p>';
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">فتح المصدر للتثبيت</a>' + cancelAction + '</div><p class="link-note">هذا الزر يفتح صفحة المطوّر الرسمية ولا يثبت التطبيق تلقائياً؛ أكمل التنزيل من الموقع إذا كان متاحاً.</p>';
   } else {
-    download.innerHTML = '<span class="unavailable-download">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</span><div class="detail-actions"><button type="button" class="download-btn install-btn install-unavailable" disabled>تثبيت</button>' + cancelAction + '</div>';
+    actionMarkup = '<div class="detail-actions"><button type="button" class="download-btn install-btn install-unavailable" disabled>التثبيت غير متاح حالياً</button>' + cancelAction + '</div><p class="link-note">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</p>';
   }
+  const sourceMarkup = sourceUrl
+    ? '<section class="source-note"><h3>المصدر الرسمي</h3><p><strong>' + sourceLabel + '</strong></p><p>' + escapeHtml(sourceReason) + '</p><a class="official-source-link" href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">زيارة المصدر الرسمي</a></section>'
+    : '<section class="source-note"><h3>المصدر الرسمي</h3><p>' + escapeHtml(sourceReason) + '</p><p>رابط المصدر الرسمي غير متاح حالياً؛ لن نعرض رابطاً غير متحقق منه.</p></section>';
+  download.innerHTML = actionMarkup + sourceMarkup;
   const saved = readLibrary().some(item => (app.id && item.id === app.id) || item.name === app.name);
   download.insertAdjacentHTML("beforeend", '<button type="button" class="save-app-btn detail-save-btn" data-save-selected-app>' + (saved ? 'موجود في مكتبتي' : 'إضافة إلى مكتبتي') + '</button>');
   const form = document.querySelector("#app-review-form");
