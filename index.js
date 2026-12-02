@@ -880,11 +880,11 @@ function extractWeatherPlace(message) {
   let value = String(message || "").trim();
   value = value.replace(/^(?:شو|ما|كيف|كم|اعطني|أعطني|خبرني|قل لي|بدي اعرف|أريد معرفة)\s*/i, "");
   value = value.replace(/(?:حالة\s*الطقس|الطقس|الجو|درجة\s*الحرارة|الحرارة|توقعات\s*الجو|weather|forecast)/ig, " ");
-  const match = value.match(/(?:^|\\s)(?:في|بمدينة|بمنطقة|ب|في\s+مدينة)\\s*([\\p{L}][\\p{L}\\s،,-]{1,60})/u);
+  const match = value.match(/(?:^|\s)(?:في|بمدينة|بمنطقة|ب|في\s+مدينة)\s*([\p{L}][\p{L}\s،,-]{1,60})/u);
   if (!match) return "";
   return match[1]
     .replace(/[,،].*$/, "")
-    .replace(/\\s+(?:الآن|هلق|هلأ|اليوم|غداً|بكرا|غدا|حالياً|حاليا|هذه الليلة|الليلة).*$/i, "")
+    .replace(/\s+(?:الآن|هلق|هلأ|اليوم|غداً|بكرا|غدا|حالياً|حاليا|هذه الليلة|الليلة).*$/i, "")
     .trim();
 }
 
@@ -954,6 +954,7 @@ async function getLiveWeather(message) {
 
 async function answerBot(message, env) {
   const lower = String(message || "").toLowerCase();
+  if (isWeatherQuestion(message)) return await getLiveWeather(message);
   let faqResults = [];
   let apps = [];
 
