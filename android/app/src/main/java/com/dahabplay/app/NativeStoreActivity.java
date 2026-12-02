@@ -262,6 +262,7 @@ public class NativeStoreActivity extends Activity {
         body.addView(label("الإعدادات",22,GOLD,true));
         body.addView(label("إعدادات الحساب والتطبيق",14,MUTED,false), spaced());
         body.addView(actionButton("الحساب / تسجيل الدخول",true, v -> showAuthDialog()), spaced());
+        body.addView(actionButton("الأذان والتنبيهات",false, v -> startActivity(new Intent(this, MainActivity.class))), spaced());
         body.addView(actionButton("تسجيل الخروج",false, v -> logout()), spaced());
         body.addView(label("سيتم نقل إعدادات الأذان والإشعارات إلى الواجهات الأصلية في المرحلة التالية. تبقى النسخة الحالية محفوظة أثناء التطوير.",13,MUTED,false), spaced());
     }
