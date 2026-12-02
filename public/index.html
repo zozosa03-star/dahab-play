@@ -63,16 +63,18 @@
 <section id="settings-panel" class="view-panel" hidden>
   <div class="section-head"><h2>إعدادات التطبيق والحساب</h2><span>تحكّم بتجربة دهب بلاي</span></div>
   <div class="settings-card">
-    <h3>المظهر والعرض</h3>
+    <button class="settings-section-toggle" type="button" data-settings-section aria-expanded="false" aria-controls="settings-display-section"><span>المظهر والعرض</span><span class="settings-section-icon" aria-hidden="true">＋</span></button>
+    <div class="settings-section-body" id="settings-display-section" hidden>
     <label class="settings-field">حجم النص
       <select id="settings-font-size"><option value="normal">عادي</option><option value="large">كبير</option><option value="larger">كبير جداً</option></select>
     </label>
     <label class="settings-toggle"><input id="settings-reduce-motion" type="checkbox"> تقليل الحركة والمؤثرات</label>
     <button id="settings-reset-display" type="button">استعادة إعدادات العرض الافتراضية</button>
     <p id="settings-display-status" class="panel-note" role="status" aria-live="polite">تُحفظ هذه الخيارات على هذا الجهاز.</p>
-  </div>
+    </div>
   <div class="settings-card">
-    <h3>بيانات الحساب</h3>
+    <button class="settings-section-toggle" type="button" data-settings-section aria-expanded="false" aria-controls="settings-profile-section"><span>بيانات الحساب</span><span class="settings-section-icon" aria-hidden="true">＋</span></button>
+    <div class="settings-section-body" id="settings-profile-section" hidden>
     <p id="settings-status" class="panel-note" role="status" aria-live="polite">جارٍ تحميل بيانات الحساب…</p>
     <form id="settings-profile-form" class="auth-form">
       <label>الاسم الظاهر <input id="settings-name" name="display_name" minlength="2" maxlength="80" required autocomplete="name"></label>
@@ -80,26 +82,29 @@
       <label>كلمة المرور الحالية للتأكيد <input id="settings-current-password" name="current_password" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></label>
       <button id="settings-save-profile" type="submit">حفظ بيانات الحساب</button>
     </form>
-  </div>
+    </div>
   <div class="settings-card">
-    <h3>تغيير كلمة المرور</h3>
+    <button class="settings-section-toggle" type="button" data-settings-section aria-expanded="false" aria-controls="settings-password-section"><span>تغيير كلمة المرور</span><span class="settings-section-icon" aria-hidden="true">＋</span></button>
+    <div class="settings-section-body" id="settings-password-section" hidden>
     <form id="settings-password-form" class="auth-form">
       <label>كلمة المرور الحالية <input id="settings-password-current" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></label>
       <label>كلمة المرور الجديدة <input id="settings-new-password" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label>
       <label>تأكيد كلمة المرور الجديدة <input id="settings-confirm-password" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label>
       <button id="settings-save-password" type="submit">تحديث كلمة المرور</button>
     </form>
-  </div>
+    </div>
   <div class="settings-card">
-    <h3>إشعارات الجهاز</h3>
+    <button class="settings-section-toggle" type="button" data-settings-section aria-expanded="false" aria-controls="settings-notifications-section"><span>إشعارات الجهاز</span><span class="settings-section-icon" aria-hidden="true">＋</span></button>
+    <div class="settings-section-body" id="settings-notifications-section" hidden>
     <p id="settings-notification-status" class="panel-note" role="status" aria-live="polite">يمكنك اختبار سماح المتصفح بإظهار الإشعارات.</p>
     <button id="settings-test-notification" type="button">تفعيل الإذن وإرسال إشعار تجريبي</button>
     <p class="panel-note">هذا اختبار لإذن الإشعارات على جهازك، وليس اشتراكاً بتنبيهات أخبار المتجر. تنبيهات الصلاة تُضبط من قسم مواقيت الصلاة.</p>
-  </div>
+    </div>
   <div class="settings-card">
-    <h3>الجلسة</h3>
+    <button class="settings-section-toggle" type="button" data-settings-section aria-expanded="false" aria-controls="settings-session-section"><span>الجلسة</span><span class="settings-section-icon" aria-hidden="true">＋</span></button>
+    <div class="settings-section-body" id="settings-session-section" hidden>
     <button id="settings-logout" type="button">تسجيل الخروج من الحساب</button>
-  </div>
+    </div>
 </section>
 
 </main></div></div>
