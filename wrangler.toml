@@ -30,4 +30,4 @@ TIGRIS_ENDPOINT = "https://t3.storage.dev"
 binding = "AI"
 
 [triggers]
-crons = ["*/30 * * * *"]
+crons = ["*/5 * * * *"]
