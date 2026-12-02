@@ -245,7 +245,7 @@ public class NativeStoreActivity extends Activity {
             body.addView(label("نقاط دهب", 22, GOLD, true));
             if(error!=null) {
                 body.addView(label(error,14,MUTED,false), spaced());
-                body.addView(button("تسجيل الدخول",true).alsoClick(v -> showAuthDialog()), spaced());
+                body.addView(actionButton("تسجيل الدخول",true, v -> showAuthDialog()), spaced());
                 return;
             }
             body.addView(label("رصيدك: " + data.optInt("balance",0) + " نقطة", 25, TEXT, true), spaced());
@@ -261,8 +261,8 @@ public class NativeStoreActivity extends Activity {
         body.removeAllViews();
         body.addView(label("الإعدادات",22,GOLD,true));
         body.addView(label("إعدادات الحساب والتطبيق",14,MUTED,false), spaced());
-        body.addView(button("الحساب / تسجيل الدخول",true).alsoClick(v -> showAuthDialog()), spaced());
-        body.addView(button("تسجيل الخروج",false).alsoClick(v -> logout()), spaced());
+        body.addView(actionButton("الحساب / تسجيل الدخول",true, v -> showAuthDialog()), spaced());
+        body.addView(actionButton("تسجيل الخروج",false, v -> logout()), spaced());
         body.addView(label("سيتم نقل إعدادات الأذان والإشعارات إلى الواجهات الأصلية في المرحلة التالية. تبقى النسخة الحالية محفوظة أثناء التطوير.",13,MUTED,false), spaced());
     }
 
@@ -371,6 +371,7 @@ public class NativeStoreActivity extends Activity {
         t.setGravity(Gravity.CENTER_VERTICAL); t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         return t;
     }
+    private Button actionButton(String value, boolean primary, View.OnClickListener listener) { Button b=button(value,primary); b.setOnClickListener(listener); return b; }
     private Button button(String value,boolean primary) {
         Button b=new Button(this); b.setText(value); b.setTextSize(13); b.setAllCaps(false);
         b.setTextColor(primary?BG:TEXT); b.setBackground(round(primary?GOLD:PANEL,12));
