@@ -1000,3 +1000,21 @@ advertiseForm?.addEventListener("submit", async event => {
   });
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&overlay)close();});
 })();
+
+
+/* Accessible accordion navigation for real settings sections */
+document.querySelector("#settings-panel")?.addEventListener("click", event => {
+  const toggle = event.target.closest("[data-settings-section]");
+  if (!toggle) return;
+  const target = document.getElementById(toggle.getAttribute("aria-controls"));
+  if (!target) return;
+  const willOpen = target.hidden;
+  document.querySelectorAll("#settings-panel [data-settings-section]").forEach(button => {
+    const body = document.getElementById(button.getAttribute("aria-controls"));
+    const open = button === toggle && willOpen;
+    if (body) body.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    const icon = button.querySelector(".settings-section-icon");
+    if (icon) icon.textContent = open ? "－" : "＋";
+  });
+});
