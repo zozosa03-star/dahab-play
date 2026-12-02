@@ -201,7 +201,7 @@ root?.addEventListener("click", async event => {
     objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;
-    a.download = (card.querySelector("h3")?.textContent || "app").replace(/[^\\w\\u0600-\\u06FF-]+/g, "_") + ".apk";
+    a.download = (card.querySelector("h3")?.textContent || "app").replace(/[^\w\u0600-\u06FF-]+/g, "_") + ".apk";
     document.body.appendChild(a); a.click(); a.remove();
     setDownloadProgress(card, 100, "اكتمل التنزيل");
   } catch {
@@ -250,7 +250,7 @@ async function openAppDetails(app) {
   const rawDetailCategory = String(app.category || "أدوات");
   document.querySelector("#app-detail-category").textContent = detailCategoryAliases[rawDetailCategory] || rawDetailCategory;
   const rawDetailDescription = String(app.description || "");
-  document.querySelector("#app-detail-description").textContent = /[\\u0600-\\u06FF]/.test(rawDetailDescription)
+  document.querySelector("#app-detail-description").textContent = /[\u0600-\u06FF]/.test(rawDetailDescription)
     ? rawDetailDescription
     : "تطبيق أندرويد باسم " + (app.name || "التطبيق") +
       ". راجع الإصدار والمطوّر ومصدر التنزيل الظاهرين في هذه الصفحة قبل التثبيت.";
@@ -440,7 +440,7 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
-      anchor.download = (selectedDetailApp?.name || "Dahab-Play-App").replace(/[^\\w\\u0600-\\u06FF-]+/g, "_") + ".apk";
+      anchor.download = (selectedDetailApp?.name || "Dahab-Play-App").replace(/[^\w\u0600-\u06FF-]+/g, "_") + ".apk";
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
