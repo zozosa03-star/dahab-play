@@ -271,7 +271,7 @@ async function openAppDetails(app) {
     const parsedSource = new URL(app.source_url || "");
     if (parsedSource.protocol === "https:" || (parsedSource.protocol === "http:" && parsedSource.hostname === "app.syriatel.sy")) externalSource = parsedSource.href;
   } catch {}
-  const cancelAction = '<button type="button" class="detail-cancel-btn" data-detail-cancel>إلغاء</button>';
+  const cancelAction = '<button type="button" class="detail-cancel-btn" data-detail-cancel>إغلاق</button>';
   const sourceLabel = escapeHtml(app.source_label || (app.wallet_kind === "sham" ? "الموقع الرسمي لشام كاش" : "الموقع الرسمي للمطوّر"));
   const isWallet = ["sham", "syriatel", "mtn"].includes(app.wallet_kind);
   const sourceReason = app.wallet_kind === "sham"
