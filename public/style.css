@@ -1006,3 +1006,23 @@ html[data-store-theme="dark"] .prayer-clock-settings button{min-height:42px}
 .detail-download-progress .progress-ring.is-indeterminate{background:conic-gradient(#b88725 28%,#e7dfcf 28%);animation:install-spin 1s linear infinite}
 .detail-download-progress .progress-ring.is-indeterminate .progress-value{animation:install-spin 1s linear infinite reverse}
 @media(prefers-reduced-motion:reduce){.install-button-spinner,.detail-download-progress .progress-ring.is-indeterminate,.detail-download-progress .progress-ring.is-indeterminate .progress-value{animation:none}}
+
+
+/* Store-opening welcome announcement */
+#welcome-announcement{width:min(92vw,440px);max-width:440px;padding:0;border:1px solid #b98b32;border-radius:24px;background:#17150f;color:#fff8e8;box-shadow:0 24px 90px #000b;overflow:hidden}
+#welcome-announcement::backdrop{background:#080705d9;backdrop-filter:blur(5px)}
+.welcome-announcement-card{position:relative;padding:28px 24px 24px;text-align:center;background:radial-gradient(ellipse at 50% 0%,#72501c66,transparent 65%),linear-gradient(160deg,#211b10,#11110f)}
+.welcome-announcement-mark{width:58px;height:58px;margin:0 auto 10px;display:grid;place-items:center;border-radius:50%;font-size:34px;color:#241806;background:linear-gradient(135deg,#fff0b2,#d39a2c);box-shadow:0 7px 28px #d49c3844}
+.welcome-announcement-kicker{margin:0;color:#e8bd61;font-size:12px;font-weight:800;letter-spacing:1px}
+#welcome-announcement-title{margin:8px 0;color:#f6d889;font-size:27px;font-weight:900}
+.welcome-announcement-copy{margin:0 auto 18px;max-width:330px;line-height:1.8;color:#e9e1ce}
+.welcome-announcement-bot{display:grid;gap:7px;padding:15px 12px;margin:0 0 20px;border:1px solid #8e6a2c;border-radius:16px;background:#d7a63a12}
+.welcome-announcement-bot>span{font-size:22px;color:#e8bd61}
+.welcome-announcement-bot strong{color:#f4d58c;font-size:16px}
+.welcome-announcement-bot small{color:#d1c5aa;line-height:1.6}
+#welcome-announcement-close{width:100%;padding:13px 18px;border:0;border-radius:13px;background:linear-gradient(120deg,#ffe9a1,#c58a22);color:#211707;font-weight:900;font-size:16px;box-shadow:0 7px 22px #bd842b33}
+html[data-store-theme="light"] #welcome-announcement{background:#fff;color:#242018;border-color:#d8b35f}
+html[data-store-theme="light"] .welcome-announcement-card{background:radial-gradient(ellipse at 50% 0%,#f4e2b8,transparent 65%),linear-gradient(160deg,#fffdf7,#f5f0e5)}
+html[data-store-theme="light"] .welcome-announcement-copy{color:#514936}
+html[data-store-theme="light"] .welcome-announcement-bot{background:#f7edda}
+html[data-store-theme="light"] .welcome-announcement-bot small{color:#655b49}
