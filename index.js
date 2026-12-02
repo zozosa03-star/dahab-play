@@ -1497,7 +1497,7 @@ export default {
       if (!env.DB) return json({error:"database_unavailable"},503);
       try {
         const {results}=await env.DB.prepare("SELECT fee_key,amount_minor,currency FROM commission_settings ORDER BY fee_key").all();
-        return json({fees:results||[]},{headers:{"cache-control":"no-store"}});
+        return json({fees:results||[]},200,{"cache-control":"no-store"});
       } catch { return json({error:"payment_fees_unavailable"},503); }
     }
 
