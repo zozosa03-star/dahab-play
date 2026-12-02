@@ -1476,10 +1476,58 @@ export default {
           fileType=file.type;fileSize=file.size;
           await storage.put(fileKey,bytes,{httpMetadata:{contentType:fileType},customMetadata:{inquiryId:id}});
         }
-        await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status,ad_type,file_key,file_name,file_type,file_size,html_code) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?,?)")
-          .bind(id,advertiser,contact,title,description,targetUrl||null,adType,fileKey,fileName,fileType,fileSize,adType==="banner_code"?htmlCode:null).run();
+        const advertiserUser = await currentUser(request, env);
+        await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status,ad_type,file_key,file_name,file_type,file_size,html_code,created_by) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?,?,?)")
+          .bind(id,advertiser,contact,title,description,targetUrl||null,adType,fileKey,fileName,fileType,fileSize,adType==="banner_code"?htmlCode:null,advertiserUser?.uid||null).run();
         return json({ok:true,id,message:"وصل طلبك مع المادة الإعلانية، وسيبقى قيد المراجعة قبل أي نشر أو دفع."},201);
       }catch{if(fileKey){try{await getAppFiles(env)?.delete(fileKey)}catch{}}return json({error:"save_failed",message:"تعذر حفظ الطلب أو رفع الملف. جرّب لاحقاً."},500);}
+    }
+
+    if (url.pathname === "/api/payments/sham-cash/requests" && request.method === "POST") {
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً لإرسال إثبات الدفع." }, 401);
+      let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const purpose = cleanText(body?.purpose, 24);
+      const targetId = cleanText(body?.target_id, 64);
+      const reference = cleanText(body?.provider_reference, 80).replace(/\\s+/g, "");
+      if (!["app_submission","ad_campaign"].includes(purpose) || !/^[0-9a-f-]{36}$/i.test(targetId) || reference.length < 5) {
+        return json({ error: "invalid_payment_details", message: "تحقق من نوع الطلب ورقم الطلب ورقم الحوالة." }, 400);
+      }
+      try {
+        const barcode = await env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_key' LIMIT 1").first();
+        if (!barcode?.value) return json({ error: "payment_not_configured", message: "بيانات شام كاش غير متاحة حالياً. تواصل مع الإدارة." }, 503);
+        const fee = await env.DB.prepare("SELECT amount_minor,currency FROM commission_settings WHERE fee_key=? LIMIT 1").bind(purpose).first();
+        if (!fee || Number(fee.amount_minor) <= 0) return json({ error: "fee_not_configured", message: "رسوم هذا النوع لم يحددها المالك بعد." }, 503);
+        if (purpose === "app_submission") {
+          if (user.role !== "developer") return json({ error: "developer_required", message: "يلزم حساب مطوّر لدفع رسوم رفع التطبيق." }, 403);
+          const target = await env.DB.prepare("SELECT id FROM apps WHERE id=? AND developer_uid=? AND status='pending_review' LIMIT 1").bind(targetId,user.uid).first();
+          if (!target) return json({ error: "target_not_found", message: "التطبيق غير موجود ضمن طلباتك المعلقة." }, 404);
+        } else {
+          const target = await env.DB.prepare("SELECT id FROM ad_inquiries WHERE id=? AND created_by=? AND status='pending' LIMIT 1").bind(targetId,user.uid).first();
+          if (!target) return json({ error: "target_not_found", message: "طلب الإعلان غير موجود ضمن طلباتك المعلقة. أرسل الطلب بعد تسجيل الدخول." }, 404);
+        }
+        const pending = await env.DB.prepare("SELECT id FROM payment_requests WHERE payer_uid=? AND purpose=? AND target_id=? AND status='pending' LIMIT 1").bind(user.uid,purpose,targetId).first();
+        if (pending) return json({ error: "payment_already_pending", message: "لديك طلب دفع قيد المراجعة لهذا الطلب." }, 409);
+        const id = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO payment_requests (id,payer_uid,purpose,target_id,amount_minor,currency,provider,provider_reference,status) VALUES (?,?,?,?,?,?, 'sham_cash',?,'pending')")
+          .bind(id,user.uid,purpose,targetId,Number(fee.amount_minor),fee.currency||"SYP",reference).run();
+        return json({ ok:true,id,amount_minor:Number(fee.amount_minor),currency:fee.currency||"SYP",status:"pending",message:"وصل رقم الحوالة للإدارة. لن يُعتمد الدفع قبل التحقق اليدوي من التحويل." },201);
+      } catch (error) {
+        if (String(error?.message||"").toLowerCase().includes("unique")) return json({ error:"duplicate_reference",message:"رقم الحوالة مستخدم مسبقاً. تحقق من الرقم أو تواصل مع الإدارة." },409);
+        return json({ error:"payment_request_failed",message:"تعذر تسجيل طلب الدفع حالياً." },500);
+      }
+    }
+
+    if (url.pathname === "/api/payments/sham-cash/requests" && request.method === "GET") {
+      if (!env.DB) return json({ error:"database_unavailable" },503);
+      const user = await currentUser(request,env);
+      if (!user) return json({ error:"unauthorized" },401);
+      try {
+        const {results}=await env.DB.prepare("SELECT id,purpose,target_id,amount_minor,currency,provider_reference,status,submitted_at,reviewed_at,review_note FROM payment_requests WHERE payer_uid=? ORDER BY submitted_at DESC LIMIT 50").bind(user.uid).all();
+        return json({requests:results||[]});
+      } catch { return json({error:"payment_requests_unavailable"},503); }
     }
 
     if (url.pathname === "/api/account/messages" && request.method === "GET") {
@@ -1575,6 +1623,43 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/payments/fees" && request.method === "GET") {
+        try {
+          const {results}=await env.DB.prepare("SELECT fee_key,amount_minor,currency,updated_at FROM commission_settings ORDER BY fee_key").all();
+          return json({fees:results||[]});
+        } catch { return json({error:"payment_fees_unavailable"},503); }
+      }
+      if (url.pathname === "/api/owner/payments/fees" && request.method === "POST") {
+        let body; try { body=await request.json(); } catch { return json({error:"invalid_json"},400); }
+        const feeKey=cleanText(body?.fee_key,24), amount=Number(body?.amount_minor);
+        if (!["app_submission","ad_campaign"].includes(feeKey) || !Number.isSafeInteger(amount) || amount<0 || amount>100000000000) return json({error:"invalid_fee",message:"أدخل رسماً صحيحاً بوحدة العملة الصغرى."},400);
+        try {
+          await env.DB.prepare("INSERT INTO commission_settings (fee_key,amount_minor,currency,updated_by,updated_at) VALUES (?,?,'SYP',?,CURRENT_TIMESTAMP) ON CONFLICT(fee_key) DO UPDATE SET amount_minor=excluded.amount_minor,currency='SYP',updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(feeKey,amount,uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"payment_fee_updated","payment_fee",feeKey,JSON.stringify({amount_minor:amount})).run();
+          return json({ok:true,message:"تم حفظ الرسم."});
+        } catch { return json({error:"payment_fee_save_failed"},500); }
+      }
+      if (url.pathname === "/api/owner/payments/requests" && request.method === "GET") {
+        const status=cleanText(url.searchParams.get("status"),16)||"pending";
+        if (!["pending","verified","rejected","all"].includes(status)) return json({error:"invalid_status"},400);
+        try {
+          const {results}=await env.DB.prepare("SELECT p.id,p.purpose,p.target_id,p.amount_minor,p.currency,p.provider_reference,p.status,p.submitted_at,p.review_note,u.display_name,a.email,CASE WHEN p.purpose='app_submission' THEN (SELECT name FROM apps WHERE id=p.target_id) ELSE (SELECT title FROM ad_inquiries WHERE id=p.target_id) END AS target_name FROM payment_requests p LEFT JOIN users u ON u.uid=p.payer_uid LEFT JOIN auth_accounts a ON a.uid=p.payer_uid WHERE (?='all' OR p.status=?) ORDER BY p.submitted_at DESC LIMIT 200").bind(status,status).all();
+          return json({requests:results||[]});
+        } catch { return json({error:"payment_requests_unavailable"},503); }
+      }
+      const paymentReview=url.pathname.match(/^\\/api\\/owner\\/payments\\/requests\\/([0-9a-f-]{36})\\/review$/i);
+      if (paymentReview && request.method === "POST") {
+        let body; try { body=await request.json(); } catch { return json({error:"invalid_json"},400); }
+        const status=body?.status, note=cleanText(body?.note,500);
+        if (!["verified","rejected"].includes(status)) return json({error:"invalid_status"},400);
+        try {
+          const result=await env.DB.prepare("UPDATE payment_requests SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,review_note=? WHERE id=? AND status='pending'").bind(status,uid,note||null,paymentReview[1]).run();
+          if (!result.meta?.changes) return json({error:"payment_not_pending",message:"طلب الدفع غير موجود أو تمت مراجعته مسبقاً."},409);
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,status==="verified"?"payment_verified":"payment_rejected","payment_request",paymentReview[1],JSON.stringify({note})).run();
+          return json({ok:true,message:status==="verified"?"تم تأكيد الدفع بعد التحقق اليدوي.":"تم رفض طلب الدفع."});
+        } catch { return json({error:"payment_review_failed"},500); }
+      }
 
       if (url.pathname === "/api/owner/payments/sham-cash/barcode" && request.method === "GET") {
         try {
