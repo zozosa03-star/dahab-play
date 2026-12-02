@@ -478,7 +478,7 @@ public class NativeStoreActivity extends Activity {
             String failure=null;
             JSONObject result=new JSONObject();
             try {
-                String fileName=getDisplayName(uri);
+                String fileName=getDisplayName(uri).replaceAll("[^A-Za-z0-9._-]","_");
                 if(!fileName.toLowerCase().endsWith(".apk")) throw new IllegalArgumentException("اختر ملفاً بامتداد APK.");
                 String boundary="----DahabPlay"+UUID.randomUUID().toString().replace("-","");
                 URL url=new URL(BASE+"/api/developer/apps/"+appId+"/updates");
