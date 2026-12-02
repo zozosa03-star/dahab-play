@@ -150,8 +150,14 @@ public class MainActivity extends Activity {
                     permissionDialogVisible = false;
                     requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4101);
                 })
-                .setNegativeButton("ليس الآن", (dialog, which) -> permissionDialogVisible = false)
-                .setOnCancelListener(dialog -> permissionDialogVisible = false)
+                .setNegativeButton("ليس الآن", (dialog, which) -> {
+                    permissionDialogVisible = false;
+                    mainHandler.post(this::requestExactAlarmPermissionIfNeeded);
+                })
+                .setOnCancelListener(dialog -> {
+                    permissionDialogVisible = false;
+                    mainHandler.post(this::requestExactAlarmPermissionIfNeeded);
+                })
                 .show();
         }
     }
