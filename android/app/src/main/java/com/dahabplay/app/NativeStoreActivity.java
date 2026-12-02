@@ -52,6 +52,8 @@ public class NativeStoreActivity extends Activity {
     private String searchText = "";
     private boolean isOwner = false;
     private String adminStatus = "pending_review";
+    private String adminSection = "apps";
+    private String adminUpdateStatus = "pending_review";
     private LinearLayout root;
     private LinearLayout body;
     private ProgressBar progress;
@@ -340,12 +342,22 @@ public class NativeStoreActivity extends Activity {
 
     private void renderAdmin() {
         if (!isOwner) { activeView = "settings"; renderSettings(); return; }
+        if ("updates".equals(adminSection)) { renderAdminUpdates(); return; }
         setBusy(true);
         request("GET", "/api/owner/apps?status=" + enc(adminStatus), null, (data,error) -> {
             setBusy(false);
             body.removeAllViews();
             body.addView(label("إدارة دهب بلاي",22,GOLD,true));
             body.addView(label("إدارة التطبيقات وحالات النشر",13,MUTED,false), spaced());
+            LinearLayout sections = new LinearLayout(this);
+            sections.setOrientation(LinearLayout.HORIZONTAL);
+            Button appsTab = button("التطبيقات", true);
+            Button updatesTab = button("تحديثات المطورين", false);
+            appsTab.setOnClickListener(v -> { adminSection = "apps"; renderAdmin(); });
+            updatesTab.setOnClickListener(v -> { adminSection = "updates"; renderAdminUpdates(); });
+            sections.addView(appsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
+            sections.addView(updatesTab, new LinearLayout.LayoutParams(0, dp(44), 1));
+            body.addView(sections, spaced());
 
             LinearLayout filters = new LinearLayout(this);
             filters.setOrientation(LinearLayout.HORIZONTAL);
@@ -420,6 +432,98 @@ public class NativeStoreActivity extends Activity {
                 body.addView(card,spaced());
             }
         });
+    }
+
+
+    private void renderAdminUpdates() {
+        if (!isOwner) { activeView = "settings"; renderSettings(); return; }
+        setBusy(true);
+        request("GET", "/api/owner/updates?status=" + enc(adminUpdateStatus), null, (data,error) -> {
+            setBusy(false);
+            body.removeAllViews();
+            body.addView(label("إدارة دهب بلاي",22,GOLD,true));
+            body.addView(label("مراجعة تحديثات التطبيقات التي يرسلها المطورون",13,MUTED,false), spaced());
+            LinearLayout sections = new LinearLayout(this);
+            sections.setOrientation(LinearLayout.HORIZONTAL);
+            Button appsTab = button("التطبيقات", false);
+            Button updatesTab = button("تحديثات المطورين", true);
+            appsTab.setOnClickListener(v -> { adminSection = "apps"; renderAdmin(); });
+            updatesTab.setOnClickListener(v -> { adminSection = "updates"; renderAdminUpdates(); });
+            sections.addView(appsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
+            sections.addView(updatesTab, new LinearLayout.LayoutParams(0, dp(44), 1));
+            body.addView(sections, spaced());
+
+            LinearLayout filters = new LinearLayout(this);
+            filters.setOrientation(LinearLayout.HORIZONTAL);
+            String[][] statuses = {
+                {"بانتظار المراجعة","pending_review"},
+                {"معتمدة","approved"},
+                {"مرفوضة","rejected"}
+            };
+            for (String[] item : statuses) {
+                Button filter = button(item[0], adminUpdateStatus.equals(item[1]));
+                filter.setTextSize(11);
+                filter.setOnClickListener(v -> { adminUpdateStatus = item[1]; renderAdminUpdates(); });
+                LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, dp(42));
+                fp.setMargins(0,0,dp(6),0);
+                filters.addView(filter,fp);
+            }
+            HorizontalScrollView filterScroll = new HorizontalScrollView(this);
+            filterScroll.setHorizontalScrollBarEnabled(false);
+            filterScroll.addView(filters);
+            body.addView(filterScroll, spaced());
+            body.addView(actionButton("تحديث القائمة",false, v -> renderAdminUpdates()), spacedSmall());
+            if (error != null) {
+                body.addView(label(error,14,MUTED,false), spaced());
+                return;
+            }
+            JSONArray updates = data.optJSONArray("updates");
+            if (updates == null || updates.length() == 0) {
+                body.addView(label("لا توجد تحديثات ضمن هذه القائمة حالياً.",15,MUTED,false), spaced());
+                return;
+            }
+            for (int i=0; i<updates.length(); i++) {
+                JSONObject update = updates.optJSONObject(i);
+                if (update == null) continue;
+                String id = update.optString("id","");
+                String status = update.optString("status","");
+                String statusLabel = "pending_review".equals(status) ? "بانتظار المراجعة"
+                    : "approved".equals(status) ? "معتمد" : "مرفوض";
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(14),dp(12),dp(14),dp(12));
+                card.setBackground(round(PANEL,14));
+                card.addView(label(update.optString("app_name","تطبيق بدون اسم"),17,TEXT,true));
+                card.addView(label("الإصدار الجديد: "+update.optString("version","—")+"  •  الحالي: "+update.optString("current_version","—"),13,GOLD,false), spacedSmall());
+                card.addView(label("المطوّر: "+update.optString("developer_uid","—"),12,MUTED,false), spacedSmall());
+                card.addView(label("الحالة: "+statusLabel+"  •  "+update.optString("created_at",""),12,MUTED,false), spacedSmall());
+                if ("pending_review".equals(status)) {
+                    LinearLayout actions = new LinearLayout(this);
+                    actions.setOrientation(LinearLayout.HORIZONTAL);
+                    Button approve = button("اعتماد ونشر التحديث",true);
+                    Button reject = button("رفض التحديث",false);
+                    approve.setOnClickListener(v -> reviewUpdate(id,"approved"));
+                    reject.setOnClickListener(v -> reviewUpdate(id,"rejected"));
+                    actions.addView(approve,new LinearLayout.LayoutParams(0,dp(46),1));
+                    actions.addView(reject,new LinearLayout.LayoutParams(0,dp(46),1));
+                    card.addView(actions,spaced());
+                }
+                body.addView(card,spaced());
+            }
+        });
+    }
+
+    private void reviewUpdate(String updateId, String status) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("status",status);
+            request("POST","/api/owner/updates/"+updateId+"/review",payload,(data,error) -> {
+                Toast.makeText(this,error==null?data.optString("message","تم تحديث حالة التحديث."):error,Toast.LENGTH_LONG).show();
+                if(error==null) renderAdminUpdates();
+            });
+        } catch(Exception e) {
+            Toast.makeText(this,"تعذرت معالجة التحديث.",Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void changeAppStatus(String appId, String status) {
