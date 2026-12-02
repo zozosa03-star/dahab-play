@@ -319,7 +319,7 @@ window.onDahabNativeDownloadProgress = raw => {
   try { data = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return; }
   if (!selectedDetailApp || data.appId !== nativeAppId(selectedDetailApp)) return;
   const progress = document.querySelector("#app-detail-progress");
-  const received = Number(data.received) || 0, total = Number(data.total) || 0;
+  const received = Number(data.received) || 0, total = Number(data.total) > 0 ? Number(data.total) : 0;
   const percent = total > 0 ? Math.max(1, Math.min(100, Math.round(received / total * 100))) : (data.done ? 100 : 0);
   const sizeText = (received / 1048576).toFixed(2) + " MB" + (total > 0 ? " / " + (total / 1048576).toFixed(2) + " MB" : " · الحجم الكلي غير معروف");
   if (progress) {
