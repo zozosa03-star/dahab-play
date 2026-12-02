@@ -589,15 +589,22 @@ async function import2113App(request, env, uid) {
   const categoryMap = {
     "System Tools": "أدوات", "Productivity": "أدوات", "Network & Privacy": "أدوات",
     "Media": "ترفيه", "Reading & Maps": "كتب", "Cloud & Self-Hosted": "أدوات",
-    "Customization": "أخرى", "Strategy Games": "ألعاب", "Sandbox Games": "ألعاب",
-    "Adventure & RPG": "ألعاب", "Simulation Games": "ألعاب", "Puzzle & Arcade": "ألعاب",
-    "PC Emulators": "ألعاب", "Minecraft Launchers": "ألعاب", "Console Emulators": "ألعاب"
+    "Customization": "تعديل", "Root & Mods": "أدوات",
+    "Strategy Games": "ألعاب", "Sandbox Games": "ألعاب", "Adventure & RPG": "ألعاب",
+    "Simulation Games": "ألعاب", "Puzzle & Arcade": "ألعاب", "Racing Games": "ألعاب",
+    "Educational Games": "تعليم", "Game Tools": "أدوات", "PC Emulators": "ألعاب",
+    "Minecraft Launchers": "ألعاب", "Console Emulators": "ألعاب", "Game Streaming": "ألعاب"
   };
-  const category = categoryMap[cleanText(app.category, 80)] || "أخرى";
-  const description = metaDescription(pageHtml) || ("تطبيق مجاني من 2113 Apps. الترخيص: " + license + ".");
+  const category = categoryMap[cleanText(app.category, 80)] || "أدوات";
+  const sourceDescription = metaDescription(pageHtml);
+  const description = /[\\u0600-\\u06FF]/.test(sourceDescription)
+    ? sourceDescription
+    : "تطبيق أندرويد مجاني باسم " + name + " ضمن فئة " + category +
+      ". الإصدار: " + version + ". الترخيص: " + license +
+      ". تم التحقق من ملف APK ومطابقة بصمته وتوقيعه مع بيانات المصدر قبل نشره.";
   const id = crypto.randomUUID();
   const objectKey = "apps/" + id + ".apk";
-  const sourceLabel = "2113 Apps · " + cleanText(app.source, 32) + " · " + cleanText(app.signedBy, 32);
+  const sourceLabel = "مصدر موثوق: 2113 Apps";
   try {
     await storage.put(objectKey, bytes, {
       httpMetadata: { contentType: "application/vnd.android.package-archive" },
@@ -1200,7 +1207,7 @@ export default {
             await ensureAutomationTables(env);
             await env.DB.prepare("UPDATE owner_automation SET enabled=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(body.enabled?1:0).run();
             await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,body.enabled?"automation_enabled":"automation_disabled","automation","2113",JSON.stringify({enabled:body.enabled})).run();
-            return json({ok:true,enabled:body.enabled,message:body.enabled?"تم تشغيل السحب التلقائي؛ سيعمل كل 30 دقيقة بحد أقصى 5 تطبيقات جديدة في الدورة، مع تجاوز الموجود مسبقاً.":"تم إيقاف السحب التلقائي."});
+            return json({ok:true,enabled:body.enabled,message:body.enabled?"تم تشغيل السحب التلقائي؛ سيعمل كل 5 دقائق بحد أقصى 5 تطبيقات جديدة في الدورة، مع تجاوز الموجود مسبقاً.":"تم إيقاف السحب التلقائي."});
           } catch { return json({error:"automation_save_failed",message:"تعذر حفظ إعداد التشغيل التلقائي."},500); }
         }
         if (body?.action === "run") {
