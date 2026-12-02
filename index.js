@@ -444,7 +444,7 @@ async function backfill2113ArabicMetadata(env, limit = 25) {
     const result = await env.DB.prepare(
       "SELECT id,package_name,name,version,license,description FROM apps WHERE source_kind='2113' ORDER BY created_at LIMIT 300"
     ).all();
-    rows = (result.results || []).filter(row => !/[\\u0600-\\u06FF]/.test(String(row.description || ""))).slice(0, limit);
+    rows = (result.results || []).filter(row => !/[\u0600-\u06FF]/.test(String(row.description || ""))).slice(0, limit);
   } catch { return; }
   if (!rows.length) return;
 
