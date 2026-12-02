@@ -71,21 +71,30 @@ async function loadApps() {
       })
       .map(app => ({ ...app, category: aliases[app.category] || app.category || "أدوات" }))
       .filter(app => app.category === activeCategory);
-    window.dahabCatalog = verifiedApps;
-    count.textContent = verifiedApps.length + " تطبيق متاح";
-    root.innerHTML = verifiedApps.length ? verifiedApps.map(app => {
+    const officialMatches = officialCompanyApps.filter(app =>
+      app.category === activeCategory &&
+      (!query || (app.name + " " + app.description + " " + app.developer).toLowerCase().includes(query.toLowerCase())) &&
+      !verifiedApps.some(existing => existing.name.toLowerCase() === app.name.toLowerCase())
+    );
+    const displayApps = [...verifiedApps, ...officialMatches];
+    window.dahabCatalog = [...verifiedApps, ...officialCompanyApps, ...Object.values(walletApps || {})];
+    count.textContent = displayApps.length + " تطبيق متاح";
+    root.innerHTML = displayApps.length ? displayApps.map(app => {
       const safeIcon = typeof app.icon_url === "string" && /^https:\/\//i.test(app.icon_url);
       const initial = String(app.name || "ت").trim().charAt(0) || "ت";
-      const iconMarkup = safeIcon
+      const iconMarkup = app.icon_markup || (safeIcon
         ? '<img src="' + escapeHtml(app.icon_url) + '" alt="" loading="lazy" onerror="this.remove()">'
-        : '<span class="icon-pending" aria-hidden="true">' + escapeHtml(initial) + '</span>';
+        : '<span class="icon-pending" aria-hidden="true">' + escapeHtml(initial) + '</span>');
       const payload = escapeHtml(JSON.stringify({
         id:app.id || "", name:app.name || "", description:app.description || "",
         category:app.category || "أدوات", version:app.version || "",
         developer:app.developer || "", package_name:app.package_name || "",
-        icon_url:app.icon_url || "", rating:app.rating || "",
+        icon_url:app.icon_url || "", icon_markup:app.icon_markup || "", rating:app.rating || "",
         review_count:app.review_count || 0, downloads:app.downloads || 0,
-        download_url:app.download_url || "", source_url:app.source_url || "", source_kind:app.source_kind || "", source_label:app.source_label || "", license:app.license || ""
+        download_url:app.download_url || "", direct_apk:app.direct_apk === true,
+        wallet_kind:app.wallet_kind || "", source_url:app.source_url || "",
+        source_kind:app.source_kind || "", source_label:app.source_label || "",
+        source_reason:app.source_reason || "", license:app.license || ""
       }));
       return '<article class="app app-open-card" role="button" tabindex="0" data-open-app="' + payload +
         '" aria-label="تفاصيل ' + escapeHtml(app.name || "التطبيق") + '">' +
@@ -121,7 +130,7 @@ async function loadApps() {
           });
           fdroidRoot.innerHTML = cards.length ? cards.join("") :
             '<article class="empty">ما لقينا نتائج مطابقة في F-Droid.</article>';
-          window.dahabCatalog = [...verifiedApps, ...fdroidApps];
+          window.dahabCatalog = [...verifiedApps, ...officialCompanyApps, ...Object.values(walletApps || {}), ...fdroidApps];
         } catch {
           fdroidRoot.innerHTML = '<article class="empty">تعذر الاتصال بمستودع F-Droid حالياً.</article>';
         }
@@ -262,14 +271,14 @@ async function openAppDetails(app) {
     const sourceLabel = escapeHtml(app.source_label || "المصدر الخارجي");
     const sourceNote = app.wallet_kind === "sham"
       ? "لماذا نوجهك إلى موقع شام كاش؟ لأن ملف التثبيت يجب أن يأتي من الشركة المالكة نفسها حتى تحصل على النسخة الصحيحة والآمنة، ولا نضع ملف APK غير موثّق أو قديماً. افتح الموقع الرسمي واتبع خيار التنزيل المتاح هناك."
-      : app.wallet_kind === "syriatel"
+      : app.source_reason || (app.wallet_kind === "syriatel"
         ? "سيريتل كاش خدمة ضمن تطبيق «أقرب إليك» وليست تطبيقاً مستقلاً. زر التثبيت يفتح رابط سيريتل الرسمي الخاص بالتطبيق، وقد يحوّلك إلى مسار التحميل المناسب؛ لم نسمّه APK مباشراً لأن الرابط قد يمر بصفحة أو تحويل. ويمكنك أيضاً طلب الرمز *580# من خط سيريتل لتحميل التطبيق."
         : app.source_kind === "fdroid"
         ? "لماذا يتم توجيهك؟ هذه صفحة التطبيق في F-Droid، وتعرض الإصدار ومتطلبات Android ومعلومات التوقيع قبل التنزيل. تنزيل APK مباشرة من صفحة F-Droid لا يوفّر إشعارات تحديث تلقائية؛ يُنصح بعميل F-Droid لإدارة التحديثات."
         : app.source_kind === "official_web"
           ? "لماذا يتم توجيهك؟ هذا الموقع الرسمي للمطوّر أو اللعبة. قد يوفّر معلومات أو خدمة ويب فقط ولا يقدّم ملف APK؛ زر «تثبيت» يفتح المصدر الرسمي ولا يعني تثبيتاً تلقائياً."
-          : "لماذا يتم توجيهك؟ ملف أو صفحة التنزيل موجودة لدى المطوّر نفسه، لذلك نفتح المصدر الرسمي بدلاً من استضافة نسخة غير مصرح بها داخل دهب بلاي.";
-    download.innerHTML = '<section class="source-note"><h3>مصدر التنزيل: ' + sourceLabel + '</h3><p>' + escapeHtml(sourceNote) + '</p><p>دهب بلاي لا يحجب هذا الرابط. لكن فتح الموقع وتوفر التنزيل قد يتأثران بالبلد واتصال الإنترنت وسياسات المصدر.</p></section><div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_self" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div><p class="link-note">سيتم فتح المصدر الرسمي، وتبقى تفاصيل التطبيق محفوظة في دهب بلاي.</p>';
+          : "لماذا يتم توجيهك؟ ملف أو صفحة التنزيل موجودة لدى المطوّر نفسه، لذلك نفتح المصدر الرسمي بدلاً من استضافة نسخة غير مصرح بها داخل دهب بلاي.");
+    download.innerHTML = '<section class="source-note"><h3>مصدر التنزيل: ' + sourceLabel + '</h3><p>' + escapeHtml(sourceNote) + '</p><p>دهب بلاي لا يحجب هذا الرابط. لكن فتح الموقع وتوفر التنزيل قد يتأثران بالبلد واتصال الإنترنت وسياسات المصدر.</p></section><div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div><p class="link-note">سيتم فتح المصدر الرسمي، وتبقى تفاصيل التطبيق محفوظة في دهب بلاي.</p>';
   } else {
     download.innerHTML = '<span class="unavailable-download">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</span><div class="detail-actions"><button type="button" class="download-btn install-btn install-unavailable" disabled>تثبيت</button>' + cancelAction + '</div>';
   }
