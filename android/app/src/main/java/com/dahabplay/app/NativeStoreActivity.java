@@ -112,7 +112,7 @@ public class NativeStoreActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setBackgroundColor(PANEL);
         nav.setPadding(dp(5), dp(8), dp(5), dp(8));
-        String[][] items = {{"الرئيسية","home"},{"مكتبتي","library"},{"النقاط","points"},{"الإعدادات","settings"}};
+        String[][] items = {{"الرئيسية","home"},{"مكتبتي","library"},{"النقاط","points"},{"الحقوق","rights"},{"الإعدادات","settings"}};
         for (String[] item : items) {
             Button b = button(item[0], false);
             b.setTextSize(12);
@@ -165,6 +165,7 @@ public class NativeStoreActivity extends Activity {
         if (activeView.equals("home")) { loadCatalog(); return; }
         if (activeView.equals("library")) { loadLibrary(); return; }
         if (activeView.equals("points")) { loadPoints(); return; }
+        if (activeView.equals("rights")) { renderRights(); return; }
         if (activeView.equals("admin")) { renderAdmin(); return; }
         if (activeView.equals("developer")) { renderDeveloper(); return; }
         renderSettings();
@@ -393,10 +394,39 @@ public class NativeStoreActivity extends Activity {
         if (isOwner) body.addView(actionButton("إدارة المتجر ومراجعة التطبيقات",true, v -> { activeView="admin"; adminSection="apps"; renderAdmin(); }), spaced());
         if (isDeveloper) body.addView(actionButton("لوحة المطوّر وتطبيقاتي",true, v -> { activeView="developer"; renderDeveloper(); }), spaced());
         body.addView(actionButton("الأذان والتنبيهات",false, v -> startActivity(new Intent(this, NativePrayerActivity.class))), spaced());
+        body.addView(actionButton("حقوق المتجر والبوت والمطوّر",false, v -> { activeView="rights"; renderCurrent(); }), spaced());
         body.addView(actionButton("تسجيل الخروج",false, v -> logout()), spaced());
         body.addView(label("إعدادات الصلاة والأذان تعمل الآن من شاشة Android أصلية.",13,MUTED,false), spaced());
     }
 
+
+    private void renderRights() {
+        body.removeAllViews();
+        body.addView(label("الحقوق والملكية الفكرية",22,GOLD,true));
+        body.addView(label("دهب بلاي — بيان حقوق المطوّر والبوت",14,MUTED,false), spaced());
+        LinearLayout developerCard = new LinearLayout(this);
+        developerCard.setOrientation(LinearLayout.VERTICAL);
+        developerCard.setPadding(dp(14),dp(14),dp(14),dp(14));
+        developerCard.setBackground(round(PANEL,14));
+        developerCard.addView(label("مطور المتجر والبوت",16,GOLD,true));
+        developerCard.addView(label("Raaddeeb",22,TEXT,true),spacedSmall());
+        developerCard.addView(label("حقوق تطوير وبرمجة المتجر والبوت وأعمالهما الأصلية محفوظة لمطور المتجر والبوت وفق الحقوق والاتفاقات المعمول بها.",13,MUTED,false),spacedSmall());
+        body.addView(developerCard,spaced());
+
+        LinearLayout ownerCard = new LinearLayout(this);
+        ownerCard.setOrientation(LinearLayout.VERTICAL);
+        ownerCard.setPadding(dp(14),dp(14),dp(14),dp(14));
+        ownerCard.setBackground(round(PANEL,14));
+        ownerCard.addView(label("صفة المالك OWNER",16,GOLD,true));
+        ownerCard.addView(label("المالك OWNER هو صاحب صلاحيات إدارة وتشغيل المتجر. ويظل دور المالك منفصلاً عن نسبة حقوق تطوير المتجر والبوت إلى Raaddeeb.",13,MUTED,false),spacedSmall());
+        body.addView(ownerCard,spaced());
+
+        body.addView(label("حقوق التطبيقات والعلامات الخارجية",16,GOLD,true),spaced());
+        body.addView(label("أسماء التطبيقات وشعاراتها وملفاتها ومواد الجهات الخارجية تبقى لأصحابها، وتخضع للتراخيص وشروط إعادة التوزيع الخاصة بها.",13,MUTED,false),spacedSmall());
+        body.addView(label("سجل التطوير",16,GOLD,true),spaced());
+        body.addView(label("يُحتفظ بسجل الإصدارات والتغييرات في مستودع المشروع لإثبات تاريخ التطوير. هذا البيان توثيق داخل التطبيق ولا يحل محل التسجيل القانوني أو المشورة القانونية.",13,MUTED,false),spacedSmall());
+        body.addView(label("© 2026 دهب بلاي — جميع الحقوق محفوظة لأصحابها.",12,GOLD,false),spaced());
+    }
 
     private void renderDeveloper() {
         if (!isDeveloper) { activeView = "settings"; renderSettings(); return; }
