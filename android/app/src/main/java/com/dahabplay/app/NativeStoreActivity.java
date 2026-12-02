@@ -51,6 +51,7 @@ public class NativeStoreActivity extends Activity {
     private String activeView = "home";
     private String searchText = "";
     private boolean isOwner = false;
+    private boolean isDeveloper = false;
     private String adminStatus = "pending_review";
     private String adminSection = "apps";
     private String adminUpdateStatus = "pending_review";
@@ -123,7 +124,9 @@ public class NativeStoreActivity extends Activity {
             if (error == null) {
                 JSONObject user = data.optJSONObject("user");
                 if (user != null && !user.isNull("uid")) {
-                    isOwner = "owner".equals(user.optString("role", ""));
+                    String role = user.optString("role", "");
+                    isOwner = "owner".equals(role);
+                    isDeveloper = "developer".equals(role);
                     accountLabel.setText(isOwner ? "مالك دهب ✦" : user.optString("display_name", "حسابي"));
                 } else accountLabel.setText("تسجيل الدخول");
             }
@@ -149,6 +152,7 @@ public class NativeStoreActivity extends Activity {
         if (activeView.equals("library")) { loadLibrary(); return; }
         if (activeView.equals("points")) { loadPoints(); return; }
         if (activeView.equals("admin")) { renderAdmin(); return; }
+        if (activeView.equals("developer")) { renderDeveloper(); return; }
         renderSettings();
     }
 
@@ -334,10 +338,50 @@ public class NativeStoreActivity extends Activity {
         body.addView(label("الإعدادات",22,GOLD,true));
         body.addView(label("إعدادات الحساب والتطبيق",14,MUTED,false), spaced());
         body.addView(actionButton("الحساب / تسجيل الدخول",true, v -> showAuthDialog()), spaced());
-        if (isOwner) body.addView(actionButton("إدارة المتجر ومراجعة التطبيقات",true, v -> { activeView="admin"; renderAdmin(); }), spaced());
+        if (isOwner) body.addView(actionButton("إدارة المتجر ومراجعة التطبيقات",true, v -> { activeView="admin"; adminSection="apps"; renderAdmin(); }), spaced());
+        if (isDeveloper) body.addView(actionButton("لوحة المطوّر وتطبيقاتي",true, v -> { activeView="developer"; renderDeveloper(); }), spaced());
         body.addView(actionButton("الأذان والتنبيهات",false, v -> startActivity(new Intent(this, MainActivity.class))), spaced());
         body.addView(actionButton("تسجيل الخروج",false, v -> logout()), spaced());
         body.addView(label("سيتم نقل إعدادات الأذان والإشعارات إلى الواجهات الأصلية في المرحلة التالية. تبقى النسخة الحالية محفوظة أثناء التطوير.",13,MUTED,false), spaced());
+    }
+
+
+    private void renderDeveloper() {
+        if (!isDeveloper) { activeView = "settings"; renderSettings(); return; }
+        setBusy(true);
+        request("GET", "/api/developer/apps", null, (data,error) -> {
+            setBusy(false);
+            body.removeAllViews();
+            body.addView(label("لوحة المطوّر",22,GOLD,true));
+            body.addView(label("تطبيقاتك وحالة مراجعتها في دهب بلاي",13,MUTED,false), spaced());
+            body.addView(actionButton("تحديث القائمة",false, v -> renderDeveloper()), spacedSmall());
+            if (error != null) {
+                body.addView(label(error,14,MUTED,false), spaced());
+                return;
+            }
+            JSONArray apps = data.optJSONArray("apps");
+            if (apps == null || apps.length() == 0) {
+                body.addView(label("ما عندك تطبيقات مسجلة حالياً.",15,MUTED,false), spaced());
+                return;
+            }
+            for (int i=0; i<apps.length(); i++) {
+                JSONObject app = apps.optJSONObject(i);
+                if (app == null) continue;
+                String status = app.optString("status","");
+                String statusLabel = "approved".equals(status) ? "منشور"
+                    : "pending_review".equals(status) ? "بانتظار مراجعة الإدارة"
+                    : "rejected".equals(status) ? "مرفوض"
+                    : "suspended".equals(status) ? "موقوف" : status;
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(14),dp(12),dp(14),dp(12));
+                card.setBackground(round(PANEL,14));
+                card.addView(label(app.optString("name","تطبيق بدون اسم"),17,TEXT,true));
+                card.addView(label("الإصدار: "+app.optString("version","—"),13,GOLD,false), spacedSmall());
+                card.addView(label("الحالة: "+statusLabel,13,MUTED,false), spacedSmall());
+                body.addView(card,spaced());
+            }
+        });
     }
 
     private void renderAdmin() {
