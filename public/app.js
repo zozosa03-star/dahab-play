@@ -795,17 +795,28 @@ function renderLibrary() {
   if (libraryCount) libraryCount.textContent = saved.length + " تطبيق";
   const rows = saved.map(item => {
     const latest = catalog.find(app => (item.id && app.id === item.id) || app.name === item.name);
-    return {item,latest,hasUpdate:!!(latest && latest.version && item.version && latest.version !== item.version)};
+    const hasUpdate = !!(latest && latest.version && item.version && latest.version !== item.version);
+    let updateUrl = "";
+    if (hasUpdate && latest) {
+      if (typeof latest.download_url === "string" && (latest.download_url.startsWith("/api/apps/") || latest.download_url.startsWith("https://"))) updateUrl = latest.download_url;
+      else if (typeof latest.source_url === "string" && latest.source_url.startsWith("https://")) updateUrl = latest.source_url;
+    }
+    return {item,latest,hasUpdate,updateUrl};
   });
-  if (libraryRoot) libraryRoot.innerHTML = rows.length ? rows.map(({item,latest,hasUpdate}) =>
-    '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">نسختك المحفوظة: ' + escapeHtml(item.version || "غير محدد") + '</p>' +
-    (hasUpdate ? '<p class="update-available">يتوفر إصدار أحدث: ' + escapeHtml(latest.version) + '</p>' : '<p class="meta">لا يوجد تحديث معروف لهذا التطبيق ضمن كتالوج المتجر.</p>') +
+  const updateAction = (latest, updateUrl) => {
+    if (!updateUrl) return '<p class="meta">الإصدار أحدث، لكن رابط تحديث موثوق غير متاح حالياً.</p>';
+    const external = updateUrl.startsWith("https://");
+    return '<a class="download-btn install-btn" href="' + escapeHtml(updateUrl) + '"' + (external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + (external ? 'فتح التحديث الرسمي' : 'تنزيل التحديث') + '</a>';
+  };
+  if (libraryRoot) libraryRoot.innerHTML = rows.length ? rows.map(({item,latest,hasUpdate,updateUrl}) =>
+    '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">النسخة المسجلة في مكتبتك: ' + escapeHtml(item.version || "غير محدد") + '</p>' +
+    (hasUpdate ? '<p class="update-available">يتوفر إصدار أحدث: ' + escapeHtml(latest.version) + '</p>' + updateAction(latest, updateUrl) : '<p class="meta">لا يوجد تحديث أحدث معروف ضمن كتالوج دهب بلاي.</p>') +
     '<button type="button" class="remove-saved-btn" data-remove-id="' + escapeHtml(item.id || "") + '" data-remove-app="' + escapeHtml(item.name) + '">إزالة من مكتبتي</button></article>'
   ).join("") : '<article class="empty">لم تحفظ أي تطبيق بعد. استخدم زر «أضف إلى مكتبتي» من بطاقة التطبيق.</article>';
   if (updatesRoot) {
     const updates = rows.filter(row => row.hasUpdate);
-    updatesRoot.innerHTML = updates.length ? updates.map(({item,latest}) =>
-      '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p>الإصدار المحفوظ: ' + escapeHtml(item.version) + '</p><p class="update-available">الإصدار المتوفر في المتجر: ' + escapeHtml(latest.version) + '</p></article>'
+    updatesRoot.innerHTML = updates.length ? updates.map(({item,latest,updateUrl}) =>
+      '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p>النسخة المسجلة في مكتبتك: ' + escapeHtml(item.version) + '</p><p class="update-available">الإصدار المتوفر في المتجر: ' + escapeHtml(latest.version) + '</p>' + updateAction(latest, updateUrl) + '</article>'
     ).join("") : '<article class="empty">لا توجد تحديثات للتطبيقات المحفوظة حالياً.</article>';
   }
 }
