@@ -119,3 +119,14 @@ test("advertising requests support image, video, banner files, and review-only c
   assert.match(admin, /عرض كود البنر/);
   assert.match(schema, /ad_type TEXT NOT NULL DEFAULT 'image'/);
 });
+
+
+test("curated Android games are imported before general apps and popular official games are listed", async () => {
+  const [worker, app] = await Promise.all([read("../index.js"), read("../public/app.js")]);
+  assert.match(worker, /const gameCategories = new Set\(\[/);
+  assert.match(worker, /const orderedEntries = \[\.\.\.telegramEntries, \.\.\.gameEntries, \.\.\.otherEntries\]/);
+  assert.match(worker, /gameRemaining = Math\.max\(0, 85 - Number\(gameCountRow\?\.total \|\| 0\)\)/);
+  for (const game of ["Roblox", "Asphalt Legends", "EA SPORTS FC Mobile", "Brawl Stars", "Subway Surfers", "Candy Crush Saga", "Hill Climb Racing 2", "Among Us", "Mobile Legends: Bang Bang", "Call of Duty: Mobile", "Stumble Guys", "Pokémon GO"]) {
+    assert.ok(app.includes('name:' + JSON.stringify(game)), "missing official game listing " + game);
+  }
+});
