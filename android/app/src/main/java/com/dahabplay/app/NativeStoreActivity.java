@@ -669,17 +669,18 @@ public class NativeStoreActivity extends Activity {
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(16),dp(8),dp(16),0);
         EditText title=field("عنوان العرض");
         EditText description=field("وصف العرض");
+        EditText image=field("رابط صورة العرض (اختياري)");
         EditText points=field("عدد النقاط");
         points.setInputType(2);
         EditText max=field("الحد الأقصى للمشاركات (0 بلا حد)");
         max.setInputType(2);
-        form.addView(title);form.addView(description);form.addView(points);form.addView(max);
+        form.addView(title);form.addView(description);form.addView(image);form.addView(points);form.addView(max);
         new AlertDialog.Builder(this).setTitle("عرض: "+app.optString("name","تطبيق")).setView(form)
             .setPositiveButton("حفظ العرض",(dialog,which)->{
                 try{
                     JSONObject payload=new JSONObject();
                     payload.put("app_id",app.optString("id",""));payload.put("title",title.getText().toString().trim());
-                    payload.put("description",description.getText().toString().trim());payload.put("points",Integer.parseInt(points.getText().toString().trim()));
+                    payload.put("description",description.getText().toString().trim());payload.put("image_url",image.getText().toString().trim());payload.put("points",Integer.parseInt(points.getText().toString().trim()));
                     payload.put("max_redemptions",max.getText().length()==0?0:Integer.parseInt(max.getText().toString().trim()));payload.put("enabled",true);
                     request("POST","/api/owner/reward-offers",payload,(saved,saveError)->{if(saveError!=null)Toast.makeText(this,saveError,Toast.LENGTH_LONG).show();else{Toast.makeText(this,"تم حفظ العرض.",Toast.LENGTH_SHORT).show();renderAdminRewards();}});
                 }catch(Exception e){Toast.makeText(this,"أدخل عدد نقاط وحداً أقصى صحيحين.",Toast.LENGTH_LONG).show();}
