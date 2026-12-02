@@ -347,8 +347,8 @@ function isEligible2113Entry(app) {
   return !!app && typeof app.package === "string" && PACKAGE_NAME.test(app.package) &&
     typeof app.name === "string" && typeof app.version === "string" &&
     ALLOWED_2113_LICENSE.test(String(app.license || "")) &&
-    Array.isArray(app.trackers) && app.trackers.length === 0 &&
-    Array.isArray(app.antiFeatures) && app.antiFeatures.length === 0 &&
+    (app.trackers == null || (Array.isArray(app.trackers) && app.trackers.length === 0)) &&
+    (app.antiFeatures == null || (Array.isArray(app.antiFeatures) && app.antiFeatures.length === 0)) &&
     signers.length > 0 && signers.every(value => /^[a-f0-9]{64}$/i.test(String(value))) &&
     /^[a-f0-9]{64}$/i.test(String(app.sha256 || "")) &&
     Number.isSafeInteger(Number(app.size)) && Number(app.size) >= 4 && Number(app.size) <= MAX_APK_BYTES &&
