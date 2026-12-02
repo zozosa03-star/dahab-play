@@ -254,6 +254,92 @@ categories?.addEventListener("click", event => {
 
 const appDetailDialog = document.querySelector("#app-detail-dialog");
 let selectedDetailApp = null;
+let nativeDownloadActive = "";
+function dahabVersionCompare(a, b) {
+  const left = String(a || "").match(/\\d+/g)?.map(Number) || [];
+  const right = String(b || "").match(/\\d+/g)?.map(Number) || [];
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const x = left[i] || 0, y = right[i] || 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return String(a || "").localeCompare(String(b || ""));
+}
+function nativeAppId(app) { return String(app?.id || app?.package_name || app?.name || "app"); }
+function nativeVersion(app) { return String(app?.version || "current"); }
+function nativeStatusMarkup(status) {
+  if (!selectedDetailApp || !status || status.appId !== nativeAppId(selectedDetailApp)) return;
+  const app = selectedDetailApp;
+  const wrap = document.querySelector("#app-detail-download");
+  const progress = document.querySelector("#app-detail-progress");
+  const statusText = document.querySelector("#app-detail-download-status");
+  const action = wrap?.querySelector("[data-native-action]");
+  if (!action) return;
+  const installed = status.installed === true;
+  const upToDate = installed && dahabVersionCompare(status.versionName, app.version) >= 0;
+  if (installed && upToDate) {
+    action.outerHTML = '<button type="button" class="download-btn install-btn" data-native-action="open"><span class="install-button-icon">▶</span><span>فتح</span></button><button type="button" class="detail-cancel-btn" data-native-action="uninstall">حذف</button>';
+    if (progress) progress.hidden = true;
+    if (statusText) statusText.textContent = "التطبيق مثبت على جهازك · الإصدار " + (status.versionName || app.version);
+    return;
+  }
+  if (installed && !upToDate) {
+    action.dataset.nativeAction = status.downloaded ? "install" : "download";
+    action.innerHTML = '<span class="install-button-icon">↻</span><span>' + (status.downloaded ? "تثبيت التحديث" : "تحديث") + '</span>';
+    if (statusText) statusText.textContent = "المثبت حالياً " + (status.versionName || "إصدار أقدم") + " · المتوفر " + (app.version || "الأحدث");
+  } else if (status.downloaded) {
+    action.dataset.nativeAction = "install";
+    action.innerHTML = '<span class="install-button-icon">✓</span><span>تثبيت</span>';
+    if (statusText) statusText.textContent = "اكتمل التنزيل. اضغط تثبيت لفتح مثبت Android.";
+  } else {
+    action.dataset.nativeAction = "download";
+    action.innerHTML = '<span class="install-button-icon">↓</span><span>تنزيل وتثبيت</span>';
+    if (statusText) statusText.textContent = "سيُحفظ ملف التثبيت داخل دهب بلاي ثم يُفتح مثبت Android.";
+  }
+  if (progress && !status.downloaded) progress.hidden = true;
+}
+window.onDahabAppStatus = raw => {
+  try { nativeStatusMarkup(typeof raw === "string" ? JSON.parse(raw) : raw); } catch {}
+};
+window.onDahabNativeDownloadProgress = raw => {
+  let data;
+  try { data = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return; }
+  if (!selectedDetailApp || data.appId !== nativeAppId(selectedDetailApp)) return;
+  const progress = document.querySelector("#app-detail-progress");
+  const received = Number(data.received) || 0, total = Number(data.total) || 0;
+  const percent = total > 0 ? Math.max(1, Math.min(100, Math.round(received / total * 100))) : (data.done ? 100 : 0);
+  const sizeText = (received / 1048576).toFixed(2) + " MB" + (total > 0 ? " / " + (total / 1048576).toFixed(2) + " MB" : " · الحجم الكلي غير معروف");
+  if (progress) {
+    const ring = progress.querySelector(".progress-ring");
+    const value = progress.querySelector(".progress-value");
+    const label = progress.querySelector(".progress-status");
+    const size = progress.querySelector(".progress-size");
+    ring?.style.setProperty("--progress", percent + "%");
+    ring?.classList.toggle("is-indeterminate", !total && !data.done);
+    if (value) value.textContent = total ? percent + "%" : (data.done ? "100%" : "…");
+    if (label) label.textContent = data.error ? "فشل التنزيل" : data.done ? "اكتمل التنزيل" : "جاري التنزيل";
+    if (size) size.textContent = sizeText;
+    progress.hidden = false;
+  }
+  const status = document.querySelector("#app-detail-download-status");
+  if (status) status.textContent = data.error ? data.error : data.done ? "اكتمل التنزيل · أصبح زر التثبيت جاهزاً." : "جاري التنزيل · " + sizeText;
+  if (data.done || data.error) {
+    nativeDownloadActive = "";
+    if (data.done) window.DahabNative?.getAppStatus(nativeAppId(selectedDetailApp), selectedDetailApp.package_name || "", nativeVersion(selectedDetailApp));
+    else {
+      const button = document.querySelector('#app-detail-download [data-native-action]');
+      if (button) { button.disabled = false; button.dataset.nativeAction = "download"; button.textContent = "إعادة المحاولة"; }
+    }
+  }
+};
+window.onDahabNativeInstallError = raw => {
+  let data; try { data = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return; }
+  const status = document.querySelector("#app-detail-download-status");
+  if (status) status.textContent = data.error || "تعذر فتح مثبت Android.";
+};
+window.refreshDahabCurrentAppStatus = () => {
+  const app = selectedDetailApp;
+  if (app && window.DahabNative && app.package_name) window.DahabNative.getAppStatus(nativeAppId(app), app.package_name, nativeVersion(app));
+};
 async function openAppDetails(app) {
   selectedDetailApp = app;
   document.querySelector("#app-detail-title").textContent = app.name || "تطبيق";
@@ -310,7 +396,12 @@ async function openAppDetails(app) {
       : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
     actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p class="link-note">' + escapeHtml(directNote) + '</p>';
   } else if (hasInternalApk) {
-    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn" data-internal-apk-download href="' + escapeHtml(app.download_url) + '" target="_self"><span class="install-button-icon" aria-hidden="true">↓</span><span>تثبيت التطبيق</span></a>' + cancelAction + '</div><div class="detail-download-progress" id="app-detail-progress" hidden aria-live="polite"><div class="progress-ring" role="img" aria-label="تقدم التنزيل"><span class="progress-value">0%</span></div><div class="detail-progress-copy"><strong class="progress-status">جاهز للتنزيل</strong><small>يتم تنزيل ملف التطبيق من دهب بلاي</small></div></div><p id="app-detail-download-status" class="link-note" aria-live="polite">سيتم تنزيل ملف APK من دهب بلاي مباشرةً؛ افتحه بعد اكتمال التنزيل ووافق على التثبيت في Android.</p>';
+    const nativeReady = Boolean(window.DahabNative && app.package_name);
+    actionMarkup = '<div class="detail-actions">' +
+      (nativeReady
+        ? '<button type="button" class="download-btn install-btn" data-native-action="download"><span class="install-button-icon">↓</span><span>تنزيل وتثبيت</span></button>'
+        : '<a class="download-btn install-btn" data-internal-apk-download href="' + escapeHtml(app.download_url) + '" target="_self"><span class="install-button-icon" aria-hidden="true">↓</span><span>تنزيل APK</span></a>') +
+      cancelAction + '</div><div class="detail-download-progress" id="app-detail-progress" hidden aria-live="polite"><div class="progress-ring" role="img" aria-label="تقدم التنزيل"><span class="progress-value">0%</span></div><div class="detail-progress-copy"><strong class="progress-status">جاهز للتنزيل</strong><small class="progress-size">0.00 MB / —</small></div></div><p id="app-detail-download-status" class="link-note" aria-live="polite">سيُعرض التقدم والحجم، وبعد اكتمال التنزيل سيظهر زر تثبيت Android.</p>';
   } else if (externalSource) {
     actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">فتح المصدر للتثبيت</a>' + cancelAction + '</div><p class="link-note">هذا الزر يفتح صفحة المطوّر الرسمية ولا يثبت التطبيق تلقائياً؛ أكمل التنزيل من الموقع إذا كان متاحاً.</p>';
   } else {
@@ -320,6 +411,9 @@ async function openAppDetails(app) {
     ? '<section class="source-note"><h3>المصدر الرسمي</h3><p><strong>' + sourceLabel + '</strong></p><p>' + escapeHtml(sourceReason) + '</p><a class="official-source-link" href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">زيارة المصدر الرسمي</a></section>'
     : '<section class="source-note"><h3>المصدر الرسمي</h3><p>' + escapeHtml(sourceReason) + '</p><p>رابط المصدر الرسمي غير متاح حالياً؛ لن نعرض رابطاً غير متحقق منه.</p></section>');
   download.innerHTML = actionMarkup + sourceMarkup;
+  if (window.DahabNative && app.package_name && hasInternalApk) {
+    window.DahabNative.getAppStatus(nativeAppId(app), app.package_name, nativeVersion(app));
+  }
   const internalInstallLink = download.querySelector("a[data-internal-apk-download]");
   if (internalInstallLink) {
     const downloadKey = "dahab-play-downloaded:" +
@@ -453,6 +547,31 @@ function updateDetailDownloadProgress(percent, label, indeterminate = false) {
   wrap.hidden = false;
 }
 document.querySelector("#app-detail-download")?.addEventListener("click", async event => {
+  const nativeButton = event.target.closest("button[data-native-action]");
+  if (nativeButton && selectedDetailApp && window.DahabNative) {
+    const app = selectedDetailApp;
+    const action = nativeButton.dataset.nativeAction;
+    const id = nativeAppId(app), version = nativeVersion(app), pkg = app.package_name || "";
+    if (action === "download") {
+      if (nativeDownloadActive === id) return;
+      nativeDownloadActive = id;
+      nativeButton.disabled = true;
+      nativeButton.innerHTML = '<span class="install-button-spinner"></span><span>جاري التنزيل</span>';
+      updateDetailDownloadProgress(0, "بدء التنزيل");
+      const size = document.querySelector("#app-detail-progress .progress-size");
+      if (size) size.textContent = "0.00 MB / جارٍ تحديد الحجم";
+      window.DahabNative.startApkDownload(new URL(app.download_url, location.origin).href, id, pkg, version);
+    } else if (action === "install") {
+      nativeButton.disabled = true;
+      window.DahabNative.installDownloadedApk(id, pkg, version);
+      nativeButton.disabled = false;
+    } else if (action === "open") {
+      window.DahabNative.openInstalledApp(pkg);
+    } else if (action === "uninstall") {
+      if (confirm("سيطلب Android تأكيد حذف التطبيق من جهازك. متابعة؟")) window.DahabNative.uninstallApp(pkg);
+    }
+    return;
+  }
   const apkLink = event.target.closest("a[data-internal-apk-download]");
   if (apkLink) {
     event.preventDefault();
