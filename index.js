@@ -888,6 +888,65 @@ function extractWeatherPlace(message) {
     .trim();
 }
 
+function isSyriaAddressQuestion(message) {
+  return /(?:وين|أين|عنوان|شارع|حيّ?|موقع|كيف\s*أوصل|كيف\s*بروح|دلّني|دُلني|قريب\s*من|where\s+is|address|street|neighborhood)/i.test(String(message || ""));
+}
+
+function extractSyriaAddressQuery(message) {
+  return String(message || "")
+    .replace(/(?:بسوريا|في\s+سوريا|بسورية|في\s+سورية|داخل\s+سوريا)/gi, " ")
+    .replace(/^(?:لو سمحت|ممكن|بدي|أريد|اريد|خبرني|قل لي|دلني|دُلني|وين|أين|ما هو|شو هو|اعطني|أعطني)\s*/i, "")
+    .replace(/(?:وين|أين|عنوان|موقع|كيف\s*أوصل|كيف\s*بروح|دلّني|دُلني|where\s+is|address)\s*/ig, " ")
+    .replace(/[؟?!،,]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 180);
+}
+
+async function findSyriaAddress(message) {
+  const query = extractSyriaAddressQuery(message);
+  if (query.length < 2) return "اكتب اسم الشارع أو الحي أو المكان والمدينة السورية حتى أبحث عنه بدقة.";
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.search = new URLSearchParams({
+      q: query + ", Syria",
+      format: "jsonv2",
+      addressdetails: "1",
+      limit: "5",
+      countrycodes: "sy",
+      "accept-language": "ar"
+    }).toString();
+    const response = await fetch(url.toString(), {
+      headers: { accept: "application/json", "user-agent": "DahabPlay/1.0 (Syria place lookup)" }
+    });
+    if (!response.ok) throw new Error("geocoder_http_" + response.status);
+    const results = await response.json();
+    if (!Array.isArray(results) || !results.length) {
+      return "ما لقيت نتيجة مؤكدة لـ«" + query + "» داخل سوريا. جرّب اكتب اسم الحي مع المدينة أو اسم الشارع بشكل أوضح.";
+    }
+    const lines = results.slice(0, 5).map((item, index) => {
+      const a = item.address || {};
+      const parts = [
+        a.road || a.pedestrian || a.footway || a.neighbourhood || a.suburb,
+        a.neighbourhood || a.suburb || a.quarter,
+        a.city || a.town || a.village || a.municipality || a.county,
+        a.state
+      ].filter((value, position, all) => value && all.indexOf(value) === position);
+      const label = parts.length ? parts.join("، ") : String(item.display_name || "").split(",").slice(0, 4).join("، ");
+      const lat = Number(item.lat), lon = Number(item.lon);
+      const map = Number.isFinite(lat) && Number.isFinite(lon)
+        ? "https://www.openstreetmap.org/?mlat=" + encodeURIComponent(lat) + "&mlon=" + encodeURIComponent(lon) + "#map=17/" + encodeURIComponent(lat) + "/" + encodeURIComponent(lon)
+        : "";
+      return (index + 1) + ". " + label + (map ? "\nالخريطة: " + map : "");
+    });
+    return "لقيت هالنتائج داخل سوريا لبحث «" + query + "»:\n" + lines.join("\n") +
+      "\nالمصدر: OpenStreetMap. قد تختلف دقة العناوين حسب البيانات المتوفرة؛ إذا بتحدد المدينة أو الحي بضيّق لك البحث.";
+  } catch (error) {
+    console.error("Dahab Syria address lookup unavailable:", String(error?.message || error).slice(0, 160));
+    return "تعذّر البحث عن العنوان حالياً. جرّب مرة ثانية بعد قليل.";
+  }
+}
+
 function weatherCodeArabic(code) {
   const descriptions = {
     0: "سماء صافية", 1: "غائم جزئياً بشكل خفيف", 2: "غائم جزئياً", 3: "غائم",
@@ -955,6 +1014,7 @@ async function getLiveWeather(message) {
 async function answerBot(message, env) {
   const lower = String(message || "").toLowerCase();
   if (isWeatherQuestion(message)) return await getLiveWeather(message);
+  if (isSyriaAddressQuestion(message)) return await findSyriaAddress(message);
   let faqResults = [];
   let apps = [];
 
