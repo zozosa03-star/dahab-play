@@ -437,6 +437,33 @@ async function run2113Automation(env, force = false) {
   return { ok: status !== "failed", status, imported, skipped, failed, summary: notes.join(" | ") };
 }
 
+async function backfillMissing2113Icons(env, limit = 5) {
+  if (!env.DB) return;
+  let rows = [];
+  try {
+    const result = await env.DB.prepare(
+      "SELECT id,package_name,source_url FROM apps WHERE source_kind='2113' AND (icon_url IS NULL OR icon_url='') AND source_url LIKE 'https://h5.2113.net/apps/%' ORDER BY created_at LIMIT ?"
+    ).bind(limit).all();
+    rows = result.results || [];
+  } catch { return; }
+
+  for (const app of rows) {
+    try {
+      if (!PACKAGE_NAME.test(String(app.package_name || ""))) continue;
+      const pageUrl = new URL(String(app.source_url || ""));
+      if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !pageUrl.pathname.startsWith("/apps/")) continue;
+      const response = await fetch(pageUrl.toString(), { headers: { accept: "text/html" } });
+      if (!response.ok || new URL(response.url || pageUrl.toString()).hostname !== "h5.2113.net") continue;
+      const pageHtml = await response.text();
+      if (pageHtml.length > 2_000_000) continue;
+      const escapedPackage = String(app.package_name).replace(/\./g, "\\.");
+      const match = pageHtml.match(new RegExp("https://h5-cdn\\.2113\\.net/media/" + escapedPackage + "/icon-192-[a-f0-9]+\\.webp", "i"));
+      if (!match) continue;
+      await env.DB.prepare("UPDATE apps SET icon_url=? WHERE id=? AND (icon_url IS NULL OR icon_url='')").bind(match[0], app.id).run();
+    } catch {}
+  }
+}
+
 async function import2113App(request, env, uid) {
   const storage = getAppFiles(env);
   if (!storage?.put || !storage?.delete) {
@@ -1522,6 +1549,6 @@ export default {
     return env.ASSETS.fetch(request);
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(run2113Automation(env, false));
+    ctx.waitUntil(Promise.all([run2113Automation(env, false), backfillMissing2113Icons(env, 5)]));
   }
 };
