@@ -189,6 +189,7 @@ CREATE INDEX IF NOT EXISTS idx_points_uid ON points_ledger(uid);
 CREATE INDEX IF NOT EXISTS idx_bot_faq_enabled ON bot_faq(enabled);
 CREATE INDEX IF NOT EXISTS idx_payment_requests_status ON payment_requests(status, submitted_at);
 CREATE INDEX IF NOT EXISTS idx_payment_requests_payer ON payment_requests(payer_uid, submitted_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_requests_provider_reference_unique ON payment_requests(provider, provider_reference);
 
 INSERT OR IGNORE INTO categories (id,name,slug,icon,sort_order) VALUES
  ('games','ألعاب','games','🎮',1),
@@ -224,7 +225,9 @@ CREATE TABLE IF NOT EXISTS ad_inquiries (
   reviewed_by TEXT,
   reviewed_at TEXT,
   review_note TEXT,
-  published_ad_id TEXT
+  published_ad_id TEXT,
+  created_by TEXT,
+  FOREIGN KEY(created_by) REFERENCES users(uid)
 );
 CREATE INDEX IF NOT EXISTS idx_ad_inquiries_status ON ad_inquiries(status, created_at);
 
