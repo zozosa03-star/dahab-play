@@ -391,7 +391,6 @@ async function openAppDetails(app) {
     const parsedSource = new URL(app.source_url || "");
     if (parsedSource.protocol === "https:" || (parsedSource.protocol === "http:" && parsedSource.hostname === "app.syriatel.sy")) externalSource = parsedSource.href;
   } catch {}
-  const cancelAction = '<button type="button" class="detail-cancel-btn" data-detail-cancel>إغلاق</button>';
   const sourceLabel = escapeHtml(app.source_label || (app.wallet_kind === "sham" ? "الموقع الرسمي لشام كاش" : "الموقع الرسمي للمطوّر"));
   const isWallet = ["sham", "syriatel", "mtn"].includes(app.wallet_kind);
   const sourceReason = app.wallet_kind === "sham"
@@ -409,7 +408,7 @@ async function openAppDetails(app) {
     const directNote = app.wallet_kind === "syriatel"
       ? "هذا رابط التنزيل المعتمد لتطبيق «أقرب إليك» من سيريتل؛ خدمة سيريتل كاش تعمل ضمن التطبيق وليست تطبيقاً مستقلاً."
       : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
-    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p class="link-note">' + escapeHtml(directNote) + '</p>';
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a>' '</div><p class="link-note">' + escapeHtml(directNote) + '</p>';
   } else if (hasInternalApk) {
     const nativeReady = Boolean(window.DahabNative);
     actionMarkup = '<div class="detail-actions">' +
@@ -546,7 +545,10 @@ fdroidRoot?.addEventListener("keydown", event => {
   event.preventDefault();
   try { openAppDetails(JSON.parse(trigger.dataset.openApp)); } catch {}
 });
-document.querySelector("#app-detail-close")?.addEventListener("click", () => appDetailDialog?.close());
+document.querySelector("#app-detail-close")?.addEventListener("click", () => {
+  if (activeDetailDownloadController) activeDetailDownloadController.abort();
+  else appDetailDialog?.close();
+});
 let activeDetailDownloadController = null;
 function updateDetailDownloadProgress(percent, label, indeterminate = false) {
   const wrap = document.querySelector("#app-detail-progress");
