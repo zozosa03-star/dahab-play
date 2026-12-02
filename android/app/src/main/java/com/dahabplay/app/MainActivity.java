@@ -286,7 +286,7 @@ public class MainActivity extends Activity {
                 sendJs("onDahabNativeDownloadProgress", error);
                 return;
             }
-            apkExecutor.execute(() -> {
+            activity.apkExecutor.execute(() -> {
                 HttpURLConnection connection = null;
                 File target = apkFile(appId, version);
                 if (target.isFile() && target.length() > 0) {
