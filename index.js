@@ -1509,6 +1509,49 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/fdroid/search" && request.method === "GET") {
+      const query = cleanText(url.searchParams.get("q"), 80);
+      if (query.length < 2) return json({ apps: [] });
+      try {
+        const response = await fetch("https://search.f-droid.org/api/search_apps?q=" + encodeURIComponent(query), {
+          headers: { accept: "application/json" }
+        });
+        if (!response.ok) return json({ apps: [] }, 200, { "cache-control": "public, max-age=120" });
+        const data = await response.json();
+        const rawApps = Array.isArray(data?.apps) ? data.apps
+          : Array.isArray(data?.results) ? data.results
+          : Array.isArray(data?.hits?.hits) ? data.hits.hits.map(hit => hit?._source || hit)
+          : Array.isArray(data?.hits) ? data.hits : [];
+        const apps = rawApps.slice(0, 20).map(item => {
+          const packageName = cleanText(item?.packageName || item?.package_name || item?.package || item?.id, 160);
+          if (!PACKAGE_NAME.test(packageName)) return null;
+          const name = cleanText(item?.name || item?.title || packageName, 100);
+          const iconCandidate = String(item?.icon_url || item?.iconUrl || item?.icon || "");
+          let iconUrl = "";
+          try {
+            const parsedIcon = new URL(iconCandidate, "https://f-droid.org");
+            if (parsedIcon.protocol === "https:" && (parsedIcon.hostname === "f-droid.org" || parsedIcon.hostname.endsWith(".f-droid.org"))) {
+              iconUrl = parsedIcon.href;
+            }
+          } catch {}
+          const rawCategory = cleanText(item?.category || (Array.isArray(item?.categories) ? item.categories[0] : ""), 80);
+          return {
+            name, package_name: packageName,
+            description: cleanText(item?.summary || item?.description || "", 700),
+            version: cleanText(item?.version || item?.versionName || "", 40),
+            category: /game/i.test(rawCategory) ? "ألعاب" : (rawCategory || "أدوات"),
+            icon_url: iconUrl,
+            source_kind: "fdroid",
+            source_label: "صفحة F-Droid الرسمية",
+            source_url: "https://f-droid.org/packages/" + encodeURIComponent(packageName) + "/"
+          };
+        }).filter(Boolean);
+        return json({ apps }, 200, { "cache-control": "public, max-age=120" });
+      } catch {
+        return json({ apps: [] }, 200, { "cache-control": "public, max-age=60" });
+      }
+    }
+
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       try {
