@@ -597,7 +597,7 @@ async function import2113App(request, env, uid) {
   };
   const category = categoryMap[cleanText(app.category, 80)] || "أدوات";
   const sourceDescription = metaDescription(pageHtml);
-  const description = /[\\u0600-\\u06FF]/.test(sourceDescription)
+  const description = /[\u0600-\u06FF]/.test(sourceDescription)
     ? sourceDescription
     : "تطبيق أندرويد مجاني باسم " + name + " ضمن فئة " + category +
       ". الإصدار: " + version + ". الترخيص: " + license +
