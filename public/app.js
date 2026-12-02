@@ -1170,26 +1170,45 @@ const advertiseDialog = document.querySelector("#advertise-dialog");
 const advertiseForm = document.querySelector("#advertise-form");
 const advertiseMessage = document.querySelector("#advertise-message");
 const advertiseSubmit = document.querySelector("#advertise-submit");
+const advertiseType = document.querySelector("#advertise-type");
+const advertiseFile = document.querySelector("#advertise-file");
+function updateAdvertiseCreativeFields() {
+  const codeMode = advertiseType?.value === "banner_code";
+  const videoMode = advertiseType?.value === "video";
+  const fileWrap = document.querySelector("#advertise-file-wrap");
+  const codeWrap = document.querySelector("#advertise-code-wrap");
+  if (fileWrap) fileWrap.hidden = codeMode;
+  if (codeWrap) codeWrap.hidden = !codeMode;
+  if (advertiseFile) {
+    advertiseFile.required = !codeMode;
+    advertiseFile.accept = videoMode ? "video/mp4,video/webm" : "image/jpeg,image/png,image/webp,image/gif";
+  }
+  const code = document.querySelector("#advertise-html-code");
+  if (code) code.required = codeMode;
+}
+advertiseType?.addEventListener("change", updateAdvertiseCreativeFields);
+updateAdvertiseCreativeFields();
 document.querySelector("#advertise-open")?.addEventListener("click", () => advertiseDialog?.showModal());
 document.querySelector("#advertise-open-bottom")?.addEventListener("click", () => advertiseDialog?.showModal());
 document.querySelector("#advertise-cancel")?.addEventListener("click", () => advertiseDialog?.close());
 advertiseForm?.addEventListener("submit", async event => {
   event.preventDefault();
+  const file = advertiseFile?.files?.[0];
+  if (advertiseType?.value !== "banner_code" && (!file || file.size > 25 * 1024 * 1024)) {
+    advertiseMessage.textContent = "اختر ملفاً صالحاً لا يتجاوز 25 ميغابايت.";
+    return;
+  }
   advertiseSubmit.disabled = true;
-  advertiseMessage.textContent = "عم نرسل طلبك...";
-  const form = new FormData(advertiseForm);
-  const payload = Object.fromEntries(form.entries());
+  advertiseMessage.textContent = "عم نرفع الملف ونرسل طلبك للمراجعة...";
   try {
     const response = await fetch("/api/advertising/inquiries", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify(payload)
+      method: "POST", credentials: "same-origin", body: new FormData(advertiseForm)
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || "تعذر إرسال الطلب.");
     advertiseMessage.textContent = data.message;
     advertiseForm.reset();
+    updateAdvertiseCreativeFields();
   } catch (error) {
     advertiseMessage.textContent = error.message || "صار خطأ. جرّب مرة ثانية.";
   } finally {
