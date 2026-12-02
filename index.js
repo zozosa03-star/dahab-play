@@ -248,17 +248,6 @@ async function requireOwner(request, env) {
 }
 
 
-async function ensureManagedAdColumns(env) {
-  const adInfo = await env.DB.prepare("PRAGMA table_info(ads)").all();
-  const adColumns = new Set((adInfo.results || []).map(column => column.name));
-  for (const [name, definition] of [["media_key", "TEXT"], ["media_type", "TEXT"]]) {
-    if (!adColumns.has(name)) await env.DB.prepare("ALTER TABLE ads ADD COLUMN " + name + " " + definition).run();
-  }
-  const inquiryInfo = await env.DB.prepare("PRAGMA table_info(ad_inquiries)").all();
-  const inquiryColumns = new Set((inquiryInfo.results || []).map(column => column.name));
-  if (!inquiryColumns.has("published_ad_id")) await env.DB.prepare("ALTER TABLE ad_inquiries ADD COLUMN published_ad_id TEXT").run();
-}
-
 async function ensureAdInquiryColumns(env) {
   const result = await env.DB.prepare("PRAGMA table_info(ad_inquiries)").all();
   const columns = new Set((result.results || []).map(column => column.name));
@@ -1541,7 +1530,6 @@ export default {
     const publicAdCreative = url.pathname.match(/^\/api\/ads\/([0-9a-f-]{36})\/creative$/i);
     if (publicAdCreative && request.method === "GET") {
       try {
-        await ensureManagedAdColumns(env);
         const ad = await env.DB.prepare("SELECT media_key,media_type FROM ads WHERE id=? AND enabled=1 AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) LIMIT 1").bind(publicAdCreative[1]).first();
         if (!ad?.media_key) return json({ error: "creative_not_found" }, 404);
         const object = await getAppFiles(env)?.get(ad.media_key);
@@ -1553,7 +1541,6 @@ export default {
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       try {
-        await ensureManagedAdColumns(env);
         const { results } = await env.DB.prepare("SELECT id,title,html_code,media_key,media_type,target_url,starts_at,ends_at FROM ads WHERE enabled=1 AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) AND (html_code IS NOT NULL OR media_key IS NOT NULL) ORDER BY created_at ASC LIMIT 100").all();
         const ads = (results || []).map(ad => {
           if (!ad.media_key) return { id: ad.id, title: ad.title, html_code: ad.html_code, starts_at: ad.starts_at, ends_at: ad.ends_at };
@@ -1966,7 +1953,6 @@ export default {
         if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 365) return json({ error: "invalid_duration", message: "مدة الإعلان يجب أن تكون بين يوم و365 يوماً." }, 400);
         try {
           await ensureAdInquiryColumns(env);
-          await ensureManagedAdColumns(env);
           const inquiry = await env.DB.prepare("SELECT * FROM ad_inquiries WHERE id=? LIMIT 1").bind(adPublish[1]).first();
           if (!inquiry) return json({ error: "inquiry_not_found" }, 404);
           if (inquiry.published_ad_id) return json({ error: "already_published", message: "تم نشر هذا الطلب مسبقاً." }, 409);
