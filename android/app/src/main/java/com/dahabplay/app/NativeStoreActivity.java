@@ -392,9 +392,9 @@ public class NativeStoreActivity extends Activity {
         body.addView(actionButton("الحساب / تسجيل الدخول",true, v -> showAuthDialog()), spaced());
         if (isOwner) body.addView(actionButton("إدارة المتجر ومراجعة التطبيقات",true, v -> { activeView="admin"; adminSection="apps"; renderAdmin(); }), spaced());
         if (isDeveloper) body.addView(actionButton("لوحة المطوّر وتطبيقاتي",true, v -> { activeView="developer"; renderDeveloper(); }), spaced());
-        body.addView(actionButton("الأذان والتنبيهات",false, v -> startActivity(new Intent(this, MainActivity.class))), spaced());
+        body.addView(actionButton("الأذان والتنبيهات",false, v -> startActivity(new Intent(this, NativePrayerActivity.class))), spaced());
         body.addView(actionButton("تسجيل الخروج",false, v -> logout()), spaced());
-        body.addView(label("سيتم نقل إعدادات الأذان والإشعارات إلى الواجهات الأصلية في المرحلة التالية. تبقى النسخة الحالية محفوظة أثناء التطوير.",13,MUTED,false), spaced());
+        body.addView(label("إعدادات الصلاة والأذان تعمل الآن من شاشة Android أصلية.",13,MUTED,false), spaced());
     }
 
 
