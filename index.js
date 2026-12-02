@@ -445,11 +445,33 @@ async function run2113Automation(env, force = false) {
       (featuredRank.get(a.package) ?? Number.MAX_SAFE_INTEGER) -
       (featuredRank.get(b.package) ?? Number.MAX_SAFE_INTEGER)
     );
+    // Prioritize Telegram, then the curated game categories from 2113.
+    // Every imported APK still passes the same license, signer, hash and tracker checks.
+    const gameCategories = new Set([
+      "Strategy Games", "Sandbox Games", "Adventure & RPG", "Simulation Games",
+      "Racing Games", "Educational Games", "Puzzle & Arcade", "Game Tools",
+      "PC Emulators", "Minecraft Launchers", "Console Emulators", "Game Streaming"
+    ]);
+    const isGameEntry = item => gameCategories.has(cleanText(item?.category, 80));
+    const telegramEntries = eligible.filter(item => item.package === "org.telegram.messenger.web");
+    const gameEntries = eligible.filter(isGameEntry);
+    const otherEntries = eligible.filter(item => item.package !== "org.telegram.messenger.web" && !isGameEntry(item));
+    const orderedEntries = [...telegramEntries, ...gameEntries, ...otherEntries];
+    let gameRemaining = 85;
+    if (gameEntries.length) {
+      const placeholders = gameEntries.map(() => "?").join(",");
+      const gameCountRow = await db.prepare(
+        "SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113' AND package_name IN (" + placeholders + ")"
+      ).bind(...gameEntries.map(item => item.package)).first();
+      gameRemaining = Math.max(0, 85 - Number(gameCountRow?.total || 0));
+    }
     const countRow = await db.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
     let remaining = Math.max(0, 150 - Number(countRow?.total || 0));
     const limit = Math.min(remaining, Math.max(1, Math.min(5, Number(settings?.batch_size || 5))));
-    for (const item of eligible) {
+    for (const item of orderedEntries) {
       if (imported + failed >= limit || remaining <= 0) break;
+      const isGame = isGameEntry(item);
+      if (isGame && gameRemaining <= 0) { skipped++; continue; }
       const exists = await db.prepare("SELECT id FROM apps WHERE package_name=? LIMIT 1").bind(item.package).first();
       if (exists) { skipped++; continue; }
       const result = await import2113App(new Request("https://internal.dahab-play/api/owner/apps/import-2113", {
@@ -457,8 +479,11 @@ async function run2113Automation(env, force = false) {
       }), env, owner.uid);
       let data = {};
       try { data = await result.json(); } catch {}
-      if (result.status === 201 && data.ok) { imported++; remaining--; notes.push("نُشر: " + cleanText(item.name, 80)); }
-      else if (result.status === 409 && data.error === "app_already_exists") { skipped++; }
+      if (result.status === 201 && data.ok) {
+        imported++; remaining--;
+        if (isGame) gameRemaining--;
+        notes.push("نُشر: " + cleanText(item.name, 80));
+      } else if (result.status === 409 && data.error === "app_already_exists") { skipped++; }
       else { failed++; notes.push("تعذّر: " + cleanText(item.package, 160) + " (" + cleanText(data.error || "import_failed", 80) + ")"); }
     }
     if (failed) status = imported || skipped ? "partial" : "failed";
