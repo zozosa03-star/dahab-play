@@ -25,6 +25,18 @@ import android.webkit.WebResourceRequest;
 import android.webkit.ValueCallback;
 
 import org.json.JSONObject;
+import android.content.pm.PackageInfo;
+import android.content.pm.ApplicationInfo;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.URLUtil;
+import androidx.core.content.FileProvider;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 
 public class MainActivity extends Activity {
     private static final int REQUEST_ADHAN_AUDIO = 4102;
@@ -35,6 +47,8 @@ public class MainActivity extends Activity {
     private boolean permissionDialogVisible;
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileChooserCallback;
+    private final ExecutorService apkExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle state) {
@@ -218,6 +232,164 @@ public class MainActivity extends Activity {
         DahabBridge(MainActivity activity) {
             this.activity = activity;
             this.context = activity.getApplicationContext();
+        }
+
+        private void sendJs(String function, JSONObject payload) {
+            if (activity.webView == null) return;
+            String json = payload == null ? "{}" : payload.toString();
+            activity.runOnUiThread(() -> activity.webView.evaluateJavascript(
+                "window." + function + " && window." + function + "(" + JSONObject.quote(json) + ")", null));
+        }
+
+        private File apkFile(String appId, String version) {
+            String safeId = (appId == null ? "" : appId).replaceAll("[^A-Za-z0-9._-]", "_");
+            String safeVersion = (version == null ? "" : version).replaceAll("[^A-Za-z0-9._-]", "_");
+            return new File(new File(context.getCacheDir(), "store-apks"), safeId + "-" + safeVersion + ".apk");
+        }
+
+        @JavascriptInterface
+        public void getAppStatus(String appId, String packageName, String version) {
+            JSONObject result = new JSONObject();
+            try {
+                File apk = apkFile(appId, version);
+                boolean downloaded = apk.isFile() && apk.length() > 0;
+                result.put("appId", appId);
+                result.put("downloaded", downloaded);
+                result.put("downloadedBytes", downloaded ? apk.length() : 0);
+                result.put("installed", false);
+                result.put("versionName", "");
+                result.put("launchable", false);
+                if (packageName != null && packageName.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) {
+                    try {
+                        PackageInfo info = context.getPackageManager().getPackageInfo(packageName, 0);
+                        String installedVersion = info.versionName == null ? "" : info.versionName;
+                        result.put("installed", true);
+                        result.put("versionName", installedVersion);
+                        result.put("launchable", context.getPackageManager().getLaunchIntentForPackage(packageName) != null);
+                        if (version != null && !version.isEmpty() && installedVersion.equals(version)) {
+                            if (apk.exists()) apk.delete();
+                            result.put("downloaded", false);
+                            result.put("downloadedBytes", 0);
+                        }
+                    } catch (PackageManager.NameNotFoundException ignored) { }
+                }
+            } catch (Exception ignored) { }
+            sendJs("onDahabAppStatus", result);
+        }
+
+        @JavascriptInterface
+        public void startApkDownload(String urlText, String appId, String packageName, String version) {
+            if (urlText == null || !urlText.startsWith("https://dahab-play.zozosa03.workers.dev/api/apps/") ||
+                appId == null || appId.isEmpty()) {
+                JSONObject error = new JSONObject();
+                try { error.put("appId", appId); error.put("error", "رابط التنزيل غير موثوق"); } catch (Exception ignored) { }
+                sendJs("onDahabNativeDownloadProgress", error);
+                return;
+            }
+            apkExecutor.execute(() -> {
+                HttpURLConnection connection = null;
+                File target = apkFile(appId, version);
+                File temp = new File(target.getParentFile(), target.getName() + ".part");
+                long received = 0;
+                long total = -1;
+                try {
+                    File parent = target.getParentFile();
+                    if (!parent.exists() && !parent.mkdirs()) throw new Exception("تعذر إنشاء مجلد التنزيل");
+                    if (temp.exists()) temp.delete();
+                    URL url = new URL(urlText);
+                    connection = (HttpURLConnection) url.openConnection();
+                    connection.setConnectTimeout(20000);
+                    connection.setReadTimeout(30000);
+                    connection.setInstanceFollowRedirects(true);
+                    String cookie = CookieManager.getInstance().getCookie(urlText);
+                    if (cookie != null) connection.setRequestProperty("Cookie", cookie);
+                    connection.setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream");
+                    int code = connection.getResponseCode();
+                    if (code < 200 || code >= 300) throw new Exception("فشل الخادم (" + code + ")");
+                    total = connection.getContentLengthLong();
+                    try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(temp)) {
+                        byte[] buffer = new byte[65536];
+                        int count;
+                        while ((count = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, count);
+                            received += count;
+                            JSONObject progress = new JSONObject();
+                            progress.put("appId", appId);
+                            progress.put("received", received);
+                            progress.put("total", total);
+                            progress.put("done", false);
+                            sendJs("onDahabNativeDownloadProgress", progress);
+                        }
+                        out.getFD().sync();
+                    }
+                    if (received <= 0 || (total > 0 && received != total)) throw new Exception("حجم الملف غير مكتمل");
+                    if (target.exists()) target.delete();
+                    if (!temp.renameTo(target)) throw new Exception("تعذر حفظ ملف APK");
+                    JSONObject done = new JSONObject();
+                    done.put("appId", appId);
+                    done.put("received", received);
+                    done.put("total", total);
+                    done.put("done", true);
+                    sendJs("onDahabNativeDownloadProgress", done);
+                } catch (Exception error) {
+                    temp.delete();
+                    JSONObject failed = new JSONObject();
+                    try {
+                        failed.put("appId", appId);
+                        failed.put("received", received);
+                        failed.put("total", total);
+                        failed.put("error", error.getMessage() == null ? "تعذر التنزيل" : error.getMessage());
+                    } catch (Exception ignored) { }
+                    sendJs("onDahabNativeDownloadProgress", failed);
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void installDownloadedApk(String appId, String packageName, String version) {
+            activity.runOnUiThread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+                        Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + activity.getPackageName()));
+                        activity.startActivity(settings);
+                        return;
+                    }
+                    File apk = apkFile(appId, version);
+                    if (!apk.isFile() || apk.length() == 0) throw new Exception("ملف APK غير موجود؛ أعد التنزيل");
+                    Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".files", apk);
+                    Intent install = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+                    install.setData(uri);
+                    install.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(install);
+                } catch (Exception error) {
+                    JSONObject result = new JSONObject();
+                    try { result.put("appId", appId); result.put("error", error.getMessage()); } catch (Exception ignored) { }
+                    sendJs("onDahabNativeInstallError", result);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openInstalledApp(String packageName) {
+            activity.runOnUiThread(() -> {
+                try {
+                    Intent launch = context.getPackageManager().getLaunchIntentForPackage(packageName);
+                    if (launch != null) activity.startActivity(launch);
+                } catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
+        public void uninstallApp(String packageName) {
+            activity.runOnUiThread(() -> {
+                try {
+                    Intent uninstall = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + packageName));
+                    activity.startActivity(uninstall);
+                } catch (Exception ignored) { }
+            });
         }
 
         @JavascriptInterface
