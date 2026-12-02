@@ -310,7 +310,7 @@ async function openAppDetails(app) {
       : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
     actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p class="link-note">' + escapeHtml(directNote) + '</p>';
   } else if (hasInternalApk) {
-    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn" data-internal-apk-download href="' + escapeHtml(app.download_url) + '" target="_self">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p id="app-detail-download-status" class="link-note" aria-live="polite">سيتم تنزيل ملف APK من دهب بلاي مباشرةً؛ افتحه بعد اكتمال التنزيل ووافق على التثبيت في Android.</p>';
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn" data-internal-apk-download href="' + escapeHtml(app.download_url) + '" target="_self"><span class="install-button-icon" aria-hidden="true">↓</span><span>تثبيت التطبيق</span></a>' + cancelAction + '</div><div class="detail-download-progress" id="app-detail-progress" hidden aria-live="polite"><div class="progress-ring" role="img" aria-label="تقدم التنزيل"><span class="progress-value">0%</span></div><div class="detail-progress-copy"><strong class="progress-status">جاهز للتنزيل</strong><small>يتم تنزيل ملف التطبيق من دهب بلاي</small></div></div><p id="app-detail-download-status" class="link-note" aria-live="polite">سيتم تنزيل ملف APK من دهب بلاي مباشرةً؛ افتحه بعد اكتمال التنزيل ووافق على التثبيت في Android.</p>';
   } else if (externalSource) {
     actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">فتح المصدر للتثبيت</a>' + cancelAction + '</div><p class="link-note">هذا الزر يفتح صفحة المطوّر الرسمية ولا يثبت التطبيق تلقائياً؛ أكمل التنزيل من الموقع إذا كان متاحاً.</p>';
   } else {
@@ -421,6 +421,19 @@ fdroidRoot?.addEventListener("keydown", event => {
 });
 document.querySelector("#app-detail-close")?.addEventListener("click", () => appDetailDialog?.close());
 let activeDetailDownloadController = null;
+function updateDetailDownloadProgress(percent, label, indeterminate = false) {
+  const wrap = document.querySelector("#app-detail-progress");
+  if (!wrap) return;
+  const ring = wrap.querySelector(".progress-ring");
+  const value = wrap.querySelector(".progress-value");
+  const status = wrap.querySelector(".progress-status");
+  const p = Math.max(0, Math.min(100, Math.round(percent)));
+  ring?.style.setProperty("--progress", p + "%");
+  ring?.classList.toggle("is-indeterminate", indeterminate);
+  if (value) value.textContent = indeterminate ? "…" : p + "%";
+  if (status) status.textContent = label || "جاري التنزيل";
+  wrap.hidden = false;
+}
 document.querySelector("#app-detail-download")?.addEventListener("click", async event => {
   const apkLink = event.target.closest("a[data-internal-apk-download]");
   if (apkLink) {
@@ -431,7 +444,8 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
     const cancelButton = document.querySelector("#app-detail-download [data-detail-cancel]");
     const status = document.querySelector("#app-detail-download-status");
     apkLink.setAttribute("aria-busy", "true");
-    apkLink.textContent = "جاري التنزيل…";
+    apkLink.innerHTML = '<span class="install-button-spinner" aria-hidden="true"></span><span>جاري التنزيل</span>';
+    updateDetailDownloadProgress(0, "بدء التنزيل");
     if (cancelButton) cancelButton.textContent = "إلغاء التنزيل";
     try {
       const response = await fetch(apkLink.href, { signal: controller.signal, credentials: "same-origin" });
@@ -447,8 +461,9 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
           if (part.done) break;
           chunks.push(part.value);
           received += part.value.byteLength;
-          const progress = total ? "جاري التنزيل " + Math.min(100, Math.round(received / total * 100)) + "%" : "تم تنزيل " + (received / 1048576).toFixed(1) + " MB";
-          apkLink.textContent = progress;
+          const percent = total ? Math.max(1, Math.min(99, Math.round(received / total * 100))) : 0;
+          const progress = total ? "جاري التنزيل " + percent + "%" : "تم تنزيل " + (received / 1048576).toFixed(1) + " MB";
+          updateDetailDownloadProgress(percent, total ? "جاري التنزيل" : progress, !total);
           if (status) status.textContent = progress;
         }
         blob = new Blob(chunks, { type: "application/vnd.android.package-archive" });
@@ -464,13 +479,16 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      updateDetailDownloadProgress(100, "اكتمل التنزيل");
+      apkLink.innerHTML = '<span aria-hidden="true">✓</span><span>اكتمل التنزيل</span>';
       if (status) status.textContent = "اكتمل التنزيل. افتح الملف ووافق على التثبيت من Android.";
     } catch (error) {
+      updateDetailDownloadProgress(0, error?.name === "AbortError" ? "تم إلغاء التنزيل" : "تعذّر التنزيل");
       if (status) status.textContent = error?.name === "AbortError" ? "تم إلغاء التنزيل." : "تعذّر التنزيل؛ حاول مرة ثانية.";
     } finally {
       activeDetailDownloadController = null;
       apkLink.removeAttribute("aria-busy");
-      apkLink.textContent = "تنزيل APK مرة أخرى";
+      if (!apkLink.textContent.includes("اكتمل التنزيل")) apkLink.innerHTML = '<span class="install-button-icon" aria-hidden="true">↻</span><span>إعادة المحاولة</span>';
       if (cancelButton) cancelButton.textContent = "إغلاق";
     }
   }
