@@ -289,6 +289,17 @@ public class MainActivity extends Activity {
             apkExecutor.execute(() -> {
                 HttpURLConnection connection = null;
                 File target = apkFile(appId, version);
+                if (target.isFile() && target.length() > 0) {
+                    JSONObject existing = new JSONObject();
+                    try {
+                        existing.put("appId", appId);
+                        existing.put("received", target.length());
+                        existing.put("total", target.length());
+                        existing.put("done", true);
+                    } catch (Exception ignored) { }
+                    sendJs("onDahabNativeDownloadProgress", existing);
+                    return;
+                }
                 File temp = new File(target.getParentFile(), target.getName() + ".part");
                 long received = 0;
                 long total = -1;
