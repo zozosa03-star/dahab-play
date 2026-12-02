@@ -437,6 +437,48 @@ async function run2113Automation(env, force = false) {
   return { ok: status !== "failed", status, imported, skipped, failed, summary: notes.join(" | ") };
 }
 
+async function backfill2113ArabicMetadata(env, limit = 25) {
+  if (!env.DB) return;
+  let rows = [];
+  try {
+    const result = await env.DB.prepare(
+      "SELECT id,package_name,name,version,license,description FROM apps WHERE source_kind='2113' ORDER BY created_at LIMIT 300"
+    ).all();
+    rows = (result.results || []).filter(row => !/[\\u0600-\\u06FF]/.test(String(row.description || ""))).slice(0, limit);
+  } catch { return; }
+  if (!rows.length) return;
+
+  let catalog;
+  try {
+    const response = await fetch("https://raw.githubusercontent.com/2113apps/verified-android-apps/main/apps.json", { headers: { accept: "application/json" } });
+    if (!response.ok) return;
+    catalog = await response.json();
+  } catch { return; }
+
+  const categoryMap = {
+    "System Tools": "أدوات", "Productivity": "أدوات", "Network & Privacy": "أدوات",
+    "Media": "ترفيه", "Reading & Maps": "كتب", "Cloud & Self-Hosted": "أدوات",
+    "Customization": "تعديل", "Root & Mods": "أدوات",
+    "Strategy Games": "ألعاب", "Sandbox Games": "ألعاب", "Adventure & RPG": "ألعاب",
+    "Simulation Games": "ألعاب", "Puzzle & Arcade": "ألعاب", "Racing Games": "ألعاب",
+    "Educational Games": "تعليم", "Game Tools": "أدوات", "PC Emulators": "ألعاب",
+    "Minecraft Launchers": "ألعاب", "Console Emulators": "ألعاب", "Game Streaming": "ألعاب"
+  };
+  for (const row of rows) {
+    const source = (Array.isArray(catalog?.apps) ? catalog.apps : []).find(item => item?.package === row.package_name);
+    if (!source) continue;
+    const category = categoryMap[cleanText(source.category, 80)] || "أدوات";
+    const description = "تطبيق أندرويد مجاني باسم " + cleanText(row.name, 80) +
+      " ضمن فئة " + category + ". الإصدار: " + cleanText(row.version, 40) +
+      ". الترخيص: " + cleanText(row.license, 80) +
+      ". تم التحقق من ملف APK ومطابقة بصمته وتوقيعه مع بيانات المصدر قبل نشره.";
+    try {
+      await env.DB.prepare("UPDATE apps SET description=?,category=? WHERE id=? AND source_kind='2113'")
+        .bind(description, category, row.id).run();
+    } catch {}
+  }
+}
+
 async function backfillMissing2113Icons(env, limit = 5) {
   if (!env.DB) return;
   let rows = [];
@@ -1556,6 +1598,6 @@ export default {
     return env.ASSETS.fetch(request);
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(Promise.all([run2113Automation(env, false), backfillMissing2113Icons(env, 5)]));
+    ctx.waitUntil(Promise.all([run2113Automation(env, false), backfillMissing2113Icons(env, 5), backfill2113ArabicMetadata(env, 25)]));
   }
 };
