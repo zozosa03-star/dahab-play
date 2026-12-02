@@ -182,6 +182,12 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 4101) {
+            permissionDialogVisible = false;
+            // Ask for exact-alarm access only after the notification permission dialog has closed.
+            requestExactAlarmPermissionIfNeeded();
+            return;
+        }
         if (requestCode == REQUEST_LOCATION_PERMISSION) {
             boolean granted = false;
             for (int result : grantResults) {
@@ -575,6 +581,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         CookieManager.getInstance().flush();
+        // Re-arm saved prayer alarms after returning from system settings or the installer.
+        PrayerScheduler.restore(this);
         if (webView != null) {
             webView.onResume();
             webView.postDelayed(() -> webView.evaluateJavascript(
