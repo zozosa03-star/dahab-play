@@ -1305,6 +1305,16 @@ updateAdvertiseCreativeFields();
 document.querySelector("#advertise-open")?.addEventListener("click", () => advertiseDialog?.showModal());
 document.querySelector("#advertise-open-bottom")?.addEventListener("click", () => advertiseDialog?.showModal());
 document.querySelector("#advertise-cancel")?.addEventListener("click", () => advertiseDialog?.close());
+document.querySelector("#advertise-payment-form")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=document.querySelector("#advertise-payment-submit"),status=document.querySelector("#advertise-payment-status");
+  button.disabled=true;status.textContent="جارٍ إرسال رقم الحوالة...";
+  try{
+    const response=await fetch("/api/payments/sham-cash/requests",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({purpose:"ad_campaign",target_id:form.dataset.targetId,provider_reference:form.elements.provider_reference.value.trim()})});
+    const data=await response.json();if(!response.ok)throw new Error(data.message||"تعذر إرسال رقم الحوالة.");
+    status.textContent=data.message;form.elements.provider_reference.disabled=true;button.hidden=true;
+  }catch(error){status.textContent=error.message;button.disabled=false}
+});
 advertiseForm?.addEventListener("submit", async event => {
   event.preventDefault();
   const file = advertiseFile?.files?.[0];
@@ -1323,6 +1333,15 @@ advertiseForm?.addEventListener("submit", async event => {
     advertiseMessage.textContent = data.message;
     advertiseForm.reset();
     updateAdvertiseCreativeFields();
+    const paymentPanel=document.querySelector("#advertise-payment-panel");
+    if(data.payment?.required){
+      advertiseForm.hidden=true;
+      paymentPanel.hidden=false;
+      document.querySelector("#advertise-payment-amount").textContent="المبلغ المطلوب: "+data.payment.amount_minor+" "+data.payment.currency;
+      document.querySelector("#advertise-payment-barcode").src=data.payment.barcode_url;
+      document.querySelector("#advertise-payment-form").dataset.targetId=data.id;
+      document.querySelector("#advertise-payment-status").textContent="حوّل المبلغ ثم أدخل رقم الحوالة.";
+    }
   } catch (error) {
     advertiseMessage.textContent = error.message || "صار خطأ. جرّب مرة ثانية.";
   } finally {
