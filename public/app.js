@@ -70,9 +70,9 @@ async function loadApps() {
         return internalApk || officialSource;
       })
       .map(app => ({ ...app, category: aliases[app.category] || app.category || "أدوات" }))
-      .filter(app => app.category === activeCategory);
+      .filter(app => query || app.category === activeCategory);
     const officialMatches = officialCompanyApps.filter(app =>
-      app.category === activeCategory &&
+      (query || app.category === activeCategory) &&
       (!query || (app.name + " " + app.description + " " + app.developer).toLowerCase().includes(query.toLowerCase())) &&
       !verifiedApps.some(existing => existing.name.toLowerCase() === app.name.toLowerCase())
     );
