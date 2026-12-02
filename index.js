@@ -439,6 +439,7 @@ async function run2113Automation(env, force = false) {
 
 async function backfill2113ArabicMetadata(env, limit = 25) {
   if (!env.DB) return;
+  try { await ensureAppSourceColumns(env); } catch { return; }
   let rows = [];
   try {
     const result = await env.DB.prepare(
