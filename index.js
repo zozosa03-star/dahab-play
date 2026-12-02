@@ -1966,6 +1966,11 @@ export default {
           if (!app) return json({ error: "not_found" }, 404);
           if (app.status !== "pending_review") return json({ error: "not_pending", message: "هذا التطبيق ليس بانتظار المراجعة." }, 409);
           if (status === "approved") {
+            const fee = await env.DB.prepare("SELECT amount_minor FROM commission_settings WHERE fee_key='app_submission' LIMIT 1").first();
+            if (Number(fee?.amount_minor || 0) > 0) {
+              const paid = await env.DB.prepare("SELECT id FROM payment_requests WHERE purpose='app_submission' AND target_id=? AND status='verified' LIMIT 1").bind(appId).first();
+              if (!paid) return json({ error:"payment_required",message:"لا يمكن نشر التطبيق قبل تأكيد رسوم الرفع يدوياً من قسم الدفع." },402);
+            }
             const storage = getAppFiles(env);
             if (!app.object_key || !storage?.head || !(await storage.head(app.object_key))) return json({ error: "file_not_found", message: "ملف APK غير موجود في التخزين السحابي." }, 409);
           }
@@ -2114,6 +2119,11 @@ export default {
           if (!inquiry) return json({ error: "inquiry_not_found" }, 404);
           if (inquiry.published_ad_id) return json({ error: "already_published", message: "تم نشر هذا الطلب مسبقاً." }, 409);
           if (inquiry.status !== "pending") return json({ error: "not_pending", message: "الطلب لم يعد بانتظار المراجعة." }, 409);
+          const adFee = await env.DB.prepare("SELECT amount_minor FROM commission_settings WHERE fee_key='ad_campaign' LIMIT 1").first();
+          if (Number(adFee?.amount_minor || 0) > 0 && inquiry.created_by) {
+            const paid = await env.DB.prepare("SELECT id FROM payment_requests WHERE purpose='ad_campaign' AND target_id=? AND status='verified' LIMIT 1").bind(inquiry.id).first();
+            if (!paid) return json({ error:"payment_required",message:"لا يمكن نشر الإعلان قبل تأكيد الدفع يدوياً من قسم الدفع." },402);
+          }
           if (inquiry.ad_type === "banner_code") {
             if (!inquiry.html_code || inquiry.html_code.length < 20) return json({ error: "creative_missing" }, 400);
           } else if (!inquiry.file_key || !inquiry.file_type) return json({ error: "creative_missing", message: "ملف الإعلان غير موجود." }, 400);
