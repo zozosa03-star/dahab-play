@@ -264,9 +264,9 @@ async function openAppDetails(app) {
     const directNote = app.wallet_kind === "syriatel"
       ? "هذا تنزيل تطبيق أقرب إليك من رابط سيريتل المعتمد؛ خدمة سيريتل كاش موجودة داخله وليست تطبيقاً مستقلاً. بعد تنزيل APK وافق على التثبيت من Android."
       : "هذا رابط ملف APK مباشر منشور من قناة MTN الرسمية، من دون المرور بصفحة تعريفية. بعد اكتمال التنزيل وافق على التثبيت من Android.";
-    download.innerHTML = '<section class="source-note"><h3>تنزيل مباشر من المصدر الرسمي</h3><p>' + escapeHtml(directNote) + '</p></section><div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div>';
+    download.innerHTML = '<section class="source-note"><h3>ملف APK مباشر من المصدر الرسمي</h3><p>' + escapeHtml(directNote) + '</p><p>اضغط «تنزيل APK»، وبعد اكتمال التنزيل افتح الملف من إشعار التنزيلات ووافق على التثبيت في Android.</p></section><div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تنزيل APK الرسمي</a>' + cancelAction + '</div>';
   } else if (hasInternalApk) {
-    download.innerHTML = '<p class="link-note">ملف APK متاح من دهب بلاي. بعد التنزيل، يعرض Android خطوة التثبيت وموافقتك.</p><div class="detail-actions"><a class="download-btn install-btn" href="' + escapeHtml(app.download_url) + '">تثبيت</a>' + cancelAction + '</div>';
+    download.innerHTML = '<p class="link-note">ملف APK موثّق وموجود في سحابة دهب بلاي. سيبدأ تنزيل الملف مباشرةً، ثم افتحه من إشعار التنزيلات لإكمال التثبيت بموافقتك.</p><div class="detail-actions"><a class="download-btn install-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self">تنزيل APK وتثبيته</a>' + cancelAction + '</div>';
   } else if (externalSource) {
     const sourceLabel = escapeHtml(app.source_label || "المصدر الخارجي");
     const sourceNote = app.wallet_kind === "sham"
@@ -278,7 +278,7 @@ async function openAppDetails(app) {
         : app.source_kind === "official_web"
           ? "لماذا يتم توجيهك؟ هذا الموقع الرسمي للمطوّر أو اللعبة. قد يوفّر معلومات أو خدمة ويب فقط ولا يقدّم ملف APK؛ زر «تثبيت» يفتح المصدر الرسمي ولا يعني تثبيتاً تلقائياً."
           : "لماذا يتم توجيهك؟ ملف أو صفحة التنزيل موجودة لدى المطوّر نفسه، لذلك نفتح المصدر الرسمي بدلاً من استضافة نسخة غير مصرح بها داخل دهب بلاي.");
-    download.innerHTML = '<section class="source-note"><h3>مصدر التنزيل: ' + sourceLabel + '</h3><p>' + escapeHtml(sourceNote) + '</p><p>دهب بلاي لا يحجب هذا الرابط. لكن فتح الموقع وتوفر التنزيل قد يتأثران بالبلد واتصال الإنترنت وسياسات المصدر.</p></section><div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">تثبيت</a>' + cancelAction + '</div><p class="link-note">سيتم فتح المصدر الرسمي، وتبقى تفاصيل التطبيق محفوظة في دهب بلاي.</p>';
+    download.innerHTML = '<section class="source-note"><h3>المصدر الرسمي: ' + sourceLabel + '</h3><p>' + escapeHtml(sourceNote) + '</p><p>هذا الرابط يفتح موقع المطوّر فقط؛ لا يثبت التطبيق تلقائياً. اتبع تعليمات التنزيل داخل الموقع الرسمي.</p></section><div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">زيارة المصدر الرسمي</a>' + cancelAction + '</div><p class="link-note">سيبقى دهب بلاي مفتوحاً، وقد ينتقل المصدر إلى المتصفح بحسب إعدادات Android.</p>';
   } else {
     download.innerHTML = '<span class="unavailable-download">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</span><div class="detail-actions"><button type="button" class="download-btn install-btn install-unavailable" disabled>تثبيت</button>' + cancelAction + '</div>';
   }
@@ -383,6 +383,12 @@ fdroidRoot?.addEventListener("keydown", event => {
 });
 document.querySelector("#app-detail-close")?.addEventListener("click", () => appDetailDialog?.close());
 document.querySelector("#app-detail-download")?.addEventListener("click", async event => {
+  const apkLink = event.target.closest("a[data-apk-download]");
+  if (apkLink) {
+    // The endpoint responds with an APK attachment; Android completes installation only after the user opens and approves it.
+    apkLink.setAttribute("aria-busy", "true");
+    apkLink.textContent = "جارٍ بدء تنزيل ملف APK…";
+  }
   if (event.target.closest("[data-detail-cancel]")) appDetailDialog?.close();
   const saveButton = event.target.closest("[data-save-selected-app]");
   if (saveButton && selectedDetailApp) {
