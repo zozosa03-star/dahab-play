@@ -1538,7 +1538,7 @@ export default {
       }
     }
 
-    const publicAdCreative = url.pathname.match(/^\\/api\\/ads\\/([0-9a-f-]{36})\\/creative$/i);
+    const publicAdCreative = url.pathname.match(/^\/api\\/ads\\/([0-9a-f-]{36})\\/creative$/i);
     if (publicAdCreative && request.method === "GET") {
       try {
         await ensureManagedAdColumns(env);
@@ -1558,7 +1558,7 @@ export default {
         const ads = (results || []).map(ad => {
           if (!ad.media_key) return { id: ad.id, title: ad.title, html_code: ad.html_code, starts_at: ad.starts_at, ends_at: ad.ends_at };
           const creativeUrl = "/api/ads/" + encodeURIComponent(ad.id) + "/creative";
-          const link = typeof ad.target_url === "string" && /^https:\\/\\//i.test(ad.target_url) ? ad.target_url.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;") : "";
+          const link = typeof ad.target_url === "string" && /^https:\/\/i.test(ad.target_url) ? ad.target_url.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;") : "";
           const content = ad.media_type && ad.media_type.startsWith("video/")
             ? '<video controls playsinline muted loop preload="metadata"><source src="' + creativeUrl + '" type="' + ad.media_type + '"></video>'
             : '<img src="' + creativeUrl + '" alt="إعلان" style="display:block;width:100%;max-height:320px;object-fit:contain">';
@@ -1959,7 +1959,7 @@ export default {
         }catch{return json({error:"file_unavailable"},503);}
       }
 
-      const adPublish = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/publish$/i);
+      const adPublish = url.pathname.match(/^\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/publish$/i);
       if (adPublish && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         const durationDays = Number(body?.duration_days);
