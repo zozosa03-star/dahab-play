@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import worker from "../index.js";
 
 const request = (path, options = {}) =>
@@ -422,4 +423,62 @@ test("owner 2113 importer refuses a mismatched SHA-256 without storing the APK",
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("changing a password revokes other sessions but preserves the current session", async () => {
+  const salt = "00112233445566778899aabbccddeeff";
+  const password = "current-password";
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const saltBytes = new Uint8Array(salt.match(/.{2}/g).map(value => parseInt(value, 16)));
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: saltBytes, iterations: 100000 }, material, 256);
+  const passwordHash = [...new Uint8Array(bits)].map(value => value.toString(16).padStart(2, "0")).join("");
+  const token = "a".repeat(64);
+  const tokenHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        sql,
+        bind(...values) {
+          return {
+            sql, values,
+            first: async () => {
+              if (sql.includes("JOIN users u ON u.uid=s.uid")) return { uid: "user-1", display_name: "Test User", role: "user", status: "active" };
+              if (sql.includes("SELECT a.uid,a.email,a.password_hash,a.salt")) return { uid: "user-1", email: "test@example.com", password_hash: passwordHash, salt };
+              return null;
+            },
+            run: async () => ({ success: true })
+          };
+        }
+      };
+    },
+    batch: async items => { statements.push(...items); return { success: true }; }
+  };
+  const response = await worker.fetch(request("/api/account/settings", {
+    method: "PATCH",
+    headers: {
+      origin: "https://dahab-play.test",
+      cookie: "dahab_session=" + token,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      current_password: password,
+      display_name: "Test User",
+      email: "test@example.com",
+      new_password: "new-password-123"
+    })
+  }), { DB });
+  assert.equal(response.status, 200);
+  const revoke = statements.find(item => /DELETE FROM auth_sessions WHERE uid=\? AND token_hash<>\?/.test(item.sql));
+  assert.ok(revoke, "password changes must revoke other sessions");
+  assert.equal(revoke.values[0], "user-1");
+  assert.equal(revoke.values[1], tokenHash);
+  assert.ok(statements.some(item => /INSERT INTO audit_log/.test(item.sql)));
+});
+
+test("skipping the notification prompt still offers exact-alarm permission", async () => {
+  const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/MainActivity.java", import.meta.url), "utf8");
+  assert.match(source, /setNegativeButton\("ليس الآن"[\s\S]{0,500}mainHandler\.post\(this::requestExactAlarmPermissionIfNeeded\)/);
+  assert.match(source, /setOnCancelListener\(dialog -> \{[\s\S]{0,300}mainHandler\.post\(this::requestExactAlarmPermissionIfNeeded\)/);
 });
