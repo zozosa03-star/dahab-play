@@ -354,6 +354,7 @@ test("owner 2113 importer verifies the APK hash before storing and publishing", 
     prepare(sql) {
       return {
         all: async () => ({ results: ["id", "package_name", "source_url", "source_kind", "source_label", "license"].map(name => ({ name })) }),
+        run: async () => { statements.push({ sql, values: [] }); return { success: true }; },
         bind(...values) {
           return {
             first: async () => null,
@@ -402,8 +403,9 @@ test("owner 2113 importer refuses a mismatched SHA-256 without storing the APK",
     throw new Error("unexpected fetch " + url);
   };
   let stored = false;
-  const DB = { prepare() { return {
+  const DB = { prepare(sql) { return {
     all: async () => ({ results: ["id", "package_name", "source_url", "source_kind", "source_label", "license"].map(name => ({ name })) }),
+    run: async () => ({ success: true }),
     bind() { return { first: async () => null, run: async () => ({ success: true }) }; }
   }; } };
   try {
