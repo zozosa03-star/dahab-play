@@ -55,3 +55,12 @@ test("all 2113 source categories map into visible Arabic storefront categories",
   assert.match(worker, /"Customization": "تعديل"/);
   assert.match(worker, /"Root & Mods": "أدوات"/);
 });
+
+test("missing 2113 icons are retried in rotating batches without starving later apps", async () => {
+  const worker = await read("../index.js");
+  assert.match(worker, /\["icon_checked_at", "TEXT"\]/);
+  assert.match(worker, /icon_checked_at IS NULL OR icon_checked_at < datetime\('now','-1 day'\)/);
+  assert.match(worker, /UPDATE apps SET icon_checked_at=CURRENT_TIMESTAMP WHERE id=\?/);
+  assert.match(worker, /function extract2113IconUrl\(pageHtml, packageName\)/);
+  assert.match(worker, /h5-cdn\\\.2113\\\.net/);
+});
