@@ -566,6 +566,7 @@ test("owner 2113 importer accepts a verified game page under /games", async () =
     prepare(sql) {
       return {
         all: async () => ({ results: ["id", "package_name", "source_url", "source_kind", "source_label", "license"].map(name => ({ name })) }),
+        run: async () => { statements.push({ sql, values: [] }); return { success: true }; },
         bind(...values) {
           return {
             first: async () => null,
