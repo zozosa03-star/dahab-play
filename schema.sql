@@ -106,6 +106,13 @@ CREATE TABLE IF NOT EXISTS ads (
 );
 
 -- Owner-managed fixed fees. Amounts are stored in minor currency units.
+CREATE TABLE IF NOT EXISTS store_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_by TEXT,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS commission_settings (
   fee_key TEXT PRIMARY KEY CHECK(fee_key IN ('app_submission','ad_campaign')),
   amount_minor INTEGER NOT NULL DEFAULT 0 CHECK(amount_minor >= 0),
