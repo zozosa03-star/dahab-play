@@ -974,3 +974,35 @@ html[data-store-theme="dark"] .prayer-clock-settings button{min-height:42px}
   .detail-actions{grid-template-columns:1fr 1fr;gap:8px}
   .detail-actions .download-btn,.detail-actions .detail-cancel-btn{font-size:13px;min-height:48px}
 }
+
+
+/* Modern gold install action and live circular progress in app details */
+#app-detail-download .detail-actions .install-btn{
+  gap:9px;min-height:52px;padding:12px 20px;border:0;border-radius:15px;
+  background:linear-gradient(135deg,#f4d887 0%,#d5a43d 48%,#956713 100%);
+  color:#211805!important;font-size:15px;font-weight:850;letter-spacing:.1px;
+  box-shadow:0 7px 20px #b8892d35,inset 0 1px #fff8d5;
+  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;
+}
+#app-detail-download .detail-actions .install-btn:hover{
+  transform:translateY(-1px);filter:brightness(1.05);
+  box-shadow:0 10px 24px #b8892d48,inset 0 1px #fff8d5;
+}
+#app-detail-download .detail-actions .install-btn:active{transform:scale(.98)}
+.install-button-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:9px;background:#3b2a08;color:#ffe7a3;font-size:19px;line-height:1}
+.install-button-spinner{width:17px;height:17px;border:2px solid #6b4b0b55;border-top-color:#3b2a08;border-radius:50%;animation:install-spin .7s linear infinite}
+@keyframes install-spin{to{transform:rotate(360deg)}}
+.detail-download-progress{
+  display:flex;align-items:center;gap:14px;margin:13px 0;padding:13px 15px;
+  border:1px solid #e6d5ad;border-radius:16px;background:linear-gradient(135deg,#fffaf0,#f7f2e7);
+}
+.detail-download-progress[hidden]{display:none}
+.detail-download-progress .progress-ring{width:66px;height:66px;flex-basis:66px;background:conic-gradient(#b88725 var(--progress),#e7dfcf var(--progress));}
+.detail-download-progress .progress-ring:before{inset:6px;background:#fffaf0}
+.detail-download-progress .progress-value{color:#805a10;font-size:14px}
+.detail-progress-copy{display:grid;gap:5px;min-width:0}
+.detail-progress-copy strong{font-size:14px;color:#5d4517}
+.detail-progress-copy small{font-size:12px;color:#817866}
+.detail-download-progress .progress-ring.is-indeterminate{background:conic-gradient(#b88725 28%,#e7dfcf 28%);animation:install-spin 1s linear infinite}
+.detail-download-progress .progress-ring.is-indeterminate .progress-value{animation:install-spin 1s linear infinite reverse}
+@media(prefers-reduced-motion:reduce){.install-button-spinner,.detail-download-progress .progress-ring.is-indeterminate,.detail-download-progress .progress-ring.is-indeterminate .progress-value{animation:none}}
