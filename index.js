@@ -1790,12 +1790,22 @@ export default {
       }
 
       if (url.pathname === "/api/owner/ads" && request.method === "GET") {
-        const status = cleanText(url.searchParams.get("status"), 24) || "pending";
-        if (!["pending", "approved", "rejected"].includes(status)) return json({ error: "invalid_status" }, 400);
-        try {
-          const { results } = await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
-          return json({ inquiries: results || [] });
-        } catch { return json({ error: "database_error" }, 500); }
+        const status=cleanText(url.searchParams.get("status"),24)||"pending";
+        if(!["pending","approved","rejected"].includes(status))return json({error:"invalid_status"},400);
+        try{await ensureAdInquiryColumns(env);
+          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
+          return json({inquiries:results||[]});
+        }catch{return json({error:"database_error",message:"تعذر تحميل طلبات الإعلانات."},500);}
+      }
+      const adCreative=url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/file$/i);
+      if(adCreative&&request.method==="GET"){
+        try{await ensureAdInquiryColumns(env);
+          const item=await env.DB.prepare("SELECT file_key,file_type,file_name FROM ad_inquiries WHERE id=? LIMIT 1").bind(adCreative[1]).first();
+          if(!item?.file_key)return json({error:"file_not_found"},404);
+          const storage=getAppFiles(env);if(!storage)return json({error:"storage_unavailable"},503);
+          const object=await storage.get(item.file_key);if(!object?.body)return json({error:"file_not_found"},404);
+          return new Response(object.body,{headers:{"content-type":item.file_type||"application/octet-stream","content-disposition":"inline; filename*=UTF-8''"+encodeURIComponent(item.file_name||"creative"),"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
+        }catch{return json({error:"file_unavailable"},503);}
       }
 
       const adReview = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/review$/i);
