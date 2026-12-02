@@ -266,6 +266,19 @@ async function ensureAdInquiryColumns(env) {
   }
 }
 
+async function ensureOwnerAdColumns(env) {
+  const result = await env.DB.prepare("PRAGMA table_info(ads)").all();
+  const columns = new Set((result.results || []).map(column => column.name));
+  if (!columns.size) throw new Error("ads_table_unavailable");
+  if (columns.has("html_code")) return;
+  try {
+    await env.DB.prepare("ALTER TABLE ads ADD COLUMN html_code TEXT").run();
+  } catch (error) {
+    const refreshed = await env.DB.prepare("PRAGMA table_info(ads)").all();
+    if (!(refreshed.results || []).some(column => column.name === "html_code")) throw error;
+  }
+}
+
 function getAppFiles(env) {
   // Keep the injectable binding for tests and local adapters; production uses private Tigris.
   if (env.APP_FILES) return env.APP_FILES;
@@ -1499,6 +1512,7 @@ export default {
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       try {
+        await ensureOwnerAdColumns(env);
         const { results } = await env.DB.prepare("SELECT id,title,html_code FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 10").all();
         return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=60" });
       } catch { return json({ ads: [] }); }
@@ -1798,6 +1812,7 @@ export default {
 
       if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
         try {
+          await ensureOwnerAdColumns(env);
           const { results } = await env.DB.prepare("SELECT id,title,html_code,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
         } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
@@ -1810,6 +1825,7 @@ export default {
         const enabled = body?.enabled === true ? 1 : 0;
         if (title.length < 2 || html.length < 20 || html.length > 60000) return json({ error: "invalid_fields", message: "اكتب عنواناً والصق كود HTML بين 20 و60000 حرف." }, 400);
         try {
+          await ensureOwnerAdColumns(env);
           await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled) VALUES (?,?,?, ?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,enabled).run();
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled})).run();
           return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);
