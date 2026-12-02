@@ -126,6 +126,66 @@ test("download route does not expose unapproved or invalid app ids", async () =>
 });
 
 
+test("reward points are recorded only after the complete APK body is consumed and only once", async () => {
+  const appId = "11111111-1111-4111-8111-111111111111";
+  const offerId = "22222222-2222-4222-8222-222222222222";
+  const token = "reward-test-session-token";
+  let redemption = null;
+  let rewardBatches = 0;
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => {
+              if (sql.includes("SELECT id,name,object_key FROM apps")) return { id: appId, name: "Reward App", object_key: "apps/reward.apk" };
+              if (sql.includes("FROM auth_sessions s JOIN users u")) return { uid: "user-1", display_name: "Test", role: "user", status: "active" };
+              if (sql.includes("FROM reward_offers WHERE id=? AND app_id=?")) return { id: offerId, points: 15, max_redemptions: 0 };
+              if (sql.includes("FROM reward_redemptions WHERE offer_id=? AND uid=?")) return redemption;
+              return null;
+            },
+            run: async () => {
+              if (sql.includes("INSERT INTO reward_redemptions")) {
+                redemption = { id: values[0], status: "pending" };
+                return { meta: { changes: 1 } };
+              }
+              return { meta: { changes: 1 } };
+            }
+          };
+        }
+      };
+    },
+    batch: async () => {
+      rewardBatches++;
+      if (redemption) redemption.status = "completed";
+      return [];
+    }
+  };
+  const APP_FILES = {
+    get: async () => ({
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+          controller.close();
+        }
+      })
+    })
+  };
+  const first = await worker.fetch(request("/api/apps/" + appId + "/download?offer_id=" + offerId, {
+    headers: { cookie: "dahab_session=" + token }
+  }), { DB, APP_FILES });
+  assert.equal(first.status, 200);
+  assert.equal(rewardBatches, 0);
+  await first.arrayBuffer();
+  assert.equal(rewardBatches, 1);
+
+  const second = await worker.fetch(request("/api/apps/" + appId + "/download?offer_id=" + offerId, {
+    headers: { cookie: "dahab_session=" + token }
+  }), { DB, APP_FILES });
+  assert.equal(second.status, 409);
+  assert.equal(rewardBatches, 1);
+});
+
 test("owner can list apps awaiting review", async () => {
   const DB = {
     prepare(sql) {
