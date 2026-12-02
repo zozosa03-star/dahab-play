@@ -117,11 +117,13 @@ document.querySelector("#upload").addEventListener("submit",async e=>{
   const uploadFee=(feeData.fees||[]).find(x=>x.fee_key==="app_submission");
   const paymentPanel=document.querySelector("#developer-payment-panel");
   if(Number(uploadFee?.amount_minor||0)>0){
-    document.querySelector("#developer-payment-amount").textContent="المبلغ المطلوب: "+uploadFee.amount_minor+" "+(uploadFee.currency||"SYP");
-    document.querySelector("#developer-payment-barcode").src="/api/payments/sham-cash/barcode";
-    document.querySelector("#developer-payment-form").dataset.targetId=d.app.id;
-    document.querySelector("#developer-payment-status").textContent="حوّل المبلغ ثم أدخل رقم الحوالة.";
-    paymentPanel.hidden=false;
+    if(feeData.barcode_configured){
+      document.querySelector("#developer-payment-amount").textContent="المبلغ المطلوب: "+uploadFee.amount_minor+" "+(uploadFee.currency||"SYP");
+      document.querySelector("#developer-payment-barcode").src="/api/payments/sham-cash/barcode";
+      document.querySelector("#developer-payment-form").dataset.targetId=d.app.id;
+      document.querySelector("#developer-payment-status").textContent="حوّل المبلغ ثم أدخل رقم الحوالة.";
+      paymentPanel.hidden=false;
+    }else{statusEl.textContent="تم رفع التطبيق، لكن إعداد الدفع غير مكتمل. تواصل مع الإدارة قبل المراجعة.";}
   }
  }catch(err){statusEl.textContent=err.message;}
  finally{button.disabled=false;}
