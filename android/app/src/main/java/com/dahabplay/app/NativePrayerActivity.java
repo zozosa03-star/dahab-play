@@ -207,6 +207,23 @@ public class NativePrayerActivity extends Activity {
         }
     }
 
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==8111) {
+            boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;
+            if(granted) {
+                status.setText("تم السماح بالإشعارات.");
+                if(Build.VERSION.SDK_INT>=31) {
+                    AlarmManager manager=(AlarmManager)getSystemService(ALARM_SERVICE);
+                    if(manager!=null&&!manager.canScheduleExactAlarms()) {
+                        try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName()))); }
+                        catch(Exception ignored) {}
+                    }
+                }
+            } else status.setText("إذن الإشعارات غير مفعّل. يمكنك السماح به من إعدادات الهاتف.");
+        }
+    }
+
     private void chooseAudio() {
         Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         pick.addCategory(Intent.CATEGORY_OPENABLE); pick.setType("audio/*");
