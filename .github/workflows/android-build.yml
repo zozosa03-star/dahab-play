@@ -38,16 +38,22 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/dahab-signing"
           ARTIFACT_NAME="dahab-play-release-signed-v1.3.0"
-          SOURCE_RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts | map(select(.name == "'"$ARTIFACT_NAME"'" and .expired == false)) | sort_by(.created_at) | last | .workflow_run.id // empty')"
+          SOURCE_RUN=""
+          while IFS= read -r CANDIDATE_RUN; do
+            [ -n "$CANDIDATE_RUN" ] || continue
+            rm -rf "$RUNNER_TEMP/dahab-signing"
+            mkdir -p "$RUNNER_TEMP/dahab-signing"
+            if gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir "$RUNNER_TEMP/dahab-signing" >/dev/null 2>&1; then
+              KEYSTORE_FILE="$(find "$RUNNER_TEMP/dahab-signing" -type f -name '*.jks' -print -quit)"
+              CREDENTIALS_FILE="$(find "$RUNNER_TEMP/dahab-signing" -type f -name 'KEEP-PRIVATE-signing-credentials.txt' -print -quit)"
+              if [ -n "$KEYSTORE_FILE" ] && [ -n "$CREDENTIALS_FILE" ]; then
+                SOURCE_RUN="$CANDIDATE_RUN"
+                break
+              fi
+            fi
+          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts | map(select(.name == "'"$ARTIFACT_NAME"'" and .expired == false)) | sort_by(.created_at) | reverse | .[].workflow_run.id')
           if [ -z "$SOURCE_RUN" ]; then
-            echo "::error::No unexpired permanent signing backup was found. Refusing to generate a different signing key."
-            exit 1
-          fi
-          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir "$RUNNER_TEMP/dahab-signing"
-          KEYSTORE_FILE="$(find "$RUNNER_TEMP/dahab-signing" -type f -name '*.jks' -print -quit)"
-          CREDENTIALS_FILE="$(find "$RUNNER_TEMP/dahab-signing" -type f -name 'KEEP-PRIVATE-signing-credentials.txt' -print -quit)"
-          if [ -z "$KEYSTORE_FILE" ] || [ -z "$CREDENTIALS_FILE" ]; then
-            echo "::error::The signing backup is incomplete. Refusing to build with a new key."
+            echo "::error::No complete unexpired signing backup was found. Refusing to generate a different signing key."
             exit 1
           fi
           STORE_PASS="$(sed -n 's/^DAHAB_STORE_PASSWORD=//p' "$CREDENTIALS_FILE" | head -n 1)"
