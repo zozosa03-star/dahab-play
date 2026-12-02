@@ -83,8 +83,7 @@ jobs:
           name: dahab-play-release-signed-v1.3.0
           path: |
             android/app/build/outputs/apk/release/app-release.apk
-            ${{ runner.temp }}/dahab-signing/*.jks
-            ${{ runner.temp }}/dahab-signing/KEEP-PRIVATE-signing-credentials.txt
+            ${{ runner.temp }}/dahab-signing/
           retention-days: 90
       - name: Build debug APK for pull request only
         if: github.event_name == 'pull_request'
