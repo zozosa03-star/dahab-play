@@ -352,12 +352,15 @@ test("owner 2113 importer verifies the APK hash before storing and publishing", 
   let storedKey = "";
   const DB = {
     prepare(sql) {
-      return { bind(...values) {
-        return {
-          first: async () => null,
-          run: async () => { statements.push({ sql, values }); return { success: true }; }
-        };
-      } };
+      return {
+        all: async () => ({ results: ["id", "package_name", "source_url", "source_kind", "source_label", "license"].map(name => ({ name })) }),
+        bind(...values) {
+          return {
+            first: async () => null,
+            run: async () => { statements.push({ sql, values }); return { success: true }; }
+          };
+        }
+      };
     }
   };
   const APP_FILES = {
@@ -399,7 +402,10 @@ test("owner 2113 importer refuses a mismatched SHA-256 without storing the APK",
     throw new Error("unexpected fetch " + url);
   };
   let stored = false;
-  const DB = { prepare() { return { bind() { return { first: async () => null, run: async () => ({ success: true }) }; } }; } };
+  const DB = { prepare() { return {
+    all: async () => ({ results: ["id", "package_name", "source_url", "source_kind", "source_label", "license"].map(name => ({ name })) }),
+    bind() { return { first: async () => null, run: async () => ({ success: true }) }; }
+  }; } };
   try {
     const response = await worker.fetch(request("/api/owner/apps/import-2113", {
       method: "POST", headers: { "content-type": "application/json", authorization: "Bearer owner-token" },
