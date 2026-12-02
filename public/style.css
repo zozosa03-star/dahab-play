@@ -838,3 +838,108 @@ body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-
 #menu-backdrop:not([hidden]){display:block!important;visibility:visible!important;opacity:1!important}
 #store-menu{display:flex!important;visibility:visible!important;flex-direction:column!important;gap:7px!important}
 #settings-panel{scroll-margin-top:16px}
+
+
+/* Settings accordion: section buttons reveal their real controls */
+.settings-section-toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;min-height:54px;padding:14px 16px!important;
+  border:1px solid #80652f!important;border-radius:12px!important;
+  background:linear-gradient(110deg,#29251c,#1b1a17)!important;
+  color:#f1d58c!important;text-align:right;font-size:16px;font-weight:800;
+  cursor:pointer;
+}
+.settings-section-toggle:focus-visible{outline:3px solid #e7c46b;outline-offset:3px}
+.settings-section-icon{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:#493a1e;color:#f7d987;font-size:20px;line-height:1}
+.settings-section-body{padding:14px 4px 4px}
+.settings-section-body[hidden]{display:none!important}
+.settings-card{padding:12px!important}
+
+
+/* Prayer audio picker, preview and system clock settings */
+.prayer-audio-actions,.prayer-clock-settings{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:10px 0}
+.prayer-audio-actions button,.prayer-clock-settings button{min-height:42px;padding:10px 14px;border:1px solid #d7bd7d;border-radius:10px;background:#fff7e6;color:#805a10;font-weight:800}
+.prayer-clock-settings{padding-top:12px;border-top:1px solid #eadbb8}
+.prayer-clock-settings .prayer-audio-label{min-width:min(100%,220px);flex:1}
+#prayer-audio-status{margin:8px 0;padding:10px;background:#fffaf0;color:#68501b;border:1px solid #eadbb8;border-radius:10px}
+#prayer-audio-status.is-error{color:#a32626}
+#settings-install-app{width:100%;min-height:46px;margin:8px 0;border:1px solid #d7bd7d;border-radius:12px;background:#fff7e6;color:#805a10;font-weight:850}
+.settings-section-toggle{background:linear-gradient(110deg,#fffaf0,#f4ead3)!important;color:#805a10!important;border-color:#e1cfaa!important}
+.settings-section-icon{background:#f0e2c2!important;color:#805a10!important}
+
+/* Genuine dark appearance setting */
+html[data-store-theme="dark"]{
+  color-scheme:dark;
+  --bg:#10100f;--panel:#1b1a17;--gold:#e7b84f;--gold-deep:#e7c46b;
+  --gold-soft:#292419;--gold-line:#5d4b29;--muted:#aaa69b;
+}
+html[data-store-theme="dark"],html[data-store-theme="dark"] body{
+  background:#10100f!important;color:#f8f5ed!important;
+}
+html[data-store-theme="dark"] .top,
+html[data-store-theme="dark"] .cats,
+html[data-store-theme="dark"] .category-tabs,
+html[data-store-theme="dark"] .store-layout,
+html[data-store-theme="dark"] .store-content,
+html[data-store-theme="dark"] main,
+html[data-store-theme="dark"] .view-panel,
+html[data-store-theme="dark"] .bottom-nav{
+  background:#10100f!important;color:#f8f5ed!important;border-color:#343127!important;
+}
+html[data-store-theme="dark"] .top{background:#10100fee!important;box-shadow:0 3px 16px #0008!important}
+html[data-store-theme="dark"] .brand,
+html[data-store-theme="dark"] .section-head h2,
+html[data-store-theme="dark"] h2,
+html[data-store-theme="dark"] h3{color:#e7c46b!important}
+html[data-store-theme="dark"] .app,
+html[data-store-theme="dark"] .empty,
+html[data-store-theme="dark"] .reserved-apps,
+html[data-store-theme="dark"] .reserved-app-slot,
+html[data-store-theme="dark"] .store-menu,
+html[data-store-theme="dark"] .settings-card,
+html[data-store-theme="dark"] #points-panel{
+  background:#1b1a17!important;color:#f8f5ed!important;border-color:#514329!important;
+}
+html[data-store-theme="dark"] input,
+html[data-store-theme="dark"] select,
+html[data-store-theme="dark"] textarea,
+html[data-store-theme="dark"] .search-capsule{
+  background:#24231f!important;color:#f8f5ed!important;border-color:#62583b!important;
+}
+html[data-store-theme="dark"] button,
+html[data-store-theme="dark"] .menu-link,
+html[data-store-theme="dark"] .view-button{
+  background:#29271f!important;color:#f8f5ed!important;border-color:#494332!important;
+}
+html[data-store-theme="dark"] .top button,
+html[data-store-theme="dark"] .top-actions #install-app,
+html[data-store-theme="dark"] .top-actions .download-btn,
+html[data-store-theme="dark"] .settings-section-toggle,
+html[data-store-theme="dark"] #settings-install-app,
+html[data-store-theme="dark"] .prayer-audio-actions button,
+html[data-store-theme="dark"] .prayer-clock-settings button{
+  background:#292419!important;color:#f1d58c!important;border-color:#80652f!important;
+}
+html[data-store-theme="dark"] .settings-section-icon{background:#493a1e!important;color:#f7d987!important}
+html[data-store-theme="dark"] .settings-section-body,
+html[data-store-theme="dark"] #prayer-center .prayer-settings-body{
+  background:#171612!important;color:#f8f5ed!important;border-color:#5d4b29!important;
+}
+html[data-store-theme="dark"] #prayer-audio-status{background:#242118!important;color:#f1d58c!important;border-color:#5d4b29!important}
+html[data-store-theme="dark"] .app p,
+html[data-store-theme="dark"] .app .meta,
+html[data-store-theme="dark"] .panel-note,
+html[data-store-theme="dark"] .section-head span,
+html[data-store-theme="dark"] footer{color:#aaa69b!important}
+html[data-store-theme="dark"] .prayer-compact-meta,
+html[data-store-theme="dark"] .prayer-time-card{background:#211f19!important;border-color:#51452c!important}
+html[data-store-theme="dark"] .prayer-compact-line span,
+html[data-store-theme="dark"] .prayer-compact-line strong{color:#e5d8b9!important}
+html[data-store-theme="dark"] #auth-dialog,
+html[data-store-theme="dark"] #advertise-dialog,
+html[data-store-theme="dark"] #app-detail-dialog{
+  background:#171713!important;color:#f8f5ed!important;border-color:#5d4b29!important;
+}
+html[data-store-theme="dark"] .prayer-audio-actions button,
+html[data-store-theme="dark"] .prayer-clock-settings button{min-height:42px}
+@media(max-width:600px){.prayer-audio-actions button,.prayer-clock-settings button{flex:1 1 100%}}

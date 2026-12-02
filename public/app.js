@@ -499,6 +499,12 @@ document.querySelector("#settings-password-form")?.addEventListener("submit", as
 const STORE_DISPLAY_KEY = "dahab_store_display_v1";
 function applyStoreDisplaySettings(settings = {}) {
   const fontSize = ["normal", "large", "larger"].includes(settings.fontSize) ? settings.fontSize : "normal";
+  const theme = settings.theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.storeTheme = theme;
+  const themeControl = document.querySelector("#settings-theme");
+  if (themeControl) themeControl.value = theme;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content = theme === "dark" ? "#10100f" : "#ffffff";
   document.body.dataset.storeFont = fontSize;
   document.body.classList.toggle("store-reduce-motion", !!settings.reduceMotion);
   const fontControl = document.querySelector("#settings-font-size");
@@ -512,6 +518,7 @@ function readStoreDisplaySettings() {
 }
 function saveStoreDisplaySettings() {
   const settings = {
+    theme: document.querySelector("#settings-theme")?.value === "dark" ? "dark" : "light",
     fontSize: document.querySelector("#settings-font-size")?.value || "normal",
     reduceMotion: !!document.querySelector("#settings-reduce-motion")?.checked
   };
@@ -521,6 +528,7 @@ function saveStoreDisplaySettings() {
   if (status) status.textContent = "تم حفظ إعدادات العرض على هذا الجهاز.";
 }
 applyStoreDisplaySettings(readStoreDisplaySettings());
+document.querySelector("#settings-theme")?.addEventListener("change", saveStoreDisplaySettings);
 document.querySelector("#settings-font-size")?.addEventListener("change", saveStoreDisplaySettings);
 document.querySelector("#settings-reduce-motion")?.addEventListener("change", saveStoreDisplaySettings);
 document.querySelector("#settings-reset-display")?.addEventListener("click", () => {
@@ -1000,3 +1008,61 @@ advertiseForm?.addEventListener("submit", async event => {
   });
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&overlay)close();});
 })();
+
+
+/* Accessible accordion navigation for real settings sections */
+document.querySelector("#settings-panel")?.addEventListener("click", event => {
+  const toggle = event.target.closest("[data-settings-section]");
+  if (!toggle) return;
+  const target = document.getElementById(toggle.getAttribute("aria-controls"));
+  if (!target) return;
+  const willOpen = target.hidden;
+  document.querySelectorAll("#settings-panel [data-settings-section]").forEach(button => {
+    const body = document.getElementById(button.getAttribute("aria-controls"));
+    const open = button === toggle && willOpen;
+    if (body) body.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    const icon = button.querySelector(".settings-section-icon");
+    if (icon) icon.textContent = open ? "－" : "＋";
+  });
+});
+
+
+/* Installable standalone app support (PWA) and native Android app awareness. */
+let dahabInstallPrompt = null;
+const installButtons = [document.querySelector("#install-app"), document.querySelector("#settings-install-app")].filter(Boolean);
+const installStatus = document.querySelector("#settings-install-status");
+const isNativeDahabApp = typeof window.DahabNative?.schedulePrayerAlarms === "function";
+if (isNativeDahabApp || window.matchMedia?.("(display-mode: standalone)")?.matches) {
+  installButtons.forEach(button => { button.hidden = true; });
+}
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  dahabInstallPrompt = event;
+  installButtons.forEach(button => { button.hidden = false; button.disabled = false; });
+});
+window.addEventListener("appinstalled", () => {
+  dahabInstallPrompt = null;
+  installButtons.forEach(button => { button.textContent = "تم تثبيت دهب بلاي"; button.disabled = true; });
+  if (installStatus) installStatus.textContent = "تم تثبيت دهب بلاي كتطبيق مستقل. افتحه من أيقونته على الهاتف.";
+});
+async function installDahabApp() {
+  if (isNativeDahabApp) {
+    if (installStatus) installStatus.textContent = "أنت تستخدم نسخة دهب بلاي كتطبيق أندرويد مستقل.";
+    return;
+  }
+  if (!dahabInstallPrompt) {
+    if (installStatus) installStatus.textContent = "إذا لم يظهر طلب التثبيت، افتح قائمة المتصفح واختر «إضافة إلى الشاشة الرئيسية».";
+    return;
+  }
+  dahabInstallPrompt.prompt();
+  const choice = await dahabInstallPrompt.userChoice;
+  if (installStatus) installStatus.textContent = choice?.outcome === "accepted"
+    ? "تم قبول تثبيت دهب بلاي. ستظهر أيقونته على الشاشة."
+    : "تم إلغاء التثبيت. يمكنك المحاولة لاحقاً.";
+  dahabInstallPrompt = null;
+}
+installButtons.forEach(button => button.addEventListener("click", installDahabApp));
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("/service-worker.js").catch(() => {});
+}

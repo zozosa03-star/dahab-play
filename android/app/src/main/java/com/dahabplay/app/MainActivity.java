@@ -231,6 +231,54 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean hasAdhanAudio() {
+            File audio = new File(context.getFilesDir(), "adhan_audio");
+            return audio.isFile() && audio.length() > 0;
+        }
+
+        @JavascriptInterface
+        public void previewAdhan() {
+            activity.runOnUiThread(() -> {
+                if (!hasAdhanAudio()) {
+                    if (activity.webView != null) activity.webView.evaluateJavascript(
+                        "window.onNativeAdhanPreviewResult && window.onNativeAdhanPreviewResult(false)", null);
+                    return;
+                }
+                try {
+                    Intent playback = new Intent(context, AdhanPlaybackService.class);
+                    if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(playback);
+                    else context.startService(playback);
+                    if (activity.webView != null) activity.webView.evaluateJavascript(
+                        "window.onNativeAdhanPreviewResult && window.onNativeAdhanPreviewResult(true)", null);
+                } catch (Exception error) {
+                    if (activity.webView != null) activity.webView.evaluateJavascript(
+                        "window.onNativeAdhanPreviewResult && window.onNativeAdhanPreviewResult(false)", null);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void clearAdhanAudio() {
+            File audio = new File(context.getFilesDir(), "adhan_audio");
+            boolean deleted = !audio.exists() || audio.delete();
+            if (activity.webView != null) activity.webView.post(() -> activity.webView.evaluateJavascript(
+                "window.onNativeAdhanAudioCleared && window.onNativeAdhanAudioCleared(" + deleted + ")",
+                null));
+        }
+
+        @JavascriptInterface
+        public void openDateTimeSettings() {
+            activity.runOnUiThread(() -> {
+                try {
+                    activity.startActivity(new Intent(Settings.ACTION_DATE_SETTINGS));
+                } catch (ActivityNotFoundException error) {
+                    try { activity.startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+                    catch (Exception ignored) { }
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void setAdhanEnabled(boolean enabled) {
             context.getSharedPreferences(PrayerScheduler.PREFS, Context.MODE_PRIVATE).edit().putBoolean("adhan_enabled", enabled).apply();
         }
