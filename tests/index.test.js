@@ -209,6 +209,7 @@ test("owner approval checks Tigris object and records the decision", async () =>
   const DB = {
     prepare(sql) {
       return {
+        first: async () => null,
         bind(...values) {
           return {
             first: async () => sql.includes("FROM apps") ? ({ id: values[0], name: "Reviewed App", object_key: "apps/test.apk", status: "pending_review" }) : null,
@@ -238,7 +239,7 @@ test("owner approval checks Tigris object and records the decision", async () =>
 test("owner cannot approve an app when its APK is missing from Tigris", async () => {
   const DB = {
     prepare(sql) {
-      return { bind: (...values) => ({
+      return { first: async () => null, bind: (...values) => ({
         first: async () => sql.includes("FROM apps") ? ({ id: values[0], name: "Missing APK", object_key: "apps/missing.apk", status: "pending_review" }) : null,
         run: async () => ({ success: true })
       }) };
