@@ -93,6 +93,9 @@ CREATE TABLE IF NOT EXISTS ads (
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   image_url TEXT,
+  media_key TEXT,
+  media_type TEXT,
+  html_code TEXT,
   target_url TEXT,
   starts_at TEXT,
   ends_at TEXT,
@@ -213,7 +216,8 @@ CREATE TABLE IF NOT EXISTS ad_inquiries (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   reviewed_by TEXT,
   reviewed_at TEXT,
-  review_note TEXT
+  review_note TEXT,
+  published_ad_id TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_ad_inquiries_status ON ad_inquiries(status, created_at);
 
