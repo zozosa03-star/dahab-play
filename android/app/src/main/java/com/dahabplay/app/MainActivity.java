@@ -242,6 +242,26 @@ public class MainActivity extends Activity {
                 "window." + function + " && window." + function + "(" + JSONObject.quote(json) + ")", null));
         }
 
+        private boolean isValidDownloadedApk(File apk, String expectedPackageName) {
+            if (apk == null || !apk.isFile() || apk.length() < 4) return false;
+            try (InputStream in = new FileInputStream(apk)) {
+                byte[] signature = new byte[4];
+                if (in.read(signature) != 4 ||
+                    signature[0] != 0x50 || signature[1] != 0x4b ||
+                    signature[2] != 0x03 || signature[3] != 0x04) return false;
+            } catch (Exception ignored) {
+                return false;
+            }
+            try {
+                PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+                if (archive == null || archive.packageName == null || archive.packageName.isEmpty()) return false;
+                return expectedPackageName == null || expectedPackageName.trim().isEmpty() ||
+                    expectedPackageName.trim().equals(archive.packageName);
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
         private File apkFile(String appId, String version) {
             String safeId = (appId == null ? "" : appId).replaceAll("[^A-Za-z0-9._-]", "_");
             String safeVersion = (version == null ? "" : version).replaceAll("[^A-Za-z0-9._-]", "_");
@@ -326,15 +346,19 @@ public class MainActivity extends Activity {
                 HttpURLConnection connection = null;
                 File target = apkFile(appId, version);
                 if (target.isFile() && target.length() > 0) {
-                    JSONObject existing = new JSONObject();
-                    try {
-                        existing.put("appId", appId);
-                        existing.put("received", target.length());
-                        existing.put("total", target.length());
-                        existing.put("done", true);
-                    } catch (Exception ignored) { }
-                    sendJs("onDahabNativeDownloadProgress", existing);
-                    return;
+                    if (isValidDownloadedApk(target, packageName)) {
+                        JSONObject existing = new JSONObject();
+                        try {
+                            existing.put("appId", appId);
+                            existing.put("received", target.length());
+                            existing.put("total", target.length());
+                            existing.put("done", true);
+                        } catch (Exception ignored) { }
+                        sendJs("onDahabNativeDownloadProgress", existing);
+                        return;
+                    }
+                    // Never offer a truncated, HTML, or mismatched APK as ready to install.
+                    target.delete();
                 }
                 File temp = new File(target.getParentFile(), target.getName() + ".part");
                 long received = 0;
@@ -370,6 +394,9 @@ public class MainActivity extends Activity {
                         out.getFD().sync();
                     }
                     if (received <= 0 || (total > 0 && received != total)) throw new Exception("حجم الملف غير مكتمل");
+                    if (!isValidDownloadedApk(temp, packageName)) {
+                        throw new Exception("الملف الذي وصل ليس APK صالحاً أو أن اسم الحزمة لا يطابق التطبيق؛ لم يتم حفظه للتثبيت.");
+                    }
                     if (target.exists()) target.delete();
                     if (!temp.renameTo(target)) throw new Exception("تعذر حفظ ملف APK");
                     JSONObject done = new JSONObject();
