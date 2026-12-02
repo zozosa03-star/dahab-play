@@ -591,3 +591,32 @@ test("owner 2113 importer accepts a verified game page under /games", async () =
     globalThis.fetch = originalFetch;
   }
 });
+
+test("F-Droid search proxy returns display-only cards with official package links", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = "";
+  globalThis.fetch = async input => {
+    requestedUrl = String(input);
+    return new Response(JSON.stringify({
+      apps: [
+        { packageName: "org.example.chess", name: "Chess", summary: "Open chess game", category: "Games", icon: "/repo/icons-640/org.example.chess.png" },
+        { packageName: "not a package", name: "Invalid result" }
+      ]
+    }), { headers: { "content-type": "application/json" } });
+  };
+  try {
+    const response = await worker.fetch(request("/api/fdroid/search?q=chess"), {});
+    assert.equal(response.status, 200);
+    assert.match(requestedUrl, /^https:\/\/search\.f-droid\.org\/api\/search_apps\?q=chess$/);
+    const body = await response.json();
+    assert.equal(body.apps.length, 1);
+    assert.equal(body.apps[0].name, "Chess");
+    assert.equal(body.apps[0].category, "ألعاب");
+    assert.equal(body.apps[0].source_url, "https://f-droid.org/packages/org.example.chess/");
+    assert.equal(body.apps[0].source_kind, "fdroid");
+    assert.equal(body.apps[0].download_url, undefined);
+    assert.equal(body.apps[0].icon_url, "https://f-droid.org/repo/icons-640/org.example.chess.png");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
