@@ -470,13 +470,13 @@ async function run2113Automation(env, force = false) {
     const gameEntries = eligible.filter(isGameEntry);
     const otherEntries = eligible.filter(item => item.package !== "org.telegram.messenger.web" && !isGameEntry(item));
     const orderedEntries = [...telegramEntries, ...gameEntries, ...otherEntries];
-    let gameRemaining = 85;
+    let gameRemaining = 100;
     if (gameEntries.length) {
       const placeholders = gameEntries.map(() => "?").join(",");
       const gameCountRow = await db.prepare(
         "SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113' AND package_name IN (" + placeholders + ")"
       ).bind(...gameEntries.map(item => item.package)).first();
-      gameRemaining = Math.max(0, 85 - Number(gameCountRow?.total || 0));
+      gameRemaining = Math.max(0, 100 - Number(gameCountRow?.total || 0));
     }
     const countRow = await db.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
     let remaining = Math.max(0, 150 - Number(countRow?.total || 0));
