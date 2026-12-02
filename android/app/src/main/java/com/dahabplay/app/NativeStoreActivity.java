@@ -14,6 +14,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
@@ -32,9 +34,11 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.DataOutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -55,6 +59,9 @@ public class NativeStoreActivity extends Activity {
     private String adminStatus = "pending_review";
     private String adminSection = "apps";
     private String adminUpdateStatus = "pending_review";
+    private static final int REQUEST_UPDATE_APK = 7001;
+    private String pendingUpdateAppId = "";
+    private String pendingUpdateVersion = "";
     private LinearLayout root;
     private LinearLayout body;
     private ProgressBar progress;
@@ -132,6 +139,13 @@ public class NativeStoreActivity extends Activity {
             }
             loadCatalog();
         });
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_UPDATE_APK && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            uploadDeveloperUpdate(data.getData(), pendingUpdateAppId, pendingUpdateVersion);
+        }
     }
 
     private void loadCatalog() {
@@ -417,9 +431,117 @@ public class NativeStoreActivity extends Activity {
                 card.addView(label(app.optString("name","تطبيق بدون اسم"),17,TEXT,true));
                 card.addView(label("الإصدار: "+app.optString("version","—"),13,GOLD,false), spacedSmall());
                 card.addView(label("الحالة: "+statusLabel,13,MUTED,false), spacedSmall());
+                if ("approved".equals(status)) {
+                    card.addView(actionButton("رفع تحديث APK",true,v -> chooseDeveloperUpdate(app.optString("id",""))),spaced());
+                }
                 body.addView(card,spaced());
             }
         });
+    }
+
+    private void chooseDeveloperUpdate(String appId) {
+        if (!isDeveloper || appId == null || appId.isEmpty()) return;
+        EditText version = field("رقم الإصدار الجديد");
+        new AlertDialog.Builder(this).setTitle("رفع تحديث التطبيق").setMessage("أدخل رقم الإصدار الجديد، ثم اختر ملف APK.")
+            .setView(version).setPositiveButton("اختيار ملف APK",(dialog,which)->{
+                String value=version.getText().toString().trim();
+                if(value.isEmpty()){Toast.makeText(this,"أدخل رقم الإصدار أولاً.",Toast.LENGTH_LONG).show();return;}
+                pendingUpdateAppId=appId;
+                pendingUpdateVersion=value;
+                Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                picker.addCategory(Intent.CATEGORY_OPENABLE);
+                picker.setType("application/vnd.android.package-archive");
+                picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try{startActivityForResult(picker,REQUEST_UPDATE_APK);}
+                catch(Exception e){Toast.makeText(this,"تعذر فتح مدير الملفات.",Toast.LENGTH_LONG).show();}
+            }).setNegativeButton("إلغاء",null).show();
+    }
+
+    private String getDisplayName(Uri uri) {
+        Cursor cursor=null;
+        try {
+            cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
+            if(cursor!=null && cursor.moveToFirst()){
+                int index=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if(index>=0)return cursor.getString(index);
+            }
+        } catch(Exception ignored) {
+        } finally { if(cursor!=null)cursor.close(); }
+        return "update.apk";
+    }
+
+    private void uploadDeveloperUpdate(Uri uri,String appId,String version) {
+        if(!isDeveloper || appId==null || appId.isEmpty() || version==null || version.trim().isEmpty()) return;
+        setBusy(true);
+        io.execute(()->{
+            HttpURLConnection connection=null;
+            String failure=null;
+            JSONObject result=new JSONObject();
+            try {
+                String fileName=getDisplayName(uri);
+                if(!fileName.toLowerCase().endsWith(".apk")) throw new IllegalArgumentException("اختر ملفاً بامتداد APK.");
+                String boundary="----DahabPlay"+UUID.randomUUID().toString().replace("-","");
+                URL url=new URL(BASE+"/api/developer/apps/"+appId+"/updates");
+                connection=(HttpURLConnection)url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(120000);
+                connection.setDoOutput(true);
+                connection.setChunkedStreamingMode(64*1024);
+                connection.setRequestProperty("Accept","application/json");
+                connection.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);
+                if(!sessionCookie.isEmpty())connection.setRequestProperty("Cookie",sessionCookie);
+                try(DataOutputStream out=new DataOutputStream(connection.getOutputStream())){
+                    writeMultipartField(out,boundary,"version",version);
+                    out.writeBytes("--"+boundary+"\r\n");
+                    out.writeBytes("Content-Disposition: form-data; name=\"apk\"; filename=\""+fileName.replace("\"","")+"\"\r\n");
+                    out.writeBytes("Content-Type: application/vnd.android.package-archive\r\n\r\n");
+                    InputStream input=getContentResolver().openInputStream(uri);
+                    if(input==null)throw new IllegalArgumentException("تعذر قراءة ملف APK.");
+                    try(InputStream in=input){
+                        byte[] buffer=new byte[8192];int count;long total=0;
+                        while((count=in.read(buffer))!=-1){
+                            total+=count;
+                            if(total>100L*1024L*1024L)throw new IllegalArgumentException("حجم APK يتجاوز 100 ميغابايت.");
+                            out.write(buffer,0,count);
+                        }
+                    }
+                    out.writeBytes("\r\n--"+boundary+"--\r\n");
+                    out.flush();
+                }
+                String setCookie=connection.getHeaderField("Set-Cookie");
+                if(setCookie!=null && setCookie.contains("=")){
+                    sessionCookie=setCookie.split(";",2)[0];
+                    getSharedPreferences("dahab_native",MODE_PRIVATE).edit().putString("session",sessionCookie).apply();
+                }
+                int status=connection.getResponseCode();
+                InputStream stream=status>=400?connection.getErrorStream():connection.getInputStream();
+                if(stream!=null){
+                    BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));
+                    StringBuilder responseText=new StringBuilder();String line;
+                    while((line=reader.readLine())!=null)responseText.append(line);
+                    reader.close();
+                    result=new JSONObject(responseText.toString());
+                }
+                if(status>=400)failure=result.optString("message","تعذر رفع التحديث.");
+            }catch(IllegalArgumentException e){failure=e.getMessage();}
+            catch(Exception e){failure="تعذر رفع ملف التحديث. تحقق من الاتصال وحاول مجدداً.";}
+            finally{if(connection!=null)connection.disconnect();}
+            final JSONObject response=result;final String error=failure;
+            runOnUiThread(()->{
+                setBusy(false);
+                if(error!=null)Toast.makeText(this,error,Toast.LENGTH_LONG).show();
+                else Toast.makeText(this,response.optString("message","تم إرسال التحديث للمراجعة."),Toast.LENGTH_LONG).show();
+                renderDeveloper();
+            });
+        });
+    }
+
+    private void writeMultipartField(DataOutputStream out,String boundary,String name,String value) throws Exception {
+        out.writeBytes("--"+boundary+"\r\n");
+        out.writeBytes("Content-Disposition: form-data; name=\""+name+"\"\r\n\r\n");
+        out.write(value.getBytes("UTF-8"));
+        out.writeBytes("\r\n");
     }
 
     private void renderAdmin() {
