@@ -830,3 +830,11 @@ body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-
     font-size:10px!important;
   }
 }
+
+
+/* Navigation visibility and menu reliability */
+#menu-toggle{display:inline-flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:31!important;flex:0 0 42px!important;min-width:42px!important;min-height:42px!important;cursor:pointer!important}
+#menu-backdrop[hidden]{display:none!important}
+#menu-backdrop:not([hidden]){display:block!important;visibility:visible!important;opacity:1!important}
+#store-menu{display:flex!important;visibility:visible!important;flex-direction:column!important;gap:7px!important}
+#settings-panel{scroll-margin-top:16px}
