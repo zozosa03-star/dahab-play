@@ -1,12 +1,13 @@
 import { AwsClient } from "aws4fetch";
 
-const json = (data, status = 200) => new Response(JSON.stringify(data), {
+const json = (data, status = 200, extraHeaders = {}) => new Response(JSON.stringify(data), {
   status,
   headers: {
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type,authorization"
+    "access-control-allow-headers": "content-type,authorization",
+    ...extraHeaders
   }
 });
 
@@ -70,24 +71,36 @@ async function authRoute(request, env, url) {
   if (!env.DB) return json({ error: "database_unavailable", message: "قاعدة البيانات غير جاهزة." }, 503);
   if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
   if (url.pathname === "/api/auth/session" && request.method === "GET") {
-    const user = await currentUser(request, env);
-    if (!user) return json({ user: null });
-    // Sliding 90-day session: renew only after validating the existing session.
     const token = cookieValue(request, SESSION_COOKIE);
+    if (!token || token.length > 200) return json({ user: null }, 200, { "cache-control": "no-store" });
+    let user;
     try {
+      const tokenHash = await sha256(token);
+      user = await env.DB.prepare(
+        "SELECT u.uid,u.display_name,u.role,u.status FROM auth_sessions s JOIN users u ON u.uid=s.uid WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND u.status='active' LIMIT 1"
+      ).bind(tokenHash).first();
+      if (!user) return json({ user: null }, 200, { "cache-control": "no-store" });
+      // Sliding 90-day session: renew only after validating the existing session.
       await env.DB.prepare("UPDATE auth_sessions SET expires_at=datetime('now', '+90 days') WHERE token_hash=?")
-        .bind(await sha256(token)).run();
+        .bind(tokenHash).run();
     } catch {
-      return json({ user: null });
+      return json({ error: "session_check_failed", message: "تعذر التحقق من الجلسة بسبب اتصال قاعدة البيانات؛ لم يتم إنهاء الجلسة." }, 503, { "cache-control": "no-store" });
     }
     return new Response(JSON.stringify({ user: { uid: user.uid, display_name: user.display_name, role: user.role } }), {
-      headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie(token) }
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "set-cookie": sessionCookie(token) }
     });
   }
   if (url.pathname === "/api/auth/logout" && request.method === "POST") {
     const token = cookieValue(request, SESSION_COOKIE);
     if (token) {
-      try { await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await sha256(token)).run(); } catch {}
+      try {
+        const tokenHash = await sha256(token);
+        const user = await env.DB.prepare("SELECT uid,role FROM auth_sessions s JOIN users u ON u.uid=s.uid WHERE s.token_hash=? LIMIT 1").bind(tokenHash).first();
+        await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(tokenHash).run();
+        if (user?.role === "owner") {
+          try { await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),user.uid,"owner_logout","security",user.uid,"{}").run(); } catch {}
+        }
+      } catch {}
     }
     return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie("", 0) } });
   }
@@ -214,6 +227,9 @@ async function authRoute(request, env, url) {
     }
     const token = await createSession(uid, env);
     const user = await env.DB.prepare("SELECT uid,display_name,role FROM users WHERE uid=?").bind(uid).first();
+    if (user?.role === "owner") {
+      try { await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_login","security",uid,"{}").run(); } catch {}
+    }
     return new Response(JSON.stringify({ ok: true, user }), { status: url.pathname.endsWith("register") ? 201 : 200, headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie(token) } });
   } catch (error) {
     if (String(error?.message || "").includes("UNIQUE")) return json({ error: "email_exists", message: "هذا البريد مسجّل من قبل." }, 409);
@@ -1014,6 +1030,48 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/security" && request.method === "GET") {
+        try {
+          const token = cookieValue(request, SESSION_COOKIE);
+          const currentHash = token ? await sha256(token) : "";
+          const [sessions, events] = await Promise.all([
+            env.DB.prepare("SELECT s.id,s.created_at,s.expires_at,CASE WHEN s.token_hash=? THEN 1 ELSE 0 END AS is_current FROM auth_sessions s WHERE s.uid=? AND s.expires_at>CURRENT_TIMESTAMP ORDER BY s.created_at DESC LIMIT 25").bind(currentHash,uid).all(),
+            env.DB.prepare("SELECT l.id,l.action,l.target_type,l.target_id,l.details_json,l.created_at,u.display_name FROM audit_log l LEFT JOIN users u ON u.uid=l.actor_uid ORDER BY l.created_at DESC LIMIT 50").all()
+          ]);
+          return json({ sessions: sessions.results || [], events: events.results || [] }, 200, { "cache-control": "no-store" });
+        } catch {
+          return json({ error: "security_data_unavailable", message: "تعذر تحميل بيانات الحماية حالياً." }, 503);
+        }
+      }
+
+      if (url.pathname === "/api/owner/security/sessions/revoke-others" && request.method === "POST") {
+        try {
+          const token = cookieValue(request, SESSION_COOKIE);
+          if (!token) return json({ error: "session_missing" }, 401);
+          const currentHash = await sha256(token);
+          const result = await env.DB.prepare("DELETE FROM auth_sessions WHERE uid=? AND token_hash<>?").bind(uid,currentHash).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_revoked_other_sessions","security",uid,JSON.stringify({ revoked: Number(result.meta?.changes || 0) })).run();
+          return json({ ok: true, revoked: Number(result.meta?.changes || 0), message: "تم إنهاء الجلسات الأخرى مع إبقاء هذا الجهاز متصلاً." });
+        } catch {
+          return json({ error: "session_revoke_failed", message: "تعذر إنهاء الجلسات الأخرى." }, 500);
+        }
+      }
+
+      const revokeSession = url.pathname.match(/^\/api\/owner\/security\/sessions\/([0-9a-f-]{36})\/revoke$/i);
+      if (revokeSession && request.method === "POST") {
+        try {
+          const target = await env.DB.prepare("SELECT id,token_hash FROM auth_sessions WHERE id=? AND uid=? LIMIT 1").bind(revokeSession[1],uid).first();
+          if (!target) return json({ error: "session_not_found" }, 404);
+          const token = cookieValue(request, SESSION_COOKIE);
+          if (token && target.token_hash === await sha256(token)) return json({ error: "cannot_revoke_current_session", message: "لا يمكن إنهاء الجلسة الحالية من هنا." }, 409);
+          await env.DB.prepare("DELETE FROM auth_sessions WHERE id=? AND uid=?").bind(revokeSession[1],uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_revoked_session","security",revokeSession[1],"{}").run();
+          return json({ ok: true, message: "تم إنهاء الجلسة المحددة." });
+        } catch {
+          return json({ error: "session_revoke_failed", message: "تعذر إنهاء الجلسة المحددة." }, 500);
+        }
+      }
 
       if (url.pathname === "/api/owner/messages" && request.method === "GET") {
         try {
