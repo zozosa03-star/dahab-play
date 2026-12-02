@@ -338,6 +338,78 @@ function metaDescription(html) {
   return "";
 }
 
+
+const ALLOWED_2113_LICENSE = /^(Apache-2\.0|MIT|GPL-[0-9.]+(?:-only|-or-later)?|AGPL-[0-9.]+(?:-only|-or-later)?|LGPL-[0-9.]+(?:-only|-or-later)?|MPL-2\.0|BSD-[0-9]-Clause|ISC|Unlicense|CC0-1\.0|EPL-[0-9.]+|Artistic-2\.0)$/i;
+function isEligible2113Entry(app) {
+  let page;
+  try { page = new URL(String(app?.page || "")); } catch { return false; }
+  const signers = Array.isArray(app?.signers) ? app.signers : [];
+  return !!app && typeof app.package === "string" && PACKAGE_NAME.test(app.package) &&
+    typeof app.name === "string" && typeof app.version === "string" &&
+    ALLOWED_2113_LICENSE.test(String(app.license || "")) &&
+    (app.trackers == null || (Array.isArray(app.trackers) && app.trackers.length === 0)) &&
+    (app.antiFeatures == null || (Array.isArray(app.antiFeatures) && app.antiFeatures.length === 0)) &&
+    signers.length > 0 && signers.every(value => /^[a-f0-9]{64}$/i.test(String(value))) &&
+    /^[a-f0-9]{64}$/i.test(String(app.sha256 || "")) &&
+    Number.isSafeInteger(Number(app.size)) && Number(app.size) >= 4 && Number(app.size) <= MAX_APK_BYTES &&
+    page.protocol === "https:" && page.hostname === "h5.2113.net" &&
+    /^\/apps\/[a-z0-9-]+\.html$/i.test(page.pathname);
+}
+async function ensureAutomationTables(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS owner_automation (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0, batch_size INTEGER NOT NULL DEFAULT 5, lock_until TEXT, last_run_at TEXT, last_status TEXT, last_summary TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.DB.prepare("INSERT OR IGNORE INTO owner_automation (id,enabled,batch_size) VALUES (1,0,5)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS automation_runs (id TEXT PRIMARY KEY, status TEXT NOT NULL, imported INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, summary TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+}
+async function run2113Automation(env, force = false) {
+  const db = env.DB;
+  await ensureAutomationTables(env);
+  const settings = await db.prepare("SELECT enabled,batch_size FROM owner_automation WHERE id=1").first();
+  if (!force && !Number(settings?.enabled)) return { skipped: true, message: "السحب التلقائي متوقف." };
+  const lock = await db.prepare("UPDATE owner_automation SET lock_until=datetime('now','+20 minutes') WHERE id=1 AND (lock_until IS NULL OR lock_until<CURRENT_TIMESTAMP)").run();
+  if (!Number(lock.meta?.changes || 0)) return { skipped: true, message: "توجد عملية سحب قيد التنفيذ." };
+  const runId = crypto.randomUUID();
+  let imported = 0, skipped = 0, failed = 0, status = "success";
+  const notes = [];
+  try {
+    const owner = await db.prepare("SELECT uid FROM users WHERE role='owner' AND status='active' LIMIT 1").first();
+    if (!owner?.uid) throw new Error("owner_account_unavailable");
+    const response = await fetch("https://raw.githubusercontent.com/2113apps/verified-android-apps/main/apps.json", { headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error("catalog_unavailable");
+    const catalog = await response.json();
+    const eligible = (Array.isArray(catalog?.apps) ? catalog.apps : []).filter(isEligible2113Entry);
+    const countRow = await db.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
+    let remaining = Math.max(0, 150 - Number(countRow?.total || 0));
+    const limit = Math.min(remaining, Math.max(1, Math.min(5, Number(settings?.batch_size || 5))));
+    for (const item of eligible) {
+      if (imported + skipped + failed >= limit || remaining <= 0) break;
+      const exists = await db.prepare("SELECT id FROM apps WHERE package_name=? LIMIT 1").bind(item.package).first();
+      if (exists) { skipped++; continue; }
+      const result = await import2113App(new Request("https://internal.dahab-play/api/owner/apps/import-2113", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ package_name: item.package })
+      }), env, owner.uid);
+      let data = {};
+      try { data = await result.json(); } catch {}
+      if (result.status === 201 && data.ok) { imported++; remaining--; notes.push("نُشر: " + cleanText(item.name, 80)); }
+      else if (result.status === 409 && data.error === "app_already_exists") { skipped++; }
+      else { failed++; notes.push("تعذّر: " + cleanText(item.package, 160) + " (" + cleanText(data.error || "import_failed", 80) + ")"); }
+    }
+    if (failed) status = imported || skipped ? "partial" : "failed";
+    if (remaining <= 0) notes.push("اكتمل الحد المتفق عليه: 150 تطبيقاً.");
+  } catch (error) {
+    status = "failed";
+    notes.push(cleanText(error?.message || "automation_failed", 180));
+  } finally {
+    const summary = "نجح " + imported + "، موجود مسبقاً " + skipped + "، تعذّر " + failed + (notes.length ? " — " + notes.join(" | ") : "");
+    try {
+      await db.prepare("UPDATE owner_automation SET lock_until=NULL,last_run_at=CURRENT_TIMESTAMP,last_status=?,last_summary=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(status, summary).run();
+      await db.prepare("INSERT INTO automation_runs (id,status,imported,skipped,failed,summary) VALUES (?,?,?,?,?,?)").bind(runId,status,imported,skipped,failed,summary).run();
+      const owner = await db.prepare("SELECT uid FROM users WHERE role='owner' AND status='active' LIMIT 1").first();
+      if (owner?.uid) await db.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),owner.uid,"automatic_2113_import","automation",runId,JSON.stringify({status,imported,skipped,failed})).run();
+    } catch {}
+  }
+  return { ok: status !== "failed", status, imported, skipped, failed, summary: notes.join(" | ") };
+}
+
 async function import2113App(request, env, uid) {
   const storage = getAppFiles(env);
   if (!storage?.put || !storage?.delete) {
@@ -373,6 +445,7 @@ async function import2113App(request, env, uid) {
   }
   const app = (Array.isArray(catalog?.apps) ? catalog.apps : []).find(item => item?.package === packageName);
   if (!app) return json({ error: "app_not_found", message: "لم نجد هذه الحزمة ضمن قائمة 2113 Apps." }, 404);
+  if (!isEligible2113Entry(app)) return json({ error: "app_not_eligible", message: "التطبيق لا يطابق شروط الترخيص والتوقيع وعدم المتتبعات أو سلامة بيانات المصدر." }, 422);
 
   const expectedHash = String(app.sha256 || "").toLowerCase();
   const signerHashes = Array.isArray(app.signers) ? app.signers.map(value => String(value).toLowerCase()) : [];
@@ -1041,6 +1114,33 @@ export default {
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
 
+      if (url.pathname === "/api/owner/automation" && request.method === "GET") {
+        try {
+          await ensureAutomationTables(env);
+          const [settings,runs]=await Promise.all([
+            env.DB.prepare("SELECT enabled,batch_size,last_run_at,last_status,last_summary,updated_at FROM owner_automation WHERE id=1").first(),
+            env.DB.prepare("SELECT id,status,imported,skipped,failed,summary,created_at FROM automation_runs ORDER BY created_at DESC LIMIT 10").all()
+          ]);
+          return json({settings:settings||{enabled:0,batch_size:5},runs:runs.results||[]},200);
+        } catch { return json({error:"automation_unavailable",message:"تعذر تحميل إعدادات النشر التلقائي."},503); }
+      }
+      if (url.pathname === "/api/owner/automation" && request.method === "POST") {
+        let body; try { body=await request.json(); } catch { return json({error:"invalid_json"},400); }
+        if (body?.action === "toggle" && typeof body.enabled === "boolean") {
+          try {
+            await ensureAutomationTables(env);
+            await env.DB.prepare("UPDATE owner_automation SET enabled=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(body.enabled?1:0).run();
+            await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,body.enabled?"automation_enabled":"automation_disabled","automation","2113",JSON.stringify({enabled:body.enabled})).run();
+            return json({ok:true,enabled:body.enabled,message:body.enabled?"تم تشغيل السحب التلقائي؛ سيعمل مرة كل ساعة بحد أقصى 5 تطبيقات في الدورة.":"تم إيقاف السحب التلقائي."});
+          } catch { return json({error:"automation_save_failed",message:"تعذر حفظ إعداد التشغيل التلقائي."},500); }
+        }
+        if (body?.action === "run") {
+          const result=await run2113Automation(env,true);
+          return json(result,result.status==="failed"?502:200);
+        }
+        return json({error:"invalid_action"},400);
+      }
+
       if (url.pathname === "/api/owner/security" && request.method === "GET") {
         try {
           const token = cookieValue(request, SESSION_COOKIE);
@@ -1141,20 +1241,7 @@ export default {
           const response = await fetch("https://raw.githubusercontent.com/2113apps/verified-android-apps/main/apps.json", { headers: { accept: "application/json" } });
           if (!response.ok) throw new Error("catalog_unavailable");
           const catalog = await response.json();
-          const allowedLicense = /^(Apache-2\.0|MIT|GPL-[0-9.]+(?:-only|-or-later)?|AGPL-[0-9.]+(?:-only|-or-later)?|LGPL-[0-9.]+(?:-only|-or-later)?|MPL-2\.0|BSD-[0-9]-Clause|ISC|Unlicense|CC0-1\.0|EPL-[0-9.]+|Artistic-2\.0)$/i;
-          const apps = (Array.isArray(catalog?.apps) ? catalog.apps : []).filter(app => {
-            let page;
-            try { page = new URL(String(app?.page || "")); } catch { return false; }
-            return app && typeof app.package === "string" && PACKAGE_NAME.test(app.package) &&
-              typeof app.name === "string" && typeof app.version === "string" &&
-              allowedLicense.test(String(app.license || "")) &&
-              Array.isArray(app.trackers) && app.trackers.length === 0 &&
-              Array.isArray(app.antiFeatures) && app.antiFeatures.length === 0 &&
-              Array.isArray(app.signers) && app.signers.length > 0 &&
-              Number.isSafeInteger(Number(app.size)) && Number(app.size) >= 4 && Number(app.size) <= MAX_APK_BYTES &&
-              page.protocol === "https:" && page.hostname === "h5.2113.net" &&
-              /^\/apps\/[a-z0-9-]+\.html$/i.test(page.pathname);
-          }).map(app => ({
+          const apps = (Array.isArray(catalog?.apps) ? catalog.apps : []).filter(isEligible2113Entry).map(app => ({
             name: cleanText(app.name, 80), package_name: app.package,
             version: cleanText(app.version, 40), license: cleanText(app.license, 80),
             category: cleanText(app.category, 80), size: Number(app.size),
@@ -1391,5 +1478,8 @@ export default {
 
     if (!env.ASSETS) return json({ error: "assets_binding_missing" }, 500);
     return env.ASSETS.fetch(request);
+  },
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(run2113Automation(env, false));
   }
 };

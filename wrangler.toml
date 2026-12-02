@@ -28,3 +28,6 @@ TIGRIS_ENDPOINT = "https://t3.storage.dev"
 
 [previews.ai]
 binding = "AI"
+
+[triggers]
+crons = ["0 * * * *"]
