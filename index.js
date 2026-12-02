@@ -384,7 +384,7 @@ function isEligible2113Entry(app) {
     /^[a-f0-9]{64}$/i.test(String(app.sha256 || "")) &&
     Number.isSafeInteger(Number(app.size)) && Number(app.size) >= 4 && Number(app.size) <= MAX_APK_BYTES &&
     page.protocol === "https:" && page.hostname === "h5.2113.net" &&
-    /^\/apps\/[a-z0-9-]+\.html$/i.test(page.pathname);
+    /^\/(?:apps|games)\/[a-z0-9-]+\.html$/i.test(page.pathname);
 }
 async function ensureAppSourceColumns(env) {
   const db = env.DB;
@@ -584,7 +584,7 @@ async function backfillMissing2113Icons(env, limit = 10) {
   let rows = [];
   try {
     const result = await env.DB.prepare(
-      "SELECT id,package_name,source_url FROM apps WHERE source_kind='2113' AND (icon_url IS NULL OR icon_url='') AND source_url LIKE 'https://h5.2113.net/apps/%' AND (icon_checked_at IS NULL OR icon_checked_at < datetime('now','-1 day')) ORDER BY created_at LIMIT ?"
+      "SELECT id,package_name,source_url FROM apps WHERE source_kind='2113' AND (icon_url IS NULL OR icon_url='') AND (source_url LIKE 'https://h5.2113.net/apps/%' OR source_url LIKE 'https://h5.2113.net/games/%') AND (icon_checked_at IS NULL OR icon_checked_at < datetime('now','-1 day')) ORDER BY created_at LIMIT ?"
     ).bind(limit).all();
     rows = result.results || [];
   } catch { return; }
@@ -593,7 +593,7 @@ async function backfillMissing2113Icons(env, limit = 10) {
     try {
       if (!PACKAGE_NAME.test(String(app.package_name || ""))) continue;
       const pageUrl = new URL(String(app.source_url || ""));
-      if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !pageUrl.pathname.startsWith("/apps/")) continue;
+      if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !/^\/(?:apps|games)\/[a-z0-9-]+\.html$/i.test(pageUrl.pathname)) continue;
       const response = await fetch(pageUrl.toString(), { headers: { accept: "text/html" } });
       if (!response.ok || new URL(response.url || pageUrl.toString()).hostname !== "h5.2113.net") continue;
       const pageHtml = await response.text();
@@ -667,7 +667,7 @@ async function import2113App(request, env, uid) {
 
   let pageUrl;
   try { pageUrl = new URL(String(app.page || "")); } catch { return json({ error: "invalid_source_page" }, 422); }
-  if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !pageUrl.pathname.startsWith("/apps/")) {
+  if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !/^\/(?:apps|games)\/[a-z0-9-]+\.html$/i.test(pageUrl.pathname)) {
     return json({ error: "invalid_source_page", message: "رابط صفحة المصدر غير موثوق." }, 422);
   }
   const existing = await env.DB.prepare(
