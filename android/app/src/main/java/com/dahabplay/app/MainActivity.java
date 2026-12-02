@@ -262,9 +262,7 @@ public class MainActivity extends Activity {
             File audio = new File(context.getFilesDir(), "adhan_audio");
             boolean deleted = !audio.exists() || audio.delete();
             if (activity.webView != null) activity.webView.post(() -> activity.webView.evaluateJavascript(
-                deleted
-                    ? "window.onNativeAdhanAudioCleared && window.onNativeAdhanAudioCleared()"
-                    : "window.onNativeAdhanAudioCleared && window.onNativeAdhanAudioCleared()",
+                "window.onNativeAdhanAudioCleared && window.onNativeAdhanAudioCleared(" + deleted + ")",
                 null));
         }
 
