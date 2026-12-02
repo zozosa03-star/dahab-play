@@ -1092,7 +1092,8 @@ export default {
             category: cleanText(app.category, 80), size: Number(app.size),
             source: cleanText(app.source, 32), signed_by: cleanText(app.signedBy, 32)
           }));
-          return json({ apps, count: apps.length, policy: "open-source-license-no-trackers-no-antifeatures" });
+          const imported = await env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
+          return json({ apps, count: apps.length, imported_count: Number(imported?.total || 0), target_count: 150, policy: "open-source-license-no-trackers-no-antifeatures" });
         } catch {
           return json({ error: "catalog_unavailable", message: "تعذر تحميل قائمة التطبيقات المطابقة لشروط النشر التلقائي." }, 502);
         }
