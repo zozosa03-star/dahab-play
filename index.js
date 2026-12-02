@@ -367,7 +367,8 @@ async function ensureAppSourceColumns(env) {
     ["source_url", "TEXT"],
     ["source_kind", "TEXT"],
     ["source_label", "TEXT"],
-    ["license", "TEXT"]
+    ["license", "TEXT"],
+    ["icon_checked_at", "TEXT"]
   ]) {
     if (columns.has(name)) continue;
     try {
@@ -480,12 +481,32 @@ async function backfill2113ArabicMetadata(env, limit = 25) {
   }
 }
 
-async function backfillMissing2113Icons(env, limit = 5) {
+function extract2113IconUrl(pageHtml, packageName) {
+  const normalized = String(pageHtml || "")
+    .replace(/\\u002f/gi, "/")
+    .replace(/\\\//g, "/")
+    .replace(/&amp;/gi, "&");
+  const candidates = normalized.match(/(?:https?:)?\/\/h5-cdn\.2113\.net\/media\/[^"'\s<>]+/gi) || [];
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate.startsWith("//") ? "https:" + candidate : candidate);
+      const expectedPath = "/media/" + packageName + "/";
+      if (url.protocol !== "https:" || url.hostname !== "h5-cdn.2113.net" ||
+          !url.pathname.startsWith(expectedPath) ||
+          !/\.(?:webp|png|jpe?g)$/i.test(url.pathname)) continue;
+      return url.toString();
+    } catch {}
+  }
+  return null;
+}
+
+async function backfillMissing2113Icons(env, limit = 10) {
   if (!env.DB) return;
+  await ensureAppSourceColumns(env);
   let rows = [];
   try {
     const result = await env.DB.prepare(
-      "SELECT id,package_name,source_url FROM apps WHERE source_kind='2113' AND (icon_url IS NULL OR icon_url='') AND source_url LIKE 'https://h5.2113.net/apps/%' ORDER BY created_at LIMIT ?"
+      "SELECT id,package_name,source_url FROM apps WHERE source_kind='2113' AND (icon_url IS NULL OR icon_url='') AND source_url LIKE 'https://h5.2113.net/apps/%' AND (icon_checked_at IS NULL OR icon_checked_at < datetime('now','-1 day')) ORDER BY created_at LIMIT ?"
     ).bind(limit).all();
     rows = result.results || [];
   } catch { return; }
@@ -499,11 +520,16 @@ async function backfillMissing2113Icons(env, limit = 5) {
       if (!response.ok || new URL(response.url || pageUrl.toString()).hostname !== "h5.2113.net") continue;
       const pageHtml = await response.text();
       if (pageHtml.length > 2_000_000) continue;
-      const escapedPackage = String(app.package_name).replace(/\./g, "\\.");
-      const match = pageHtml.match(new RegExp("https://h5-cdn\\.2113\\.net/media/" + escapedPackage + "/icon-192-[a-f0-9]+\\.webp", "i"));
-      if (!match) continue;
-      await env.DB.prepare("UPDATE apps SET icon_url=? WHERE id=? AND (icon_url IS NULL OR icon_url='')").bind(match[0], app.id).run();
-    } catch {}
+      const iconUrl = extract2113IconUrl(pageHtml, String(app.package_name));
+      if (iconUrl) {
+        await env.DB.prepare("UPDATE apps SET icon_url=? WHERE id=? AND (icon_url IS NULL OR icon_url='')").bind(iconUrl, app.id).run();
+      }
+    } catch {
+    } finally {
+      try {
+        await env.DB.prepare("UPDATE apps SET icon_checked_at=CURRENT_TIMESTAMP WHERE id=?").bind(app.id).run();
+      } catch {}
+    }
   }
 }
 
