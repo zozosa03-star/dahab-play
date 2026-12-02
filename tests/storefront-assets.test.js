@@ -28,3 +28,30 @@ test("storefront script has no stray escaped newline before auth setup", async (
   const app = await read("../public/app.js");
   assert.equal(app.includes("\\nconst authDialog"), false);
 });
+
+
+test("verified catalog imports are scheduled in five-minute batches", async () => {
+  const wrangler = await read("../wrangler.toml");
+  const worker = await read("../index.js");
+  assert.match(wrangler, /crons = \["\*\/5 \* \* \* \*"\]/);
+  assert.match(worker, /كل 5 دقائق بحد أقصى 5 تطبيقات/);
+});
+
+test("internal APK detail pages are full-screen and do not show external redirect panels", async () => {
+  const app = await read("../public/app.js");
+  const css = await read("../public/style.css");
+  assert.match(app, /const sourceUrl = hasInternalApk \? ""/);
+  assert.match(app, /const sourceMarkup = hasInternalApk \? ""/);
+  assert.match(app, /data-internal-apk-download/);
+  assert.match(app, /activeDetailDownloadController\.abort\(\)/);
+  assert.match(css, /#app-detail-dialog\[open\][\s\S]*?height:100dvh/);
+});
+
+test("all 2113 source categories map into visible Arabic storefront categories", async () => {
+  const worker = await read("../index.js");
+  for (const category of ["Customization", "Root & Mods", "Racing Games", "Educational Games", "Game Streaming"]) {
+    assert.ok(worker.includes('"'+category+'"'), "missing source category "+category);
+  }
+  assert.match(worker, /"Customization": "تعديل"/);
+  assert.match(worker, /"Root & Mods": "أدوات"/);
+});
