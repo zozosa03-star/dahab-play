@@ -514,6 +514,11 @@ async function import2113App(request, env, uid) {
     return json({ error: "source_page_unavailable", message: "تعذر قراءة صفحة التطبيق على 2113." }, 502);
   }
 
+  // 2113 publishes app artwork on its dedicated CDN; only accept the icon for this exact package.
+  const iconPackagePath = packageName.replace(/\./g, "\\.");
+  const iconUrlMatch = pageHtml.match(new RegExp("https://h5-cdn\\.2113\\.net/media/" + iconPackagePath + "/icon-192-[a-f0-9]+\\.webp", "i"));
+  const iconUrl = iconUrlMatch ? iconUrlMatch[0] : null;
+
   const downloadMatch = pageHtml.match(/\bhref\s*=\s*(["'])(https:\/\/h5-dl\.2113\.net\/[^"']+\.apk(?:\?[^"']*)?)\1/i);
   if (!downloadMatch) {
     return json({ error: "direct_apk_missing", message: "صفحة 2113 لا تعرض رابط APK مباشر لهذا التطبيق." }, 422);
@@ -576,9 +581,9 @@ async function import2113App(request, env, uid) {
       }
     });
     await env.DB.prepare(
-      "INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,source_url,source_kind,source_label,license,status) VALUES (?,?,?,?,?,?,?,?,?,'2113',?,?, 'approved')"
+      "INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,source_url,icon_url,source_kind,source_label,license,status) VALUES (?,?,?,?,?,?,?,?,?,?,'2113',?,?, 'approved')"
     ).bind(id, uid, name, description, category, version, packageName, objectKey,
-      pageUrl.toString(), sourceLabel, license).run();
+      pageUrl.toString(), iconUrl, sourceLabel, license).run();
     try {
       await env.DB.prepare(
         "INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)"
