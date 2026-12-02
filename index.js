@@ -1559,7 +1559,9 @@ export default {
         const maxRedemptions = Math.max(0, Math.min(1000000, Math.floor(Number(body?.max_redemptions) || 0)));
         const startsAt = cleanText(body?.starts_at, 40) || null;
         const endsAt = cleanText(body?.ends_at, 40) || null;
+        const datePattern = /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/;
         if (!/^[0-9a-f-]{36}$/i.test(appId) || title.length < 2 || !Number.isInteger(points) || points < 1 || points > 1000000) return json({ error: "invalid_reward_offer", message: "اختر تطبيقاً واكتب عنوان العرض وعدداً صحيحاً للنقاط أكبر من صفر." }, 400);
+        if ((startsAt && !datePattern.test(startsAt)) || (endsAt && !datePattern.test(endsAt)) || (startsAt && endsAt && startsAt >= endsAt)) return json({ error: "invalid_reward_dates", message: "استخدم صيغة التاريخ YYYY-MM-DD HH:MM:SS وتأكد أن النهاية بعد البداية." }, 400);
         if (imageUrl) { try { if (new URL(imageUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_image_url", message: "رابط الصورة يجب أن يبدأ بـ https://." }, 400); } }
         try {
           const app = await env.DB.prepare("SELECT id FROM apps WHERE id=? AND status='approved' LIMIT 1").bind(appId).first();
