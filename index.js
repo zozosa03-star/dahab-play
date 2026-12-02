@@ -1606,7 +1606,7 @@ export default {
           const old = await env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_key' LIMIT 1").first();
           await env.DB.batch([
             env.DB.prepare("INSERT INTO store_settings (key,value,updated_by,updated_at) VALUES ('sham_cash_barcode_key',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(key,uid),
-            env.DB.prepare("INSERT INTO store_settings (key,value,updated_by,updated_at) VALUES ('sham_cash_barcode_type',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.uid,updated_at=CURRENT_TIMESTAMP").bind(file.type,uid)
+            env.DB.prepare("INSERT INTO store_settings (key,value,updated_by,updated_at) VALUES ('sham_cash_barcode_type',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(file.type,uid)
           ]);
           settingsSaved = true;
           if (old?.value && old.value !== key) { try { await storage.delete(old.value); } catch {} }
