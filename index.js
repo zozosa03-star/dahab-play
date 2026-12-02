@@ -1538,6 +1538,21 @@ export default {
       } catch { return json({ error: "creative_unavailable" }, 503); }
     }
 
+    if (url.pathname === "/api/payments/sham-cash/barcode" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      try {
+        const setting = await env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_key' LIMIT 1").first();
+        if (!setting?.value) return json({ configured: false, message: "بيانات الدفع غير متاحة حالياً." }, 404, { "cache-control": "no-store" });
+        const storage = getAppFiles(env);
+        if (!storage) return json({ error: "storage_unavailable" }, 503);
+        const object = await storage.get(setting.value);
+        if (!object?.body) return json({ error: "barcode_unavailable" }, 404);
+        const typeSetting = await env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_type' LIMIT 1").first();
+        const contentType = ["image/png","image/jpeg","image/webp"].includes(typeSetting?.value) ? typeSetting.value : "application/octet-stream";
+        return new Response(object.body, { headers: { "content-type": contentType, "cache-control": "no-store", "content-disposition": "inline; filename=sham-cash-barcode", "x-content-type-options": "nosniff" } });
+      } catch { return json({ error: "barcode_unavailable" }, 503); }
+    }
+
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       try {
@@ -1560,6 +1575,57 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/payments/sham-cash/barcode" && request.method === "GET") {
+        try {
+          const setting = await env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_key' LIMIT 1").first();
+          return json({ configured: !!setting?.value, image_url: setting?.value ? "/api/payments/sham-cash/barcode" : null });
+        } catch { return json({ error: "settings_unavailable", message: "تأكد من تطبيق تحديث قاعدة البيانات 0011." }, 503); }
+      }
+      if (url.pathname === "/api/owner/payments/sham-cash/barcode" && request.method === "POST") {
+        let form;
+        try { form = await request.formData(); } catch { return json({ error: "invalid_form" }, 400); }
+        const file = form.get("barcode");
+        if (!(file instanceof File) || !file.size || file.size > 5 * 1024 * 1024) return json({ error: "invalid_file", message: "ارفع صورة QR بحجم لا يتجاوز 5 ميغابايت." }, 400);
+        const allowed = ["image/png","image/jpeg","image/webp"];
+        if (!allowed.includes(file.type)) return json({ error: "invalid_type", message: "الصيغ المدعومة PNG وJPG وWebP فقط." }, 400);
+        const bytes = await file.arrayBuffer();
+        const sig = new Uint8Array(bytes.slice(0, 12));
+        const valid = file.type === "image/png"
+          ? sig[0]===137 && sig[1]===80 && sig[2]===78 && sig[3]===71
+          : file.type === "image/jpeg"
+            ? sig[0]===255 && sig[1]===216 && sig[2]===255
+            : String.fromCharCode(...sig.slice(0,4))==="RIFF" && String.fromCharCode(...sig.slice(8,12))==="WEBP";
+        if (!valid) return json({ error: "invalid_signature", message: "محتوى الملف لا يطابق صيغة الصورة." }, 400);
+        const storage = getAppFiles(env);
+        if (!storage) return json({ error: "storage_unavailable", message: "التخزين غير مهيأ حالياً." }, 503);
+        const key = "owner-settings/sham-cash/" + crypto.randomUUID() + (file.type==="image/png"?".png":file.type==="image/jpeg"?".jpg":".webp");
+        try {
+          await storage.put(key, bytes, { httpMetadata: { contentType: file.type }, customMetadata: { purpose: "sham-cash-payment-barcode" } });
+          const old = await env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_key' LIMIT 1").first();
+          await env.DB.batch([
+            env.DB.prepare("INSERT INTO store_settings (key,value,updated_by,updated_at) VALUES ('sham_cash_barcode_key',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(key,uid),
+            env.DB.prepare("INSERT INTO store_settings (key,value,updated_by,updated_at) VALUES ('sham_cash_barcode_type',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(file.type,uid)
+          ]);
+          if (old?.value && old.value !== key) { try { await storage.delete(old.value); } catch {} }
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"sham_cash_barcode_updated","payment_settings","sham_cash",JSON.stringify({content_type:file.type,size:file.size})).run();
+          return json({ ok: true, configured: true, image_url: "/api/payments/sham-cash/barcode", message: "تم حفظ باركود شام كاش." });
+        } catch {
+          try { await storage.delete(key); } catch {}
+          return json({ error: "save_failed", message: "تعذر حفظ باركود شام كاش." }, 500);
+        }
+      }
+      if (url.pathname === "/api/owner/payments/sham-cash/barcode" && request.method === "DELETE") {
+        try {
+          const old = await env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_key' LIMIT 1").first();
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM store_settings WHERE key IN ('sham_cash_barcode_key','sham_cash_barcode_type')")
+          ]);
+          if (old?.value) { try { await getAppFiles(env)?.delete(old.value); } catch {} }
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"sham_cash_barcode_deleted","payment_settings","sham_cash","{}").run();
+          return json({ ok: true, configured: false, message: "تم حذف باركود شام كاش." });
+        } catch { return json({ error: "delete_failed", message: "تعذر حذف باركود شام كاش." }, 500); }
+      }
 
       if (url.pathname === "/api/owner/reward-offers" && request.method === "GET") {
         try {
