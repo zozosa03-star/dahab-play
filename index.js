@@ -1208,6 +1208,11 @@ export default {
           const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
           const hash = await passwordHash(newPassword, salt);
           statements.push(env.DB.prepare("UPDATE auth_accounts SET password_hash=?,salt=? WHERE uid=?").bind(hash, salt, user.uid));
+          const currentToken = cookieValue(request, SESSION_COOKIE);
+          const currentHash = currentToken ? await sha256(currentToken) : "";
+          statements.push(env.DB.prepare("DELETE FROM auth_sessions WHERE uid=? AND token_hash<>?").bind(user.uid, currentHash));
+          statements.push(env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), user.uid, "account_password_changed", "security", user.uid, "{}"));
         }
         await env.DB.batch(statements);
         return json({ ok: true, user: { display_name: displayName, email, role: user.role } });
