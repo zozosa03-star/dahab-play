@@ -1367,3 +1367,19 @@ installButtons.forEach(button => button.addEventListener("click", installDahabAp
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("/service-worker.js").catch(() => {});
 }
+
+
+/* Show the store's welcome announcement once per browser session. */
+(function initWelcomeAnnouncement(){
+  const dialog=document.getElementById("welcome-announcement");
+  const close=document.getElementById("welcome-announcement-close");
+  if(!dialog||!close)return;
+  const key="dahab-play-welcome-announcement-v1";
+  let alreadyShown=false;
+  try{alreadyShown=sessionStorage.getItem(key)==="shown";}catch{}
+  if(alreadyShown)return;
+  const show=()=>{if(typeof dialog.showModal==="function"&&!dialog.open){dialog.showModal();try{sessionStorage.setItem(key,"shown");}catch{}}};
+  close.addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",show,{once:true});else show();
+})();
