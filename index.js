@@ -1600,18 +1600,24 @@ export default {
         const storage = getAppFiles(env);
         if (!storage) return json({ error: "storage_unavailable", message: "التخزين غير مهيأ حالياً." }, 503);
         const key = "owner-settings/sham-cash/" + crypto.randomUUID() + (file.type==="image/png"?".png":file.type==="image/jpeg"?".jpg":".webp");
+        let settingsSaved = false;
         try {
           await storage.put(key, bytes, { httpMetadata: { contentType: file.type }, customMetadata: { purpose: "sham-cash-payment-barcode" } });
           const old = await env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_key' LIMIT 1").first();
           await env.DB.batch([
             env.DB.prepare("INSERT INTO store_settings (key,value,updated_by,updated_at) VALUES ('sham_cash_barcode_key',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(key,uid),
-            env.DB.prepare("INSERT INTO store_settings (key,value,updated_by,updated_at) VALUES ('sham_cash_barcode_type',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(file.type,uid)
+            env.DB.prepare("INSERT INTO store_settings (key,value,updated_by,updated_at) VALUES ('sham_cash_barcode_type',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.uid,updated_at=CURRENT_TIMESTAMP").bind(file.type,uid)
           ]);
+          settingsSaved = true;
           if (old?.value && old.value !== key) { try { await storage.delete(old.value); } catch {} }
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"sham_cash_barcode_updated","payment_settings","sham_cash",JSON.stringify({content_type:file.type,size:file.size})).run();
+          try {
+            await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"sham_cash_barcode_updated","payment_settings","sham_cash",JSON.stringify({content_type:file.type,size:file.size})).run();
+          } catch (auditError) {
+            console.error("Sham Cash barcode audit log failed:", String(auditError?.message || auditError).slice(0, 200));
+          }
           return json({ ok: true, configured: true, image_url: "/api/payments/sham-cash/barcode", message: "تم حفظ باركود شام كاش." });
         } catch {
-          try { await storage.delete(key); } catch {}
+          if (!settingsSaved) { try { await storage.delete(key); } catch {} }
           return json({ error: "save_failed", message: "تعذر حفظ باركود شام كاش." }, 500);
         }
       }
