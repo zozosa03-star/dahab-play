@@ -927,11 +927,18 @@ async function answerBot(message, env) {
     ];
 
     try {
-      const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+      const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
         messages: prompt,
-        max_tokens: 900
+        max_completion_tokens: 900,
+        chat_template_kwargs: { enable_thinking: false }
       });
-      const response = cleanText(result?.response || result?.result?.response, 5000);
+      const response = cleanText(
+        result?.response ||
+        result?.result?.response ||
+        result?.choices?.[0]?.message?.content ||
+        result?.result?.choices?.[0]?.message?.content,
+        5000
+      );
       if (response) return response;
     } catch (error) {
       console.error("Dahab general assistant unavailable:", String(error?.message || error).slice(0, 180));
