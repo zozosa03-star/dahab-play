@@ -911,12 +911,9 @@ async function downloadApprovedApp(appId, request, env) {
       const existing = await env.DB.prepare("SELECT id,status FROM reward_redemptions WHERE offer_id=? AND uid=? LIMIT 1").bind(offerId, user.uid).first();
       if (existing?.status === "completed") return json({ error: "offer_already_redeemed", message: "سبق أن حصلت على نقاط هذا العرض." }, 409);
       if (!existing) {
-        if (Number(offer.max_redemptions) > 0) {
-          const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM reward_redemptions WHERE offer_id=?").bind(offerId).first();
-          if (Number(count?.total || 0) >= Number(offer.max_redemptions)) return json({ error: "offer_limit_reached", message: "اكتمل عدد المشاركات في هذا العرض." }, 409);
-        }
         redemptionId = crypto.randomUUID();
-        await env.DB.prepare("INSERT INTO reward_redemptions (id,offer_id,uid,app_id,points_awarded,status) VALUES (?,?,?,?,?,'pending')").bind(redemptionId, offerId, user.uid, appId, Number(offer.points)).run();
+        const reserved = await env.DB.prepare("INSERT INTO reward_redemptions (id,offer_id,uid,app_id,points_awarded,status) SELECT ?,?,?,?,?, 'pending' WHERE EXISTS (SELECT 1 FROM reward_offers WHERE id=? AND (max_redemptions=0 OR (SELECT COUNT(*) FROM reward_redemptions WHERE offer_id=?)<max_redemptions))").bind(redemptionId,offerId,user.uid,appId,Number(offer.points),offerId,offerId).run();
+        if (!Number(reserved.meta?.changes || 0)) return json({ error: "offer_limit_reached", message: "اكتمل عدد المشاركات في هذا العرض." }, 409);
       } else {
         redemptionId = existing.id;
       }
