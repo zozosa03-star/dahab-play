@@ -1652,7 +1652,7 @@ export default {
           return json({requests:results||[]});
         } catch { return json({error:"payment_requests_unavailable"},503); }
       }
-      const paymentReview=url.pathname.match(/^\\/api\\/owner\\/payments\\/requests\\/([0-9a-f-]{36})\\/review$/i);
+      const paymentReview=url.pathname.match(/^\/api\/owner\/payments\/requests\/([0-9a-f-]{36})\/review$/i);
       if (paymentReview && request.method === "POST") {
         let body; try { body=await request.json(); } catch { return json({error:"invalid_json"},400); }
         const status=body?.status, note=cleanText(body?.note,500);
