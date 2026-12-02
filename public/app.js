@@ -269,6 +269,7 @@ function nativeVersion(app) { return String(app?.version || "current"); }
 function nativeStatusMarkup(status) {
   if (!selectedDetailApp || !status || status.appId !== nativeAppId(selectedDetailApp)) return;
   const app = selectedDetailApp;
+  if (status.packageName && !app.package_name) app.package_name = status.packageName;
   const wrap = document.querySelector("#app-detail-download");
   const progress = document.querySelector("#app-detail-progress");
   const statusText = document.querySelector("#app-detail-download-status");
@@ -352,7 +353,7 @@ window.onDahabNativeInstallError = raw => {
 };
 window.refreshDahabCurrentAppStatus = () => {
   const app = selectedDetailApp;
-  if (app && window.DahabNative && app.package_name) window.DahabNative.getAppStatus(nativeAppId(app), app.package_name, nativeVersion(app));
+  if (app && window.DahabNative) window.DahabNative.getAppStatus(nativeAppId(app), app.package_name || "", nativeVersion(app));
 };
 async function openAppDetails(app) {
   selectedDetailApp = app;
@@ -410,7 +411,7 @@ async function openAppDetails(app) {
       : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
     actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a>' + cancelAction + '</div><p class="link-note">' + escapeHtml(directNote) + '</p>';
   } else if (hasInternalApk) {
-    const nativeReady = Boolean(window.DahabNative && app.package_name);
+    const nativeReady = Boolean(window.DahabNative);
     actionMarkup = '<div class="detail-actions">' +
       (nativeReady
         ? '<button type="button" class="download-btn install-btn" data-native-action="download"><span class="install-button-icon">↓</span><span>تنزيل وتثبيت</span></button>'
@@ -425,8 +426,8 @@ async function openAppDetails(app) {
     ? '<section class="source-note"><h3>المصدر الرسمي</h3><p><strong>' + sourceLabel + '</strong></p><p>' + escapeHtml(sourceReason) + '</p><a class="official-source-link" href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">زيارة المصدر الرسمي</a></section>'
     : '<section class="source-note"><h3>المصدر الرسمي</h3><p>' + escapeHtml(sourceReason) + '</p><p>رابط المصدر الرسمي غير متاح حالياً؛ لن نعرض رابطاً غير متحقق منه.</p></section>');
   download.innerHTML = actionMarkup + sourceMarkup;
-  if (window.DahabNative && app.package_name && hasInternalApk) {
-    window.DahabNative.getAppStatus(nativeAppId(app), app.package_name, nativeVersion(app));
+  if (window.DahabNative && hasInternalApk) {
+    window.DahabNative.getAppStatus(nativeAppId(app), app.package_name || "", nativeVersion(app));
   }
   const internalInstallLink = download.querySelector("a[data-internal-apk-download]");
   if (internalInstallLink) {
