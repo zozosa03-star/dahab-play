@@ -15,7 +15,7 @@ const cleanText = (value, max = 1000) =>
 
 
 const SESSION_COOKIE = "dahab_session";
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 90;
 // Cloudflare Workers currently rejects PBKDF2 iteration counts above 100,000.
 // Keep hashing and verification on the same supported work factor.
 const PASSWORD_ITERATIONS = 100000;
@@ -62,7 +62,7 @@ async function createSession(uid, env) {
   const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
   const token = bytesToHex(tokenBytes);
   const tokenHash = await sha256(token);
-  await env.DB.prepare("INSERT INTO auth_sessions (id,uid,token_hash,expires_at) VALUES (?,?,?,datetime('now', '+14 days'))")
+  await env.DB.prepare("INSERT INTO auth_sessions (id,uid,token_hash,expires_at) VALUES (?,?,?,datetime('now', '+90 days'))")
     .bind(crypto.randomUUID(), uid, tokenHash).run();
   return token;
 }
@@ -71,7 +71,18 @@ async function authRoute(request, env, url) {
   if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
   if (url.pathname === "/api/auth/session" && request.method === "GET") {
     const user = await currentUser(request, env);
-    return json({ user: user ? { uid: user.uid, display_name: user.display_name, role: user.role } : null });
+    if (!user) return json({ user: null });
+    // Sliding 90-day session: renew only after validating the existing session.
+    const token = cookieValue(request, SESSION_COOKIE);
+    try {
+      await env.DB.prepare("UPDATE auth_sessions SET expires_at=datetime('now', '+90 days') WHERE token_hash=?")
+        .bind(await sha256(token)).run();
+    } catch {
+      return json({ user: null });
+    }
+    return new Response(JSON.stringify({ user: { uid: user.uid, display_name: user.display_name, role: user.role } }), {
+      headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie(token) }
+    });
   }
   if (url.pathname === "/api/auth/logout" && request.method === "POST") {
     const token = cookieValue(request, SESSION_COOKIE);
