@@ -10,6 +10,9 @@ on:
       - "android/**"
       - ".github/workflows/android-build.yml"
   workflow_dispatch:
+  # Refresh the private signing-key backup before GitHub's 90-day artifact expiry.
+  schedule:
+    - cron: "17 3 1 * *"
 
 jobs:
   android-release-build:
@@ -17,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,36 +30,54 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Create first private release signing key
+      - name: Restore the permanent release signing key
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/dahab-signing"
-          STORE_PASS="$(openssl rand -hex 24)"
-          KEY_PASS="$STORE_PASS"
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/dahab-signing/dahab-play-release.jks" -storepass "$STORE_PASS" -keypass "$KEY_PASS" -alias dahabplay -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Dahab Play, OU=Android, O=Dahab Play, L=NA, S=NA, C=US"
+          ARTIFACT_NAME="dahab-play-release-signed-v1.3.0"
+          SOURCE_RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts | map(select(.name == "'"$ARTIFACT_NAME"'" and .expired == false)) | sort_by(.created_at) | last | .workflow_run.id // empty')"
+          if [ -z "$SOURCE_RUN" ]; then
+            echo "::error::No unexpired permanent signing backup was found. Refusing to generate a different signing key."
+            exit 1
+          fi
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir "$RUNNER_TEMP/dahab-signing"
+          KEYSTORE_FILE="$(find "$RUNNER_TEMP/dahab-signing" -type f -name '*.jks' -print -quit)"
+          CREDENTIALS_FILE="$(find "$RUNNER_TEMP/dahab-signing" -type f -name 'KEEP-PRIVATE-signing-credentials.txt' -print -quit)"
+          if [ -z "$KEYSTORE_FILE" ] || [ -z "$CREDENTIALS_FILE" ]; then
+            echo "::error::The signing backup is incomplete. Refusing to build with a new key."
+            exit 1
+          fi
+          STORE_PASS="$(sed -n 's/^DAHAB_STORE_PASSWORD=//p' "$CREDENTIALS_FILE" | head -n 1)"
+          KEY_PASS="$(sed -n 's/^DAHAB_KEY_PASSWORD=//p' "$CREDENTIALS_FILE" | head -n 1)"
+          KEY_ALIAS="$(sed -n 's/^DAHAB_KEY_ALIAS=//p' "$CREDENTIALS_FILE" | head -n 1)"
+          if [ -z "$STORE_PASS" ] || [ -z "$KEY_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Signing credentials are incomplete. Refusing to build."
+            exit 1
+          fi
           echo "::add-mask::$STORE_PASS"
-          echo "DAHAB_STORE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
-          echo "DAHAB_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
-          echo "DAHAB_KEY_ALIAS=dahabplay" >> "$GITHUB_ENV"
+          echo "::add-mask::$KEY_PASS"
           {
+            echo "DAHAB_KEYSTORE_FILE=$KEYSTORE_FILE"
             echo "DAHAB_STORE_PASSWORD=$STORE_PASS"
             echo "DAHAB_KEY_PASSWORD=$KEY_PASS"
-            echo "DAHAB_KEY_ALIAS=dahabplay"
-          } > "$RUNNER_TEMP/dahab-signing/KEEP-PRIVATE-signing-credentials.txt"
-          echo "DAHAB_KEYSTORE_FILE=$RUNNER_TEMP/dahab-signing/dahab-play-release.jks" >> "$GITHUB_ENV"
+            echo "DAHAB_KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+          echo "Permanent signing key restored from backup run $SOURCE_RUN."
       - name: Assemble signed release APK
         run: gradle -p android :app:assembleRelease
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
-      - name: Upload signed release APK and private signing backup
+      - name: Upload signed release APK and refreshed private signing backup
         uses: actions/upload-artifact@v4
         with:
           name: dahab-play-release-signed-v1.3.0
           path: |
             android/app/build/outputs/apk/release/app-release.apk
-            ${{ runner.temp }}/dahab-signing/dahab-play-release.jks
+            ${{ runner.temp }}/dahab-signing/*.jks
             ${{ runner.temp }}/dahab-signing/KEEP-PRIVATE-signing-credentials.txt
           retention-days: 90
       - name: Build debug APK for pull request only
