@@ -270,6 +270,85 @@ root?.addEventListener("click", async event => {
   }
 });
 
+// Populate the home screen with real, source-checked apps instead of empty placeholder tiles.
+async function loadHomeFeaturedApps() {
+  const grid = document.querySelector(".reserved-apps-grid");
+  const heading = document.querySelector(".reserved-apps-heading h2");
+  const note = document.querySelector(".reserved-apps-heading span");
+  if (!grid) return;
+  if (heading) heading.textContent = "أفضل التطبيقات والألعاب";
+  if (note) note.textContent = "مصادر رسمية وتطبيقات موثقة";
+  grid.innerHTML = '<article class="empty">جارٍ تحميل التطبيقات الموثقة…</article>';
+  try {
+    const response = await fetch("/api/apps", { credentials: "same-origin" });
+    if (!response.ok) throw new Error("catalog_unavailable");
+    const data = await response.json();
+    const aliases = {
+      "تواصل اجتماعي":"تواصل","اجتماعي":"تواصل","مراسلة":"تواصل","اتصالات":"تواصل",
+      "وسائط وفيديو":"ترفيه","وسائط":"ترفيه","فيديو":"ترفيه","أدوات وإنترنت":"أدوات",
+      "Communication":"تواصل","Social":"تواصل","Games":"ألعاب","Game":"ألعاب",
+      "Utilities":"أدوات","Tools":"أدوات","Education":"تعليم","Entertainment":"ترفيه"
+    };
+    const verified = (Array.isArray(data.apps) ? data.apps : []).filter(app => {
+      const internalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
+      try { return internalApk || (new URL(app.source_url || "").protocol === "https:" && !!app.source_kind); }
+      catch { return false; }
+    }).map(app => ({...app, category: aliases[app.category] || app.category || "أدوات"}));
+    const all = [...verified, ...officialCompanyApps];
+    const byName = new Map();
+    all.forEach(app => { if (app.name && !byName.has(app.name.toLowerCase())) byName.set(app.name.toLowerCase(), app); });
+    const preferred = ["Telegram","WhatsApp Messenger","Google Maps","Gmail","Roblox","PUBG Mobile","Free Fire","Clash of Clans","YouTube","ChatGPT","Brawl Stars","Subway Surfers"];
+    const featured = preferred.map(name => byName.get(name.toLowerCase())).filter(Boolean);
+    for (const app of all) {
+      if (featured.length >= 12) break;
+      if (app.name && !featured.some(item => item.name.toLowerCase() === app.name.toLowerCase())) featured.push(app);
+    }
+    if (!featured.length) throw new Error("no_verified_apps");
+    grid.innerHTML = featured.slice(0, 12).map(app => {
+      const payload = escapeHtml(JSON.stringify({
+        id:app.id || "", name:app.name || "", description:app.description || "",
+        category:app.category || "أدوات", version:app.version || "",
+        developer:app.developer || "", package_name:app.package_name || "",
+        icon_url:app.icon_url || "", icon_markup:app.icon_markup || "",
+        rating:app.rating || "", review_count:app.review_count || 0, downloads:app.downloads || 0,
+        download_url:app.download_url || "", direct_apk:app.direct_apk === true,
+        source_url:app.source_url || "", source_kind:app.source_kind || "",
+        source_label:app.source_label || "", source_reason:app.source_reason || "", license:app.license || ""
+      }));
+      const icon = app.icon_markup || (app.icon_url && /^https:\/\//i.test(app.icon_url)
+        ? '<img src="' + escapeHtml(app.icon_url) + '" alt="" loading="lazy">'
+        : '<span class="icon-pending" aria-hidden="true">' + escapeHtml((app.name || "ت").charAt(0)) + '</span>');
+      return '<article class="app app-open-card" role="button" tabindex="0" data-open-app="' + payload +
+        '" aria-label="تفاصيل ' + escapeHtml(app.name) + '"><div class="app-card-top"><div class="app-icon">' + icon +
+        '</div><div class="app-heading"><div class="meta">' + escapeHtml(app.category || "تطبيقات") +
+        '</div><h3>' + escapeHtml(app.name) + '</h3></div></div><p class="app-description">' +
+        escapeHtml(app.description || "افتح التفاصيل لمعرفة المصدر وخيارات التثبيت.") +
+        '</p><div class="meta app-meta">' + escapeHtml(app.developer || "المصدر الرسمي") + '</div></article>';
+    }).join("");
+    attachAppIconFallbacks(grid);
+    window.dahabCatalog = [...verified, ...officialCompanyApps, ...Object.values(walletApps || {})];
+  } catch {
+    grid.innerHTML = '<article class="empty">تعذر تحميل التطبيقات الآن. تحقق من الاتصال ثم أعد فتح دهب بلاي.</article>';
+  }
+}
+const homeFeaturedGrid = document.querySelector(".reserved-apps-grid");
+homeFeaturedGrid?.addEventListener("click", event => {
+  const card = event.target.closest("[data-open-app]");
+  if (!card) return;
+  try { openAppDetails(JSON.parse(card.dataset.openApp)); }
+  catch { /* Ignore malformed card data. */ }
+});
+homeFeaturedGrid?.addEventListener("keydown", event => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const card = event.target.closest("[data-open-app]");
+  if (!card) return;
+  event.preventDefault();
+  try { openAppDetails(JSON.parse(card.dataset.openApp)); }
+  catch { /* Ignore malformed card data. */ }
+});
+loadApps();
+loadHomeFeaturedApps();
+
 searchInput?.addEventListener("input", () => {
   if (searchInput.value.trim()) setStoreView("catalog");
   loadApps();
