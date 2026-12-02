@@ -1448,6 +1448,11 @@ export default {
       if(advertiser.length<2||contact.length<4||title.length<3||description.length<10||!["image","video","banner_file","banner_code"].includes(adType))
         return json({error:"invalid_fields",message:"عبّي بيانات المعلن واختر نوع الإعلان بشكل صحيح."},400);
       if(targetUrl){try{if(new URL(targetUrl).protocol!=="https:")throw new Error("bad");}catch{return json({error:"invalid_url",message:"رابط الإعلان لازم يبدأ بـ https://."},400);}}
+      const advertiserUser = await currentUser(request, env);
+      try {
+        const fee = await env.DB.prepare("SELECT amount_minor FROM commission_settings WHERE fee_key='ad_campaign' LIMIT 1").first();
+        if (Number(fee?.amount_minor || 0) > 0 && !advertiserUser) return json({error:"login_required",message:"سجّل الدخول قبل إرسال طلب إعلان مدفوع."},401);
+      } catch { return json({error:"payment_settings_unavailable",message:"تعذر التحقق من إعدادات الدفع."},503); }
       if(adType==="banner_code"){
         if(htmlCode.length<20||htmlCode.length>60000||hasFile)return json({error:"invalid_creative",message:"أدخل كود البنر بين 20 و60000 حرفاً."},400);
       }else{
@@ -1476,7 +1481,6 @@ export default {
           fileType=file.type;fileSize=file.size;
           await storage.put(fileKey,bytes,{httpMetadata:{contentType:fileType},customMetadata:{inquiryId:id}});
         }
-        const advertiserUser = await currentUser(request, env);
         await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status,ad_type,file_key,file_name,file_type,file_size,html_code,created_by) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?,?,?)")
           .bind(id,advertiser,contact,title,description,targetUrl||null,adType,fileKey,fileName,fileType,fileSize,adType==="banner_code"?htmlCode:null,advertiserUser?.uid||null).run();
         return json({ok:true,id,message:"وصل طلبك مع المادة الإعلانية، وسيبقى قيد المراجعة قبل أي نشر أو دفع."},201);
