@@ -324,12 +324,50 @@ public class NativeStoreActivity extends Activity {
                 body.addView(actionButton("تسجيل الدخول",true, v -> showAuthDialog()), spaced());
                 return;
             }
-            body.addView(label("رصيدك: " + data.optInt("balance",0) + " نقطة", 25, TEXT, true), spaced());
-            JSONArray history=data.optJSONArray("history");
-            if(history!=null) for(int i=0;i<history.length();i++) {
-                JSONObject item=history.optJSONObject(i);
-                if(item!=null) body.addView(label((item.optInt("delta")>0?"+":"")+item.optInt("delta")+" نقطة  •  "+item.optString("reason",""),14,MUTED,false), spacedSmall());
+            int balance=data.optInt("balance",0);
+            body.addView(label("رصيدك: " + balance + " نقطة", 25, TEXT, true), spaced());
+            body.addView(label("مستواك: " + data.optString("level","برونزي"),18,GOLD,true), spacedSmall());
+            JSONObject levels=data.optJSONObject("levels");
+            String next=data.optString("next_level","");
+            if(!next.isEmpty() && levels!=null) {
+                int start=levels.optInt("bronze_points",0);
+                if("فضي".equals(data.optString("level"))) start=levels.optInt("silver_points",0);
+                else if("ذهبي".equals(data.optString("level"))) start=levels.optInt("gold_points",0);
+                int target=data.optInt("next_level_points",balance);
+                ProgressBar progressBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                progressBar.setMax(100);
+                progressBar.setProgress(target<=start?100:Math.max(0,Math.min(100,(balance-start)*100/(target-start))));
+                body.addView(progressBar,new LinearLayout.LayoutParams(-1,dp(9)));
+                body.addView(label("التقدم نحو " + next + ": " + balance + " / " + target,12,MUTED,false),spacedSmall());
+            } else if ("جوهري".equals(data.optString("level"))) {
+                body.addView(label("المستوى الحصري لحساب المالك ✦",13,MUTED,false),spacedSmall());
             }
+            body.addView(label("عروض التحميل والمكافآت",18,GOLD,true),spaced());
+            JSONArray offers=data.optJSONArray("offers");
+            if(offers==null || offers.length()==0) body.addView(label("لا توجد عروض متاحة حالياً.",13,MUTED,false),spacedSmall());
+            else for(int i=0;i<offers.length();i++) {
+                JSONObject offer=offers.optJSONObject(i);
+                if(offer==null) continue;
+                LinearLayout card=new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(13),dp(12),dp(13),dp(12));
+                card.setBackground(round(PANEL,14));
+                card.addView(label(offer.optString("title","عرض نقاط"),16,TEXT,true));
+                card.addView(label(offer.optString("app_name","تطبيق"),13,GOLD,false),spacedSmall());
+                card.addView(label(offer.optString("description",""),13,MUTED,false),spacedSmall());
+                card.addView(label("مكافأة إكمال التنزيل: +" + offer.optInt("points",0) + " نقطة",14,GOLD,true),spacedSmall());
+                JSONObject offerApp=new JSONObject();
+                try { offerApp.put("id",offer.optString("app_id","")); offerApp.put("name",offer.optString("app_name","Dahab Play")); } catch(Exception ignored) {}
+                String offerId=offer.optString("id","");
+                card.addView(actionButton("تنزيل وإكمال العرض",true,v -> enqueueVerifiedDownload(offerApp,"/api/apps/"+offerApp.optString("id")+"/download?offer_id="+enc(offerId))),spaced());
+                body.addView(card,spaced());
+            }
+            body.addView(label("سجل النقاط",18,GOLD,true),spaced());
+            JSONArray history=data.optJSONArray("history");
+            if(history!=null && history.length()>0) for(int i=0;i<history.length();i++) {
+                JSONObject item=history.optJSONObject(i);
+                if(item!=null) body.addView(label((item.optInt("delta")>0?"+":"")+item.optInt("delta")+" نقطة  •  "+("reward_offer".equals(item.optString("reason"))?"عرض مكافأة":item.optString("reason","")),14,MUTED,false),spacedSmall());
+            } else body.addView(label("لا يوجد سجل نقاط بعد.",13,MUTED,false),spacedSmall());
         });
     }
 
@@ -388,6 +426,7 @@ public class NativeStoreActivity extends Activity {
         if (!isOwner) { activeView = "settings"; renderSettings(); return; }
         if ("updates".equals(adminSection)) { renderAdminUpdates(); return; }
         if ("ads".equals(adminSection)) { renderAdminAds(); return; }
+        if ("rewards".equals(adminSection)) { renderAdminRewards(); return; }
         setBusy(true);
         request("GET", "/api/owner/apps?status=" + enc(adminStatus), null, (data,error) -> {
             setBusy(false);
@@ -405,6 +444,9 @@ public class NativeStoreActivity extends Activity {
             Button adsTab = button("الإعلانات", "ads".equals(adminSection));
             adsTab.setOnClickListener(v -> { adminSection = "ads"; renderAdminAds(); });
             sections.addView(adsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
+            Button rewardsTab = button("المكافآت", "rewards".equals(adminSection));
+            rewardsTab.setOnClickListener(v -> { adminSection = "rewards"; renderAdminRewards(); });
+            sections.addView(rewardsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
             body.addView(sections, spaced());
 
             LinearLayout filters = new LinearLayout(this);
@@ -502,6 +544,9 @@ public class NativeStoreActivity extends Activity {
             Button adsTab = button("الإعلانات", "ads".equals(adminSection));
             adsTab.setOnClickListener(v -> { adminSection = "ads"; renderAdminAds(); });
             sections.addView(adsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
+            Button rewardsTab = button("المكافآت", "rewards".equals(adminSection));
+            rewardsTab.setOnClickListener(v -> { adminSection = "rewards"; renderAdminRewards(); });
+            sections.addView(rewardsTab, new LinearLayout.LayoutParams(0, dp(44), 1));
             body.addView(sections, spaced());
 
             LinearLayout filters = new LinearLayout(this);
@@ -565,6 +610,103 @@ public class NativeStoreActivity extends Activity {
     }
 
 
+    private void renderAdminRewards() {
+        if (!isOwner) { activeView="settings"; renderSettings(); return; }
+        setBusy(true);
+        request("GET","/api/owner/reward-offers",null,(data,error)->{
+            setBusy(false);
+            body.removeAllViews();
+            body.addView(label("إدارة المكافآت",22,GOLD,true));
+            body.addView(label("عروض التحميل وحدود مستويات المستخدمين",13,MUTED,false),spaced());
+            LinearLayout tabs=new LinearLayout(this);
+            tabs.setOrientation(LinearLayout.HORIZONTAL);
+            Button apps=button("التطبيقات",false), updates=button("التحديثات",false), ads=button("الإعلانات",false), rewards=button("المكافآت",true);
+            apps.setOnClickListener(v->{adminSection="apps";renderAdmin();});
+            updates.setOnClickListener(v->{adminSection="updates";renderAdminUpdates();});
+            ads.setOnClickListener(v->{adminSection="ads";renderAdminAds();});
+            tabs.addView(apps,new LinearLayout.LayoutParams(0,dp(44),1));
+            tabs.addView(updates,new LinearLayout.LayoutParams(0,dp(44),1));
+            tabs.addView(ads,new LinearLayout.LayoutParams(0,dp(44),1));
+            tabs.addView(rewards,new LinearLayout.LayoutParams(0,dp(44),1));
+            body.addView(tabs,spaced());
+            body.addView(actionButton("إنشاء عرض تحميل جديد",true,v->chooseRewardApp()),spaced());
+            body.addView(actionButton("تحديد نقاط المستويات",false,v->editRewardLevels()),spacedSmall());
+            if(error!=null){body.addView(label(error,13,MUTED,false),spaced());return;}
+            JSONArray offers=data.optJSONArray("offers");
+            if(offers==null||offers.length()==0){body.addView(label("لا توجد عروض محفوظة بعد.",13,MUTED,false),spaced());return;}
+            for(int i=0;i<offers.length();i++){
+                JSONObject offer=offers.optJSONObject(i); if(offer==null)continue;
+                String id=offer.optString("id","");
+                boolean enabled=offer.optInt("enabled",0)==1;
+                LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(13),dp(12),dp(13),dp(12));card.setBackground(round(PANEL,14));
+                card.addView(label(offer.optString("title","عرض"),16,TEXT,true));
+                card.addView(label(offer.optString("app_name",""),13,GOLD,false),spacedSmall());
+                card.addView(label("المكافأة: "+offer.optInt("points",0)+" نقطة  •  المشاركات: "+offer.optInt("redemptions",0)+(offer.optInt("max_redemptions",0)>0?" / "+offer.optInt("max_redemptions"):" / بلا حد"),12,MUTED,false),spacedSmall());
+                card.addView(label(enabled?"الحالة: منشور":"الحالة: متوقف",12,enabled?GOLD:MUTED,false),spacedSmall());
+                JSONObject payload=new JSONObject();
+                try{payload.put("id",id);payload.put("app_id",offer.optString("app_id",""));payload.put("title",offer.optString("title",""));payload.put("description",offer.optString("description",""));payload.put("image_url",offer.optString("image_url",""));payload.put("points",offer.optInt("points",0));payload.put("max_redemptions",offer.optInt("max_redemptions",0));payload.put("enabled",!enabled);}catch(Exception ignored){}
+                card.addView(actionButton(enabled?"إيقاف العرض":"نشر العرض",!enabled,v->request("POST","/api/owner/reward-offers",payload,(saved,saveError)->{if(saveError!=null)Toast.makeText(this,saveError,Toast.LENGTH_LONG).show();else renderAdminRewards();})),spaced());
+                body.addView(card,spaced());
+            }
+        });
+    }
+
+    private void chooseRewardApp() {
+        request("GET","/api/owner/apps?status=approved",null,(data,error)->{
+            if(error!=null){Toast.makeText(this,error,Toast.LENGTH_LONG).show();return;}
+            JSONArray apps=data.optJSONArray("apps");
+            if(apps==null||apps.length()==0){Toast.makeText(this,"لا توجد تطبيقات منشورة لإنشاء عرض لها.",Toast.LENGTH_LONG).show();return;}
+            final JSONObject[] selected={null};
+            String[] names=new String[apps.length()];
+            for(int i=0;i<apps.length();i++){JSONObject app=apps.optJSONObject(i);names[i]=app==null?"تطبيق":app.optString("name","تطبيق");}
+            new AlertDialog.Builder(this).setTitle("اختر التطبيق للعرض").setSingleChoiceItems(names,0,(dialog,which)->selected[0]=apps.optJSONObject(which))
+                .setPositiveButton("متابعة",(dialog,which)->{JSONObject app=selected[0]==null?apps.optJSONObject(0):selected[0];if(app!=null)showRewardOfferForm(app);})
+                .setNegativeButton("إلغاء",null).show();
+        });
+    }
+
+    private void showRewardOfferForm(JSONObject app) {
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(16),dp(8),dp(16),0);
+        EditText title=field("عنوان العرض");
+        EditText description=field("وصف العرض");
+        EditText points=field("عدد النقاط");
+        points.setInputType(2);
+        EditText max=field("الحد الأقصى للمشاركات (0 بلا حد)");
+        max.setInputType(2);
+        form.addView(title);form.addView(description);form.addView(points);form.addView(max);
+        new AlertDialog.Builder(this).setTitle("عرض: "+app.optString("name","تطبيق")).setView(form)
+            .setPositiveButton("حفظ العرض",(dialog,which)->{
+                try{
+                    JSONObject payload=new JSONObject();
+                    payload.put("app_id",app.optString("id",""));payload.put("title",title.getText().toString().trim());
+                    payload.put("description",description.getText().toString().trim());payload.put("points",Integer.parseInt(points.getText().toString().trim()));
+                    payload.put("max_redemptions",max.getText().length()==0?0:Integer.parseInt(max.getText().toString().trim()));payload.put("enabled",true);
+                    request("POST","/api/owner/reward-offers",payload,(saved,saveError)->{if(saveError!=null)Toast.makeText(this,saveError,Toast.LENGTH_LONG).show();else{Toast.makeText(this,"تم حفظ العرض.",Toast.LENGTH_SHORT).show();renderAdminRewards();}});
+                }catch(Exception e){Toast.makeText(this,"أدخل عدد نقاط وحداً أقصى صحيحين.",Toast.LENGTH_LONG).show();}
+            }).setNegativeButton("إلغاء",null).show();
+    }
+
+    private void editRewardLevels() {
+        request("GET","/api/owner/reward-levels",null,(data,error)->{
+            if(error!=null){Toast.makeText(this,error,Toast.LENGTH_LONG).show();return;}
+            JSONObject levels=data.optJSONObject("levels");
+            LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(16),dp(8),dp(16),0);
+            EditText bronze=field("برونزي");EditText silver=field("فضي");EditText gold=field("ذهبي");EditText platinum=field("بلاتيني");
+            bronze.setInputType(2);silver.setInputType(2);gold.setInputType(2);platinum.setInputType(2);
+            bronze.setText(String.valueOf(levels==null?0:levels.optInt("bronze_points",0)));
+            silver.setText(String.valueOf(levels==null?100:levels.optInt("silver_points",100)));
+            gold.setText(String.valueOf(levels==null?500:levels.optInt("gold_points",500)));
+            platinum.setText(String.valueOf(levels==null?1000:levels.optInt("platinum_points",1000)));
+            form.addView(bronze);form.addView(silver);form.addView(gold);form.addView(platinum);
+            new AlertDialog.Builder(this).setTitle("حدود المستويات بالنقاط").setView(form).setPositiveButton("حفظ",(d,w)->{
+                try{JSONObject payload=new JSONObject();payload.put("bronze_points",Integer.parseInt(bronze.getText().toString()));payload.put("silver_points",Integer.parseInt(silver.getText().toString()));payload.put("gold_points",Integer.parseInt(gold.getText().toString()));payload.put("platinum_points",Integer.parseInt(platinum.getText().toString()));
+                    request("POST","/api/owner/reward-levels",payload,(saved,saveError)->{if(saveError!=null)Toast.makeText(this,saveError,Toast.LENGTH_LONG).show();else renderAdminRewards();});
+                }catch(Exception e){Toast.makeText(this,"تحقق من أرقام المستويات.",Toast.LENGTH_LONG).show();}
+            }).setNegativeButton("إلغاء",null).show();
+        });
+    }
+
+
     private void renderAdminAds() {
         if (!isOwner) { activeView = "settings"; renderSettings(); return; }
         setBusy(true);
@@ -578,12 +720,15 @@ public class NativeStoreActivity extends Activity {
             Button appsTab = button("التطبيقات", false);
             Button updatesTab = button("تحديثات المطورين", false);
             Button adsTab = button("الإعلانات", true);
+            Button rewardsTab = button("المكافآت", false);
             appsTab.setOnClickListener(v -> { adminSection="apps"; renderAdmin(); });
             updatesTab.setOnClickListener(v -> { adminSection="updates"; renderAdminUpdates(); });
             adsTab.setOnClickListener(v -> { adminSection="ads"; renderAdminAds(); });
+            rewardsTab.setOnClickListener(v -> { adminSection="rewards"; renderAdminRewards(); });
             sections.addView(appsTab,new LinearLayout.LayoutParams(0,dp(44),1));
             sections.addView(updatesTab,new LinearLayout.LayoutParams(0,dp(44),1));
             sections.addView(adsTab,new LinearLayout.LayoutParams(0,dp(44),1));
+            sections.addView(rewardsTab,new LinearLayout.LayoutParams(0,dp(44),1));
             body.addView(sections,spaced());
             if (error != null) { body.addView(label(error,14,MUTED,false),spaced()); return; }
 
