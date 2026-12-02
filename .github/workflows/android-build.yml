@@ -12,8 +12,11 @@ on:
   workflow_dispatch:
 
 jobs:
-  android-debug-build:
+  android-release-build:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,10 +26,39 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Assemble Android debug APK
-        run: gradle -p android :app:assembleDebug
-      - name: Upload debug APK
+      - name: Create first private release signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dahab-signing"
+          STORE_PASS="$(openssl rand -hex 24)"
+          KEY_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/dahab-signing/dahab-play-release.jks" -storepass "$STORE_PASS" -keypass "$KEY_PASS" -alias dahabplay -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Dahab Play, OU=Android, O=Dahab Play, L=NA, S=NA, C=US"
+          {
+            echo "DAHAB_STORE_PASSWORD=$STORE_PASS"
+            echo "DAHAB_KEY_PASSWORD=$KEY_PASS"
+            echo "DAHAB_KEY_ALIAS=dahabplay"
+          } >> "$GITHUB_ENV"
+          {
+            echo "DAHAB_STORE_PASSWORD=$STORE_PASS"
+            echo "DAHAB_KEY_PASSWORD=$KEY_PASS"
+            echo "DAHAB_KEY_ALIAS=dahabplay"
+          } > "$RUNNER_TEMP/dahab-signing/KEEP-PRIVATE-signing-credentials.txt"
+          echo "DAHAB_KEYSTORE_FILE=$RUNNER_TEMP/dahab-signing/dahab-play-release.jks" >> "$GITHUB_ENV"
+      - name: Assemble signed release APK
+        run: gradle -p android :app:assembleRelease
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+      - name: Upload signed release APK and private signing backup
         uses: actions/upload-artifact@v4
         with:
-          name: dahab-play-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: dahab-play-release-signed-v1.3.0
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            ${{ runner.temp }}/dahab-signing/dahab-play-release.jks
+            ${{ runner.temp }}/dahab-signing/KEEP-PRIVATE-signing-credentials.txt
+          retention-days: 90
+      - name: Build debug APK for pull request only
+        if: github.event_name == 'pull_request'
+        run: gradle -p android :app:assembleDebug
