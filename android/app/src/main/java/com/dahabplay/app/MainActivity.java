@@ -299,7 +299,7 @@ public class MainActivity extends Activity {
                 android.content.SharedPreferences prefs = context.getSharedPreferences("dahab_app_packages", Context.MODE_PRIVATE);
                 String resolvedPackage = packageName == null ? "" : packageName.trim();
                 if (resolvedPackage.isEmpty()) resolvedPackage = prefs.getString("pkg:" + safeId, "");
-                if (resolvedPackage.isEmpty() && downloaded) {
+                if (resolvedPackage.isEmpty() && apk.isFile()) {
                     PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
                     if (archive != null && archive.packageName != null) {
                         resolvedPackage = archive.packageName;
