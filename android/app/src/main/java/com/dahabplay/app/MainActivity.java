@@ -294,7 +294,7 @@ public class MainActivity extends Activity {
             JSONObject result = new JSONObject();
             try {
                 File apk = apkFile(appId, version);
-                boolean downloaded = apk.isFile() && apk.length() > 0;
+                boolean downloaded = false;
                 String safeId = (appId == null ? "" : appId).replaceAll("[^A-Za-z0-9._-]", "_");
                 android.content.SharedPreferences prefs = context.getSharedPreferences("dahab_app_packages", Context.MODE_PRIVATE);
                 String resolvedPackage = packageName == null ? "" : packageName.trim();
@@ -308,6 +308,8 @@ public class MainActivity extends Activity {
                 } else if (!resolvedPackage.isEmpty()) {
                     prefs.edit().putString("pkg:" + safeId, resolvedPackage).apply();
                 }
+                downloaded = isValidDownloadedApk(apk, resolvedPackage);
+                if (!downloaded && apk.exists()) apk.delete();
                 result.put("appId", appId);
                 result.put("packageName", resolvedPackage);
                 result.put("downloaded", downloaded);
@@ -432,7 +434,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                     File apk = apkFile(appId, version);
-                    if (!apk.isFile() || apk.length() == 0) throw new Exception("ملف APK غير موجود؛ أعد التنزيل");
+                    if (!isValidDownloadedApk(apk, packageName)) throw new Exception("ملف APK غير موجود أو غير صالح أو لا يطابق التطبيق؛ أعد التنزيل.");
                     Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".files", apk);
                     Intent install = new Intent(Intent.ACTION_INSTALL_PACKAGE);
                     install.setData(uri);
