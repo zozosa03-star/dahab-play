@@ -339,7 +339,7 @@ function metaDescription(html) {
 }
 
 
-const ALLOWED_2113_LICENSE = /^(Apache-2\\.0|MIT|GPL-[0-9.]+(?:-only|-or-later)?|AGPL-[0-9.]+(?:-only|-or-later)?|LGPL-[0-9.]+(?:-only|-or-later)?|MPL-2\\.0|BSD-[0-9]-Clause|ISC|Unlicense|CC0-1\\.0|EPL-[0-9.]+|Artistic-2\\.0)$/i;
+const ALLOWED_2113_LICENSE = /^(Apache-2\.0|MIT|GPL-[0-9.]+(?:-only|-or-later)?|AGPL-[0-9.]+(?:-only|-or-later)?|LGPL-[0-9.]+(?:-only|-or-later)?|MPL-2\.0|BSD-[0-9]-Clause|ISC|Unlicense|CC0-1\.0|EPL-[0-9.]+|Artistic-2\.0)$/i;
 function isEligible2113Entry(app) {
   let page;
   try { page = new URL(String(app?.page || "")); } catch { return false; }
@@ -353,7 +353,7 @@ function isEligible2113Entry(app) {
     /^[a-f0-9]{64}$/i.test(String(app.sha256 || "")) &&
     Number.isSafeInteger(Number(app.size)) && Number(app.size) >= 4 && Number(app.size) <= MAX_APK_BYTES &&
     page.protocol === "https:" && page.hostname === "h5.2113.net" &&
-    /^\\/apps\\/[a-z0-9-]+\\.html$/i.test(page.pathname);
+    /^\/apps\/[a-z0-9-]+\.html$/i.test(page.pathname);
 }
 async function ensureAutomationTables(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS owner_automation (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0, batch_size INTEGER NOT NULL DEFAULT 5, lock_until TEXT, last_run_at TEXT, last_status TEXT, last_summary TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
@@ -1121,7 +1121,7 @@ export default {
             env.DB.prepare("SELECT enabled,batch_size,last_run_at,last_status,last_summary,updated_at FROM owner_automation WHERE id=1").first(),
             env.DB.prepare("SELECT id,status,imported,skipped,failed,summary,created_at FROM automation_runs ORDER BY created_at DESC LIMIT 10").all()
           ]);
-          return json({settings:settings||{enabled:0,batch_size:5},runs:runs.results||[]},{status:200});
+          return json({settings:settings||{enabled:0,batch_size:5},runs:runs.results||[]},200);
         } catch { return json({error:"automation_unavailable",message:"تعذر تحميل إعدادات النشر التلقائي."},503); }
       }
       if (url.pathname === "/api/owner/automation" && request.method === "POST") {
@@ -1241,20 +1241,7 @@ export default {
           const response = await fetch("https://raw.githubusercontent.com/2113apps/verified-android-apps/main/apps.json", { headers: { accept: "application/json" } });
           if (!response.ok) throw new Error("catalog_unavailable");
           const catalog = await response.json();
-          const allowedLicense = /^(Apache-2\.0|MIT|GPL-[0-9.]+(?:-only|-or-later)?|AGPL-[0-9.]+(?:-only|-or-later)?|LGPL-[0-9.]+(?:-only|-or-later)?|MPL-2\.0|BSD-[0-9]-Clause|ISC|Unlicense|CC0-1\.0|EPL-[0-9.]+|Artistic-2\.0)$/i;
-          const apps = (Array.isArray(catalog?.apps) ? catalog.apps : []).filter(app => {
-            let page;
-            try { page = new URL(String(app?.page || "")); } catch { return false; }
-            return app && typeof app.package === "string" && PACKAGE_NAME.test(app.package) &&
-              typeof app.name === "string" && typeof app.version === "string" &&
-              allowedLicense.test(String(app.license || "")) &&
-              Array.isArray(app.trackers) && app.trackers.length === 0 &&
-              Array.isArray(app.antiFeatures) && app.antiFeatures.length === 0 &&
-              Array.isArray(app.signers) && app.signers.length > 0 &&
-              Number.isSafeInteger(Number(app.size)) && Number(app.size) >= 4 && Number(app.size) <= MAX_APK_BYTES &&
-              page.protocol === "https:" && page.hostname === "h5.2113.net" &&
-              /^\/apps\/[a-z0-9-]+\.html$/i.test(page.pathname);
-          }).map(app => ({
+          const apps = (Array.isArray(catalog?.apps) ? catalog.apps : []).filter(isEligible2113Entry).map(app => ({
             name: cleanText(app.name, 80), package_name: app.package,
             version: cleanText(app.version, 40), license: cleanText(app.license, 80),
             category: cleanText(app.category, 80), size: Number(app.size),
