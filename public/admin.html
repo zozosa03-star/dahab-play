@@ -66,6 +66,7 @@ async function loadApps(){const box=$("#apps-list");box.textContent="جارٍ ا
 $("#app-filter").addEventListener("change",loadApps);
 const all=s=>Array.from(document.querySelectorAll(s));
 let trusted2113Catalog=[];
+let imported2113Count=0;
 async function loadTrustedCatalog(){
  const button=$("#load-2113-catalog"),box=$("#2113-catalog-list"),status=$("#2113-catalog-status");
  if(button.disabled)return;
@@ -73,6 +74,7 @@ async function loadTrustedCatalog(){
  try{
   const d=await api("/api/owner/apps/2113-catalog");
   trusted2113Catalog=Array.isArray(d.apps)?d.apps:[];
+  imported2113Count=Number(d.imported_count||0);
   box.innerHTML=trusted2113Catalog.length?trusted2113Catalog.map(a=>'<label class="item" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" class="trusted-2113-check" value="'+esc(a.package_name)+'" checked><span><strong>'+esc(a.name)+'</strong><div class="meta">الإصدار '+esc(a.version)+' · '+esc(a.license)+' · '+esc(a.category)+'<br>المصدر: '+esc(a.source)+' · التوقيع المسجل: '+esc(a.signed_by)+' · '+(a.size/1048576).toFixed(1)+' MB<br><code>'+esc(a.package_name)+'</code></div></span></label>').join(""):"لا توجد تطبيقات تستوفي شروط النشر التلقائي.";
   status.textContent="تم تحميل "+trusted2113Catalog.length+" تطبيقاً مؤهلاً، وكلها محددة تلقائياً.";
   $("#select-all-2113").disabled=!trusted2113Catalog.length;
@@ -85,21 +87,25 @@ async function autoImportTrustedCatalog(){
  if(autoImportStarted)return;
  autoImportStarted=true;
  const status=$("#2113-catalog-status");
+ const target=150;
+ const remaining=Math.max(0,target-imported2113Count);
+ if(!remaining){status.textContent="اكتمل الهدف: يوجد بالفعل "+imported2113Count+" تطبيقاً مستورداً من 2113 في دهب بلاي (الهدف 150).";return}
  const packages=trusted2113Catalog.map(a=>a.package_name).filter(Boolean);
  if(!packages.length){status.textContent="السحب التلقائي: لا توجد تطبيقات جديدة مؤهلة حالياً.";return}
- let imported=0,existing=0,failed=0;
- for(let i=0;i<packages.length;i++){
-  const pkg=packages[i];
-  status.textContent="السحب التلقائي بعد دخول المالك: "+(i+1)+" من "+packages.length+" — "+pkg;
+ let imported=0,existing=0,failed=0,checked=0;
+ for(let i=0;i<packages.length&&imported<remaining;i++){
+  const pkg=packages[i]; checked++;
+  status.textContent="رفع التطبيقات الموثوقة: تمت إضافة "+imported+" من أصل "+remaining+" المتبقية للوصول إلى 150 — فحص "+checked+"/"+packages.length;
   try{
    await api("/api/owner/apps/import-2113",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:pkg})});
    imported++;
   }catch(e){
-   if(/موجود مسبقاً|already exists|409/i.test(e.message))existing++;
+   if(/موجود مسبقاً|already exists|app_already_exists|409/i.test(e.message))existing++;
    else failed++;
   }
  }
- status.textContent="اكتمل السحب التلقائي: تمت إضافة "+imported+" تطبيق، موجود مسبقاً "+existing+"، تعذّر "+failed+". سيتم فحص التطبيقات الجديدة عند دخول المالك مرة أخرى.";
+ imported2113Count+=imported;
+ status.textContent="انتهت الدفعة: أُضيف "+imported+" تطبيقاً جديداً، موجود مسبقاً "+existing+"، تعذّر "+failed+". الإجمالي المستورد من 2113: "+imported2113Count+" من الهدف 150.";
  if(imported){$("#app-filter").value="approved";await loadOverview();await loadApps()}
 }
 $("#load-2113-catalog").addEventListener("click",loadTrustedCatalog);
