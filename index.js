@@ -1797,7 +1797,7 @@ export default {
           return json({inquiries:results||[]});
         }catch{return json({error:"database_error",message:"تعذر تحميل طلبات الإعلانات."},500);}
       }
-      const adCreative=url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/file$/i);
+      const adCreative=url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/file$/i);
       if(adCreative&&request.method==="GET"){
         try{await ensureAdInquiryColumns(env);
           const item=await env.DB.prepare("SELECT file_key,file_type,file_name FROM ad_inquiries WHERE id=? LIMIT 1").bind(adCreative[1]).first();
