@@ -1026,3 +1026,10 @@ html[data-store-theme="light"] .welcome-announcement-card{background:radial-grad
 html[data-store-theme="light"] .welcome-announcement-copy{color:#514936}
 html[data-store-theme="light"] .welcome-announcement-bot{background:#f7edda}
 html[data-store-theme="light"] .welcome-announcement-bot small{color:#655b49}
+
+
+/* The chatbot launcher gently travels up and down without blocking the store. */
+.bot-open{animation:dahab-bot-float 5.2s ease-in-out infinite;transform-origin:center;will-change:transform}
+@keyframes dahab-bot-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-42px)}}
+.bot-open:hover,.bot-open:focus-visible,.bot-open.is-chat-open{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.bot-open{animation:none;will-change:auto}}
