@@ -1117,11 +1117,13 @@ export default {
       if (url.pathname === "/api/owner/automation" && request.method === "GET") {
         try {
           await ensureAutomationTables(env);
-          const [settings,runs]=await Promise.all([
+          const history = url.searchParams.get("history") === "1";
+          const [settings,runs,metrics]=await Promise.all([
             env.DB.prepare("SELECT enabled,batch_size,last_run_at,last_status,last_summary,updated_at FROM owner_automation WHERE id=1").first(),
-            env.DB.prepare("SELECT id,status,imported,skipped,failed,summary,created_at FROM automation_runs ORDER BY created_at DESC LIMIT 10").all()
+            env.DB.prepare("SELECT id,status,imported,skipped,failed,summary,created_at FROM automation_runs ORDER BY created_at DESC LIMIT ?").bind(history?50:10).all(),
+            env.DB.prepare("SELECT COUNT(*) AS total_runs,COALESCE(SUM(imported),0) AS imported_total,COALESCE(SUM(skipped),0) AS skipped_total,COALESCE(SUM(failed),0) AS failed_total FROM automation_runs").first()
           ]);
-          return json({settings:settings||{enabled:0,batch_size:5},runs:runs.results||[]},200);
+          return json({settings:settings||{enabled:0,batch_size:5},runs:runs.results||[],metrics:metrics||{total_runs:0,imported_total:0,skipped_total:0,failed_total:0}},200);
         } catch { return json({error:"automation_unavailable",message:"تعذر تحميل إعدادات النشر التلقائي."},503); }
       }
       if (url.pathname === "/api/owner/automation" && request.method === "POST") {
