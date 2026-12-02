@@ -1,12 +1,13 @@
 import { AwsClient } from "aws4fetch";
 
-const json = (data, status = 200) => new Response(JSON.stringify(data), {
+const json = (data, status = 200, extraHeaders = {}) => new Response(JSON.stringify(data), {
   status,
   headers: {
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type,authorization"
+    "access-control-allow-headers": "content-type,authorization",
+    ...extraHeaders
   }
 });
 
@@ -1057,7 +1058,7 @@ export default {
         }
       }
 
-      const revokeSession = url.pathname.match(/^\\/api\\/owner\\/security\\/sessions\\/([0-9a-f-]{36})\\/revoke$/i);
+      const revokeSession = url.pathname.match(/^\/api\/owner\/security\/sessions\/([0-9a-f-]{36})\/revoke$/i);
       if (revokeSession && request.method === "POST") {
         try {
           const target = await env.DB.prepare("SELECT id,token_hash FROM auth_sessions WHERE id=? AND uid=? LIMIT 1").bind(revokeSession[1],uid).first();
