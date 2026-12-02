@@ -1,4 +1,4 @@
-const CACHE_NAME = "dahab-play-shell-v79";
+const CACHE_NAME = "dahab-play-shell-v80";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -14,7 +14,8 @@ const APP_SHELL = [
   "/contact.html",
   "/contact.js?v=20261130-1",
   "/manifest.webmanifest",
-  "/icon.svg"
+  "/icon.svg",
+  "/password-visibility.js?v=20261202-1"
 ];
 
 self.addEventListener("install", (event) => {
