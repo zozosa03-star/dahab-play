@@ -30,6 +30,17 @@
   </form>
 </dialog>
 <main>
+<dialog id="welcome-announcement" class="welcome-announcement" aria-labelledby="welcome-announcement-title">
+  <div class="welcome-announcement-card">
+    <div class="welcome-announcement-mark" aria-hidden="true">✦</div>
+    <p class="welcome-announcement-kicker">إعلان ترحيبي</p>
+    <h2 id="welcome-announcement-title">أهلاً بك في دهب بلاي</h2>
+    <p class="welcome-announcement-copy">وجهتك لاكتشاف التطبيقات والألعاب وتنزيلها بسهولة وأمان.</p>
+    <div class="welcome-announcement-bot"><span>✧</span><strong>البوت الذكي المطوّر من رائد ديب</strong><small>اسأله عن أي موضوع، فهو مساعدك الذكي داخل دهب بلاي.</small></div>
+    <button id="welcome-announcement-close" type="button">ابدأ التصفح</button>
+  </div>
+</dialog>
+
 <section id="home-panel" class="view-panel home-panel"><section class="banner-slot banner-slot-large" id="banner-top" aria-label="مساحة الإعلان الرئيسية"><div id="main-ad-content" class="main-ad-content"><span>مساحة الإعلان الرئيسية</span></div><button id="advertise-open" type="button">اطلب إعلانك</button></section>
 <section class="download-shortcuts" aria-label="تطبيقات المحافظ">
   <button class="download-shortcut" type="button" data-wallet-app="sham" aria-label="تفاصيل شام كاش">
@@ -190,5 +201,5 @@
 <!-- Cloud banner is rendered safely by app.js inside #main-ad-content. -->
 
 <script src="/prayer.js?v=20261202-settings-controls-1"></script>
-<script src="/app.js?v=20261202-native-install-flow-2"></script>
+<script src="/app.js?v=20261202-welcome-announcement-1"></script>
 </body></html>
