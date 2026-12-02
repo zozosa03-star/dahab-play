@@ -283,8 +283,7 @@ function nativeStatusMarkup(status) {
     return;
   }
   if (installed && !upToDate) {
-    action.dataset.nativeAction = status.downloaded ? "install" : "download";
-    action.innerHTML = '<span class="install-button-icon">↻</span><span>' + (status.downloaded ? "تثبيت التحديث" : "تحديث") + '</span>';
+    action.outerHTML = '<button type="button" class="download-btn install-btn" data-native-action="' + (status.downloaded ? "install" : "download") + '"><span class="install-button-icon">↻</span><span>' + (status.downloaded ? "تثبيت التحديث" : "تحديث") + '</span></button><button type="button" class="detail-cancel-btn" data-native-action="uninstall">حذف</button>';
     if (statusText) statusText.textContent = "المثبت حالياً " + (status.versionName || "إصدار أقدم") + " · المتوفر " + (app.version || "الأحدث");
   } else if (status.downloaded) {
     action.dataset.nativeAction = "install";
@@ -295,7 +294,19 @@ function nativeStatusMarkup(status) {
     action.innerHTML = '<span class="install-button-icon">↓</span><span>تنزيل وتثبيت</span>';
     if (statusText) statusText.textContent = "سيُحفظ ملف التثبيت داخل دهب بلاي ثم يُفتح مثبت Android.";
   }
-  if (progress && !status.downloaded) progress.hidden = true;
+  if (progress && status.downloaded) {
+    const bytes = Number(status.downloadedBytes) || 0;
+    const ring = progress.querySelector(".progress-ring");
+    const value = progress.querySelector(".progress-value");
+    const label = progress.querySelector(".progress-status");
+    const size = progress.querySelector(".progress-size");
+    ring?.style.setProperty("--progress", "100%");
+    ring?.classList.remove("is-indeterminate");
+    if (value) value.textContent = "100%";
+    if (label) label.textContent = "الملف جاهز للتثبيت";
+    if (size) size.textContent = (bytes / 1048576).toFixed(2) + " MB · محفوظ داخل دهب بلاي";
+    progress.hidden = false;
+  } else if (progress) progress.hidden = true;
 }
 window.onDahabAppStatus = raw => {
   try { nativeStatusMarkup(typeof raw === "string" ? JSON.parse(raw) : raw); } catch {}
