@@ -355,7 +355,34 @@ function isEligible2113Entry(app) {
     page.protocol === "https:" && page.hostname === "h5.2113.net" &&
     /^\/apps\/[a-z0-9-]+\.html$/i.test(page.pathname);
 }
+async function ensureAppSourceColumns(env) {
+  const db = env.DB;
+  const readColumns = async () => {
+    const result = await db.prepare("PRAGMA table_info(apps)").all();
+    return new Set((result.results || []).map(column => column.name));
+  };
+  let columns = await readColumns();
+  if (!columns.size) throw new Error("apps_table_unavailable");
+  for (const [name, definition] of [
+    ["source_url", "TEXT"],
+    ["source_kind", "TEXT"],
+    ["source_label", "TEXT"],
+    ["license", "TEXT"]
+  ]) {
+    if (columns.has(name)) continue;
+    try {
+      await db.prepare("ALTER TABLE apps ADD COLUMN " + name + " " + definition).run();
+      columns.add(name);
+    } catch (error) {
+      columns = await readColumns();
+      if (!columns.has(name)) throw error;
+    }
+  }
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_apps_package_name ON apps(package_name)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_apps_source_kind ON apps(source_kind)").run();
+}
 async function ensureAutomationTables(env) {
+  await ensureAppSourceColumns(env);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS owner_automation (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0, batch_size INTEGER NOT NULL DEFAULT 5, lock_until TEXT, last_run_at TEXT, last_status TEXT, last_summary TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await env.DB.prepare("INSERT OR IGNORE INTO owner_automation (id,enabled,batch_size) VALUES (1,0,5)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS automation_runs (id TEXT PRIMARY KEY, status TEXT NOT NULL, imported INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, summary TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
@@ -419,6 +446,11 @@ async function import2113App(request, env, uid) {
   try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
   const packageName = cleanText(body?.package_name, 160);
   if (!PACKAGE_NAME.test(packageName)) return json({ error: "invalid_package", message: "أدخل اسم حزمة صحيحاً." }, 400);
+
+  // Upgrade older production D1 databases before querying source metadata.
+  try { await ensureAppSourceColumns(env); } catch {
+    return json({ error: "app_schema_unavailable", message: "تعذر تجهيز حقول مصدر التطبيقات في قاعدة البيانات." }, 503);
+  }
 
   // Enforce the agreed 150-app import target on the server, including manual bulk imports.
   try {
@@ -938,6 +970,9 @@ export default {
     if (url.pathname === "/api/apps" && request.method === "GET") {
       if (!env.DB) {
         return json({ error: "database_unavailable", message: "قاعدة بيانات التطبيقات غير متصلة حالياً." }, 503);
+      }
+      try { await ensureAppSourceColumns(env); } catch {
+        return json({ error: "app_schema_unavailable", message: "تعذر تجهيز حقول مصدر التطبيقات في قاعدة البيانات." }, 503);
       }
       const q = cleanText(url.searchParams.get("q"), 80);
       const category = cleanText(url.searchParams.get("category"), 60);
