@@ -248,6 +248,17 @@ async function requireOwner(request, env) {
 }
 
 
+async function ensureManagedAdColumns(env) {
+  const adInfo = await env.DB.prepare("PRAGMA table_info(ads)").all();
+  const adColumns = new Set((adInfo.results || []).map(column => column.name));
+  for (const [name, definition] of [["media_key", "TEXT"], ["media_type", "TEXT"]]) {
+    if (!adColumns.has(name)) await env.DB.prepare("ALTER TABLE ads ADD COLUMN " + name + " " + definition).run();
+  }
+  const inquiryInfo = await env.DB.prepare("PRAGMA table_info(ad_inquiries)").all();
+  const inquiryColumns = new Set((inquiryInfo.results || []).map(column => column.name));
+  if (!inquiryColumns.has("published_ad_id")) await env.DB.prepare("ALTER TABLE ad_inquiries ADD COLUMN published_ad_id TEXT").run();
+}
+
 async function ensureAdInquiryColumns(env) {
   const result = await env.DB.prepare("PRAGMA table_info(ad_inquiries)").all();
   const columns = new Set((result.results || []).map(column => column.name));
@@ -1527,11 +1538,33 @@ export default {
       }
     }
 
+    const publicAdCreative = url.pathname.match(/^\\/api\\/ads\\/([0-9a-f-]{36})\\/creative$/i);
+    if (publicAdCreative && request.method === "GET") {
+      try {
+        await ensureManagedAdColumns(env);
+        const ad = await env.DB.prepare("SELECT media_key,media_type FROM ads WHERE id=? AND enabled=1 AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) LIMIT 1").bind(publicAdCreative[1]).first();
+        if (!ad?.media_key) return json({ error: "creative_not_found" }, 404);
+        const object = await getAppFiles(env)?.get(ad.media_key);
+        if (!object?.body) return json({ error: "creative_not_found" }, 404);
+        return new Response(object.body, { headers: { "content-type": ad.media_type || "application/octet-stream", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" } });
+      } catch { return json({ error: "creative_unavailable" }, 503); }
+    }
+
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       try {
-        const { results } = await env.DB.prepare("SELECT id,title,html_code,starts_at,ends_at FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at ASC LIMIT 100").all();
-        return json({ ads: results || [] }, 200, { "cache-control": "no-store" });
+        await ensureManagedAdColumns(env);
+        const { results } = await env.DB.prepare("SELECT id,title,html_code,media_key,media_type,target_url,starts_at,ends_at FROM ads WHERE enabled=1 AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) AND (html_code IS NOT NULL OR media_key IS NOT NULL) ORDER BY created_at ASC LIMIT 100").all();
+        const ads = (results || []).map(ad => {
+          if (!ad.media_key) return { id: ad.id, title: ad.title, html_code: ad.html_code, starts_at: ad.starts_at, ends_at: ad.ends_at };
+          const creativeUrl = "/api/ads/" + encodeURIComponent(ad.id) + "/creative";
+          const link = typeof ad.target_url === "string" && /^https:\\/\\//i.test(ad.target_url) ? ad.target_url.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;") : "";
+          const content = ad.media_type && ad.media_type.startsWith("video/")
+            ? '<video controls playsinline muted loop preload="metadata"><source src="' + creativeUrl + '" type="' + ad.media_type + '"></video>'
+            : '<img src="' + creativeUrl + '" alt="إعلان" style="display:block;width:100%;max-height:320px;object-fit:contain">';
+          return { id: ad.id, title: ad.title, html_code: link ? '<a href="' + link + '">' + content + '</a>' : content, starts_at: ad.starts_at, ends_at: ad.ends_at };
+        });
+        return json({ ads }, 200, { "cache-control": "no-store" });
       } catch { return json({ ads: [] }); }
     }
 
@@ -1911,7 +1944,7 @@ export default {
         const status=cleanText(url.searchParams.get("status"),24)||"pending";
         if(!["pending","approved","rejected"].includes(status))return json({error:"invalid_status"},400);
         try{await ensureAdInquiryColumns(env);
-          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
+          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,created_at,published_ad_id FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
           return json({inquiries:results||[]});
         }catch{return json({error:"database_error",message:"تعذر تحميل طلبات الإعلانات."},500);}
       }
@@ -1924,6 +1957,44 @@ export default {
           const object=await storage.get(item.file_key);if(!object?.body)return json({error:"file_not_found"},404);
           return new Response(object.body,{headers:{"content-type":item.file_type||"application/octet-stream","content-disposition":"inline; filename*=UTF-8''"+encodeURIComponent(item.file_name||"creative"),"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
         }catch{return json({error:"file_unavailable"},503);}
+      }
+
+      const adPublish = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/publish$/i);
+      if (adPublish && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const durationDays = Number(body?.duration_days);
+        if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 365) return json({ error: "invalid_duration", message: "مدة الإعلان يجب أن تكون بين يوم و365 يوماً." }, 400);
+        try {
+          await ensureAdInquiryColumns(env);
+          await ensureManagedAdColumns(env);
+          const inquiry = await env.DB.prepare("SELECT * FROM ad_inquiries WHERE id=? LIMIT 1").bind(adPublish[1]).first();
+          if (!inquiry) return json({ error: "inquiry_not_found" }, 404);
+          if (inquiry.published_ad_id) return json({ error: "already_published", message: "تم نشر هذا الطلب مسبقاً." }, 409);
+          if (inquiry.status !== "pending") return json({ error: "not_pending", message: "الطلب لم يعد بانتظار المراجعة." }, 409);
+          if (inquiry.ad_type === "banner_code") {
+            if (!inquiry.html_code || inquiry.html_code.length < 20) return json({ error: "creative_missing" }, 400);
+          } else if (!inquiry.file_key || !inquiry.file_type) return json({ error: "creative_missing", message: "ملف الإعلان غير موجود." }, 400);
+          if (inquiry.target_url) {
+            try { if (new URL(inquiry.target_url).protocol !== "https:") throw new Error("bad"); }
+            catch { return json({ error: "invalid_url", message: "رابط الإعلان غير صالح." }, 400); }
+          }
+          const adId = crypto.randomUUID();
+          const mediaKey = inquiry.ad_type === "banner_code" ? null : inquiry.file_key;
+          const mediaType = mediaKey ? inquiry.file_type : null;
+          await env.DB.prepare("INSERT INTO ads (id,title,description,target_url,starts_at,ends_at,enabled,html_code,media_key,media_type) VALUES (?,?,?,?,CURRENT_TIMESTAMP,datetime(CURRENT_TIMESTAMP, '+' || ? || ' days'),1,?,?,?)")
+            .bind(adId, inquiry.title, inquiry.description || "", inquiry.target_url || null, durationDays, inquiry.ad_type === "banner_code" ? inquiry.html_code : null, mediaKey, mediaType).run();
+          const updated = await env.DB.prepare("UPDATE ad_inquiries SET status='approved',published_ad_id=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending' AND published_ad_id IS NULL").bind(adId, uid, inquiry.id).run();
+          if (!updated.meta?.changes) {
+            await env.DB.prepare("DELETE FROM ads WHERE id=?").bind(adId).run();
+            return json({ error: "not_pending", message: "تم تحديث الطلب من جلسة أخرى." }, 409);
+          }
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), uid, "ad_inquiry_published", "ad", adId, JSON.stringify({ inquiry_id: inquiry.id, duration_days: durationDays })).run();
+          return json({ ok: true, ad_id: adId, message: "تم نشر الإعلان في دهب بلاي وإضافته إلى نظام التدوير." }, 201);
+        } catch (error) {
+          console.error("Owner ad publish failed", String(error?.message || error).slice(0, 200));
+          return json({ error: "ad_publish_failed", message: "تعذر نشر الإعلان. تحقق من قاعدة البيانات والتخزين." }, 500);
+        }
       }
 
       const adReview = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/review$/i);
