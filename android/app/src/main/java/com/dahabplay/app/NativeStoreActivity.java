@@ -22,6 +22,8 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.text.method.HideReturnsTransformationMethod;
+import android.text.method.PasswordTransformationMethod;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -117,7 +119,7 @@ public class NativeStoreActivity extends Activity {
             if (error == null) {
                 JSONObject user = data.optJSONObject("user");
                 if (user != null && !user.isNull("uid")) {
-                    accountLabel.setText(user.optString("display_name", "حسابي"));
+                    accountLabel.setText("owner".equals(user.optString("role", "")) ? "مالك دهب ✦" : user.optString("display_name", "حسابي"));
                 } else accountLabel.setText("تسجيل الدخول");
             }
             loadCatalog();
@@ -228,14 +230,14 @@ public class NativeStoreActivity extends Activity {
         String message = app.optString("description", "") + "\n\nالإصدار: " + app.optString("version", "غير محدد")
             + "\nالمطور: " + app.optString("developer", "غير محدد")
             + "\n\n" + (download.isEmpty() ? app.optString("source_reason", "التنزيل غير متاح حالياً.") : "ملف التنزيل متاح من دهب بلاي.");
+        if (!source.isEmpty() && !download.isEmpty()) message += "\\n\\nالمصدر الرسمي: " + source;
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
             .setTitle(app.optString("name", "تفاصيل التطبيق"))
             .setMessage(message)
             .setNegativeButton("إغلاق", null);
         if (!download.isEmpty()) dialog.setPositiveButton("تنزيل APK", (d,w) -> enqueueVerifiedDownload(app, download));
         else if (!source.isEmpty()) dialog.setPositiveButton("المصدر الرسمي", (d,w) -> openUrl(source));
-        if (!source.isEmpty() && !download.isEmpty()) dialog.setNeutralButton("المصدر الرسمي", (d,w) -> openUrl(source));
-        else if (!app.optString("id", "").isEmpty()) dialog.setNeutralButton("حفظ بمكتبتي", (d,w) -> saveToLibrary(app));
+        if (!app.optString("id", "").isEmpty()) dialog.setNeutralButton("حفظ بمكتبتي", (d,w) -> saveToLibrary(app));
         dialog.show();
     }
 
@@ -338,8 +340,23 @@ public class NativeStoreActivity extends Activity {
         EditText email = field("البريد الإلكتروني");
         EditText password = field("كلمة المرور");
         password.setInputType(129);
+        password.setTransformationMethod(PasswordTransformationMethod.getInstance());
+        LinearLayout passwordRow = new LinearLayout(this);
+        passwordRow.setOrientation(LinearLayout.HORIZONTAL);
+        passwordRow.setGravity(Gravity.CENTER_VERTICAL);
+        passwordRow.addView(password, new LinearLayout.LayoutParams(0, dp(48), 1));
+        TextView eye = label("👁", 20, GOLD, true);
+        eye.setGravity(Gravity.CENTER);
+        eye.setPadding(dp(12), 0, dp(12), 0);
+        eye.setOnClickListener(v -> {
+            boolean reveal = password.getTransformationMethod() instanceof PasswordTransformationMethod;
+            password.setTransformationMethod(reveal ? HideReturnsTransformationMethod.getInstance() : PasswordTransformationMethod.getInstance());
+            password.setSelection(password.getText().length());
+            eye.setText(reveal ? "◉" : "👁");
+        });
+        passwordRow.addView(eye, new LinearLayout.LayoutParams(dp(52), dp(48)));
         EditText display = field("الاسم (لإنشاء حساب جديد)");
-        form.addView(email); form.addView(password); form.addView(display);
+        form.addView(email); form.addView(passwordRow); form.addView(display);
         final boolean[] register = {false};
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("تسجيل الدخول")
             .setView(form)
