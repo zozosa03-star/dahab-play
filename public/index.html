@@ -17,13 +17,20 @@
 <div class="menu-backdrop" id="menu-backdrop" hidden><aside class="store-menu" id="store-menu" aria-label="القائمة الرئيسية"><div class="menu-heading"><strong>قائمة دهب بلاي</strong><button id="menu-close" type="button" aria-label="إغلاق القائمة">×</button></div><button id="login" class="menu-link" type="button">الحساب / تسجيل الدخول</button><button class="menu-link view-button" type="button" data-view="library">مكتبتي</button><button class="menu-link view-button" type="button" data-view="updates">التحديثات</button><button class="menu-link view-button" type="button" data-view="points">النقاط</button><a class="menu-link" href="#banner-top">الإعلانات وطلب إعلان</a><a class="menu-link" data-owner-only hidden href="/admin.html">الإدارة</a><a class="menu-link" href="/developer.html">المطورون</a><a class="menu-link" href="/terms.html">الشروط والأحكام</a><a class="menu-link" href="/privacy.html">سياسة الخصوصية</a><a class="menu-link" href="/rights.html">الملكية الفكرية</a><a class="menu-link" href="/licenses.html">التراخيص ومصادر التطبيقات</a><a class="menu-link" href="/contact.html">مراسلة الإدارة</a><button class="menu-link view-button" type="button" data-view="settings">الإعدادات</button></aside></div><div class="store-layout"><div class="store-content">
 <nav class="cats category-tabs" id="categories" aria-label="أقسام التطبيقات"><button class="active" data-category="تواصل" aria-pressed="true">تواصل</button><button data-category="ألعاب" aria-pressed="false">ألعاب</button><button data-category="أدوات" aria-pressed="false">أدوات</button><button data-category="تعليم" aria-pressed="false">تعليم</button><button data-category="تعديل" aria-pressed="false">تعديل</button><button data-category="ترفيه" aria-pressed="false">ترفيه</button><button data-category="كتب" aria-pressed="false">كتب</button><button data-category="تسوق" aria-pressed="false">تسوق</button><button data-category="خدمات" aria-pressed="false">خدمات</button><button data-category="سفر" aria-pressed="false">سفر</button><button data-category="رياضة" aria-pressed="false">رياضة</button></nav>
 <dialog id="advertise-dialog" aria-labelledby="advertise-title">
-  <form id="advertise-form" class="auth-form">
+  <form id="advertise-form" class="auth-form" enctype="multipart/form-data">
     <h2 id="advertise-title">طلب مساحة إعلانية</h2>
     <label>اسمك أو اسم الشركة <input name="advertiser" required minlength="2" maxlength="100"></label>
     <label>وسيلة التواصل (هاتف أو بريد) <input name="contact" required minlength="4" maxlength="160"></label>
     <label>عنوان الإعلان <input name="title" required minlength="3" maxlength="100"></label>
     <label>وصف الإعلان <textarea name="description" required minlength="10" maxlength="700" rows="3"></textarea></label>
+    <label>نوع الإعلان <select name="ad_type" id="advertise-type" required>
+      <option value="image">إعلان صورة</option><option value="video">إعلان فيديو</option>
+      <option value="banner_file">بنر صورة من الهاتف</option><option value="banner_code">بنر بكود HTML</option>
+    </select></label>
+    <label id="advertise-file-wrap">ملف الإعلان <input name="creative" id="advertise-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required></label>
+    <label id="advertise-code-wrap" hidden>كود البنر HTML <textarea name="html_code" id="advertise-html-code" minlength="20" maxlength="60000" rows="6" spellcheck="false" placeholder="ألصق كود البنر هنا"></textarea></label>
     <label>رابط الإعلان (اختياري) <input name="target_url" type="url" placeholder="https://..." maxlength="500"></label>
+    <p class="note">حجم الملف الأقصى 25 ميغابايت. كود البنر يُحفظ للمراجعة ولا يُشغّل تلقائياً.</p>
     <p id="advertise-message" role="status" aria-live="polite"></p>
     <button id="advertise-submit" type="submit">إرسال الطلب للمراجعة</button>
     <button id="advertise-cancel" type="button">إغلاق</button>
