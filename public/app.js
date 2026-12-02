@@ -276,13 +276,16 @@ function nativeStatusMarkup(status) {
   if (!action) return;
   const installed = status.installed === true;
   const upToDate = installed && dahabVersionCompare(status.versionName, app.version) >= 0;
+  if (!installed) wrap.querySelectorAll('[data-native-action="uninstall"]').forEach(button => button.remove());
   if (installed && upToDate) {
+    wrap.querySelectorAll('[data-native-action="uninstall"]').forEach(button => button.remove());
     action.outerHTML = '<button type="button" class="download-btn install-btn" data-native-action="open"><span class="install-button-icon">▶</span><span>فتح</span></button><button type="button" class="detail-cancel-btn" data-native-action="uninstall">حذف</button>';
     if (progress) progress.hidden = true;
     if (statusText) statusText.textContent = "التطبيق مثبت على جهازك · الإصدار " + (status.versionName || app.version);
     return;
   }
   if (installed && !upToDate) {
+    wrap.querySelectorAll('[data-native-action="uninstall"]').forEach(button => button.remove());
     action.outerHTML = '<button type="button" class="download-btn install-btn" data-native-action="' + (status.downloaded ? "install" : "download") + '"><span class="install-button-icon">↻</span><span>' + (status.downloaded ? "تثبيت التحديث" : "تحديث") + '</span></button><button type="button" class="detail-cancel-btn" data-native-action="uninstall">حذف</button>';
     if (statusText) statusText.textContent = "المثبت حالياً " + (status.versionName || "إصدار أقدم") + " · المتوفر " + (app.version || "الأحدث");
   } else if (status.downloaded) {
