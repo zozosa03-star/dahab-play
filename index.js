@@ -256,7 +256,14 @@ async function ensureAdInquiryColumns(env) {
     ["ad_type", "TEXT NOT NULL DEFAULT 'image'"], ["file_key", "TEXT"],
     ["file_name", "TEXT"], ["file_type", "TEXT"], ["file_size", "INTEGER NOT NULL DEFAULT 0"],
     ["html_code", "TEXT"]
-  ]) if (!columns.has(name)) await env.DB.prepare("ALTER TABLE ad_inquiries ADD COLUMN " + name + " " + definition).run();
+  ]) {
+    if (columns.has(name)) continue;
+    try { await env.DB.prepare("ALTER TABLE ad_inquiries ADD COLUMN " + name + " " + definition).run(); }
+    catch (error) {
+      const refreshed = await env.DB.prepare("PRAGMA table_info(ad_inquiries)").all();
+      if (!(refreshed.results || []).some(column => column.name === name)) throw error;
+    }
+  }
 }
 
 function getAppFiles(env) {
