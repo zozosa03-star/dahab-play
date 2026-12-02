@@ -912,10 +912,11 @@ async function downloadApprovedApp(appId, request, env) {
       if (existing?.status === "completed") return json({ error: "offer_already_redeemed", message: "سبق أن حصلت على نقاط هذا العرض." }, 409);
       if (!existing) {
         redemptionId = crypto.randomUUID();
-        const reserved = await env.DB.prepare("INSERT INTO reward_redemptions (id,offer_id,uid,app_id,points_awarded,status) SELECT ?,?,?,?,?, 'pending' WHERE EXISTS (SELECT 1 FROM reward_offers WHERE id=? AND (max_redemptions=0 OR (SELECT COUNT(*) FROM reward_redemptions WHERE offer_id=?)<max_redemptions))").bind(redemptionId,offerId,user.uid,appId,Number(offer.points),offerId,offerId).run();
+        const reserved = await env.DB.prepare("INSERT INTO reward_redemptions (id,offer_id,uid,app_id,points_awarded,status) SELECT ?,?,?,?,?, 'pending' WHERE EXISTS (SELECT 1 FROM reward_offers WHERE id=? AND (max_redemptions=0 OR (SELECT COUNT(*) FROM reward_redemptions WHERE offer_id=? AND (status='completed' OR created_at>=datetime('now','-1 day')))<max_redemptions))").bind(redemptionId,offerId,user.uid,appId,Number(offer.points),offerId,offerId).run();
         if (!Number(reserved.meta?.changes || 0)) return json({ error: "offer_limit_reached", message: "اكتمل عدد المشاركات في هذا العرض." }, 409);
       } else {
         redemptionId = existing.id;
+        await env.DB.prepare("UPDATE reward_redemptions SET created_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(redemptionId).run();
       }
     } catch (error) {
       console.error("Reward redemption start failed:", String(error?.message || error).slice(0, 200));
@@ -1311,7 +1312,7 @@ export default {
           env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE uid=?").bind(user.uid).first(),
           env.DB.prepare("SELECT delta,reason,reference_id,created_at FROM points_ledger WHERE uid=? ORDER BY created_at DESC LIMIT 30").bind(user.uid).all(),
           env.DB.prepare("SELECT bronze_points,silver_points,gold_points,platinum_points FROM reward_level_settings WHERE id=1").first(),
-          env.DB.prepare("SELECT o.id,o.app_id,o.title,o.description,o.image_url,o.points,o.max_redemptions,a.name AS app_name,a.icon_url,a.version,(SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id) AS redemptions FROM reward_offers o JOIN apps a ON a.id=o.app_id WHERE o.enabled=1 AND a.status='approved' AND (o.starts_at IS NULL OR o.starts_at<=CURRENT_TIMESTAMP) AND (o.ends_at IS NULL OR o.ends_at>CURRENT_TIMESTAMP) AND (o.max_redemptions=0 OR (SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id)<o.max_redemptions OR EXISTS (SELECT 1 FROM reward_redemptions pending WHERE pending.offer_id=o.id AND pending.uid=? AND pending.status='pending')) AND NOT EXISTS (SELECT 1 FROM reward_redemptions mine WHERE mine.offer_id=o.id AND mine.uid=? AND mine.status='completed') ORDER BY o.created_at DESC LIMIT 100").bind(user.uid,user.uid).all()
+          env.DB.prepare("SELECT o.id,o.app_id,o.title,o.description,o.image_url,o.points,o.max_redemptions,a.name AS app_name,a.icon_url,a.version,(SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day'))) AS redemptions FROM reward_offers o JOIN apps a ON a.id=o.app_id WHERE o.enabled=1 AND a.status='approved' AND (o.starts_at IS NULL OR o.starts_at<=CURRENT_TIMESTAMP) AND (o.ends_at IS NULL OR o.ends_at>CURRENT_TIMESTAMP) AND (o.max_redemptions=0 OR (SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day')))<o.max_redemptions OR EXISTS (SELECT 1 FROM reward_redemptions pending WHERE pending.offer_id=o.id AND pending.uid=? AND pending.status='pending')) AND NOT EXISTS (SELECT 1 FROM reward_redemptions mine WHERE mine.offer_id=o.id AND mine.uid=? AND mine.status='completed') ORDER BY o.created_at DESC LIMIT 100").bind(user.uid,user.uid).all()
         ]);
         const points = Number(balanceRow?.balance || 0);
         const levels = settings || { bronze_points: 0, silver_points: 100, gold_points: 500, platinum_points: 1000 };
@@ -1542,7 +1543,7 @@ export default {
 
       if (url.pathname === "/api/owner/reward-offers" && request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT o.id,o.app_id,o.title,o.description,o.image_url,o.points,o.enabled,o.starts_at,o.ends_at,o.max_redemptions,o.created_at,a.name AS app_name,(SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id) AS redemptions FROM reward_offers o JOIN apps a ON a.id=o.app_id ORDER BY o.created_at DESC LIMIT 200").all();
+          const { results } = await env.DB.prepare("SELECT o.id,o.app_id,o.title,o.description,o.image_url,o.points,o.enabled,o.starts_at,o.ends_at,o.max_redemptions,o.created_at,a.name AS app_name,(SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day'))) AS redemptions FROM reward_offers o JOIN apps a ON a.id=o.app_id ORDER BY o.created_at DESC LIMIT 200").all();
           return json({ offers: results || [] });
         } catch { return json({ error: "reward_offers_unavailable", message: "تأكد من تطبيق تحديث قاعدة البيانات 0009." }, 503); }
       }
