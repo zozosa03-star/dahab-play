@@ -907,7 +907,7 @@ async function downloadApprovedApp(appId, request, env) {
       try {
         const { done, value } = await reader.read();
         if (done) {
-          // Count and award points only after the complete response body has been consumed.
+          // Count the download only after the complete response body has been consumed.
           try { await env.DB.prepare("UPDATE apps SET downloads=downloads+1 WHERE id=? AND status='approved'").bind(appId).run(); } catch {}
           controller.close();
           return;
