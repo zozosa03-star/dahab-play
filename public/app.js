@@ -320,6 +320,24 @@ async function openAppDetails(app) {
     ? '<section class="source-note"><h3>المصدر الرسمي</h3><p><strong>' + sourceLabel + '</strong></p><p>' + escapeHtml(sourceReason) + '</p><a class="official-source-link" href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">زيارة المصدر الرسمي</a></section>'
     : '<section class="source-note"><h3>المصدر الرسمي</h3><p>' + escapeHtml(sourceReason) + '</p><p>رابط المصدر الرسمي غير متاح حالياً؛ لن نعرض رابطاً غير متحقق منه.</p></section>');
   download.innerHTML = actionMarkup + sourceMarkup;
+  const internalInstallLink = download.querySelector("a[data-internal-apk-download]");
+  if (internalInstallLink) {
+    const downloadKey = "dahab-play-downloaded:" +
+      encodeURIComponent(String(app.id || app.package_name || app.name || "app")) + ":" +
+      encodeURIComponent(String(app.version || "current"));
+    internalInstallLink.dataset.downloadKey = downloadKey;
+    try {
+      if (localStorage.getItem(downloadKey) === "1") {
+        internalInstallLink.dataset.downloadComplete = "1";
+        internalInstallLink.removeAttribute("href");
+        internalInstallLink.setAttribute("aria-disabled", "true");
+        internalInstallLink.innerHTML = '<span aria-hidden="true">✓</span><span>تم تنزيل التطبيق</span>';
+        updateDetailDownloadProgress(100, "التنزيل مكتمل مسبقاً");
+        const completedStatus = download.querySelector("#app-detail-download-status");
+        if (completedStatus) completedStatus.textContent = "هذا الإصدار تم تنزيله من قبل. افتح الملف الذي تم تنزيله وثبّته من Android؛ لن نكرر تنزيله تلقائياً.";
+      }
+    } catch {}
+  }
   const saved = readLibrary().some(item => (app.id && item.id === app.id) || item.name === app.name);
   download.insertAdjacentHTML("beforeend", '<button type="button" class="save-app-btn detail-save-btn" data-save-selected-app>' + (saved ? 'موجود في مكتبتي' : 'إضافة إلى مكتبتي') + '</button>');
   const form = document.querySelector("#app-review-form");
@@ -438,7 +456,7 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
   const apkLink = event.target.closest("a[data-internal-apk-download]");
   if (apkLink) {
     event.preventDefault();
-    if (activeDetailDownloadController) return;
+    if (apkLink.dataset.downloadComplete === "1" || activeDetailDownloadController) return;
     const controller = new AbortController();
     activeDetailDownloadController = controller;
     const cancelButton = document.querySelector("#app-detail-download [data-detail-cancel]");
@@ -480,7 +498,11 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
       updateDetailDownloadProgress(100, "اكتمل التنزيل");
-      apkLink.innerHTML = '<span aria-hidden="true">✓</span><span>اكتمل التنزيل</span>';
+      apkLink.dataset.downloadComplete = "1";
+      try { if (apkLink.dataset.downloadKey) localStorage.setItem(apkLink.dataset.downloadKey, "1"); } catch {}
+      apkLink.removeAttribute("href");
+      apkLink.setAttribute("aria-disabled", "true");
+      apkLink.innerHTML = '<span aria-hidden="true">✓</span><span>تم تنزيل التطبيق</span>';
       if (status) status.textContent = "اكتمل التنزيل. افتح الملف ووافق على التثبيت من Android.";
     } catch (error) {
       updateDetailDownloadProgress(0, error?.name === "AbortError" ? "تم إلغاء التنزيل" : "تعذّر التنزيل");
@@ -488,7 +510,7 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
     } finally {
       activeDetailDownloadController = null;
       apkLink.removeAttribute("aria-busy");
-      if (!apkLink.textContent.includes("اكتمل التنزيل")) apkLink.innerHTML = '<span class="install-button-icon" aria-hidden="true">↻</span><span>إعادة المحاولة</span>';
+      if (apkLink.dataset.downloadComplete !== "1") apkLink.innerHTML = '<span class="install-button-icon" aria-hidden="true">↻</span><span>إعادة المحاولة</span>';
       if (cancelButton) cancelButton.textContent = "إغلاق";
     }
   }
