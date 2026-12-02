@@ -872,6 +872,86 @@ async function downloadApprovedApp(appId, request, env) {
   });
 }
 
+function isWeatherQuestion(message) {
+  return /(?:الطقس|الجو|حالة\s*الطقس|درجة\s*الحرارة|الحرارة|تمطر|مطر|أمطار|الأمطار|الرياح|توقعات\s*الجو|weather|forecast)/i.test(String(message || ""));
+}
+
+function extractWeatherPlace(message) {
+  let value = String(message || "").trim();
+  value = value.replace(/^(?:شو|ما|كيف|كم|اعطني|أعطني|خبرني|قل لي|بدي اعرف|أريد معرفة)\s*/i, "");
+  value = value.replace(/(?:حالة\s*الطقس|الطقس|الجو|درجة\s*الحرارة|الحرارة|توقعات\s*الجو|weather|forecast)/ig, " ");
+  const match = value.match(/(?:^|\\s)(?:في|بمدينة|بمنطقة|ب|في\s+مدينة)\\s*([\\p{L}][\\p{L}\\s،,-]{1,60})/u);
+  if (!match) return "";
+  return match[1]
+    .replace(/[,،].*$/, "")
+    .replace(/\\s+(?:الآن|هلق|هلأ|اليوم|غداً|بكرا|غدا|حالياً|حاليا|هذه الليلة|الليلة).*$/i, "")
+    .trim();
+}
+
+function weatherCodeArabic(code) {
+  const descriptions = {
+    0: "سماء صافية", 1: "غائم جزئياً بشكل خفيف", 2: "غائم جزئياً", 3: "غائم",
+    45: "ضباب", 48: "ضباب متجمّد",
+    51: "رذاذ خفيف", 53: "رذاذ متوسط", 55: "رذاذ كثيف",
+    56: "رذاذ متجمّد خفيف", 57: "رذاذ متجمّد كثيف",
+    61: "مطر خفيف", 63: "مطر متوسط", 65: "مطر غزير",
+    66: "مطر متجمّد خفيف", 67: "مطر متجمّد غزير",
+    71: "ثلوج خفيفة", 73: "ثلوج متوسطة", 75: "ثلوج غزيرة", 77: "حبّات ثلج",
+    80: "زخات مطر خفيفة", 81: "زخات مطر متوسطة", 82: "زخات مطر قوية",
+    85: "زخات ثلج خفيفة", 86: "زخات ثلج قوية",
+    95: "عواصف رعدية", 96: "عواصف رعدية مع برد خفيف", 99: "عواصف رعدية مع برد كثيف"
+  };
+  return descriptions[Number(code)] || "حالة جوية غير محددة";
+}
+
+async function getLiveWeather(message) {
+  const place = extractWeatherPlace(message);
+  if (!place) return "أكيد! بأي مدينة أو منطقة بدك تعرف الطقس؟";
+  try {
+    const geoUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
+    geoUrl.search = new URLSearchParams({ name: place, count: "5", language: "ar", format: "json" }).toString();
+    const geoResponse = await fetch(geoUrl.toString(), { headers: { accept: "application/json" } });
+    if (!geoResponse.ok) throw new Error("geocoding_http_" + geoResponse.status);
+    const geo = await geoResponse.json();
+    const matches = Array.isArray(geo?.results) ? geo.results : [];
+    if (!matches.length) return "ما لقيت مدينة باسم " + place + ". اكتب اسم المدينة مع البلد حتى أحددها بدقة.";
+    const chosen = matches.find(item => item.country_code === "SY" && /جبلة|jableh|jabla/i.test(place + " " + item.name)) || matches[0];
+    const forecastUrl = new URL("https://api.open-meteo.com/v1/forecast");
+    forecastUrl.search = new URLSearchParams({
+      latitude: String(chosen.latitude),
+      longitude: String(chosen.longitude),
+      current: "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
+      daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+      forecast_days: "1",
+      timezone: "auto"
+    }).toString();
+    const weatherResponse = await fetch(forecastUrl.toString(), { headers: { accept: "application/json" } });
+    if (!weatherResponse.ok) throw new Error("forecast_http_" + weatherResponse.status);
+    const data = await weatherResponse.json();
+    const current = data?.current;
+    if (!current || typeof current.temperature_2m !== "number") throw new Error("weather_data_missing");
+    const daily = data?.daily || {};
+    const locationName = [chosen.name, chosen.admin1, chosen.country].filter(Boolean).join("، ");
+    const parts = [
+      "الطقس الآن في " + locationName + ": " + weatherCodeArabic(current.weather_code) + ".",
+      "درجة الحرارة " + Math.round(current.temperature_2m) + "°م، والمحسوسة " + Math.round(current.apparent_temperature) + "°م.",
+      "الرطوبة " + Math.round(current.relative_humidity_2m) + "%، والرياح " + Math.round(current.wind_speed_10m) + " كم/ساعة."
+    ];
+    if (typeof daily.temperature_2m_min?.[0] === "number" && typeof daily.temperature_2m_max?.[0] === "number") {
+      parts.push("المتوقع اليوم: العظمى " + Math.round(daily.temperature_2m_max[0]) + "°م والصغرى " + Math.round(daily.temperature_2m_min[0]) + "°م.");
+    }
+    if (typeof daily.precipitation_probability_max?.[0] === "number") {
+      parts.push("احتمال الهطول اليوم " + Math.round(daily.precipitation_probability_max[0]) + "%.");
+    }
+    parts.push("آخر وقت تحديث للبيانات: " + String(current.time || "").replace("T", " ") + " (" + String(data.timezone || "التوقيت المحلي") + ").");
+    parts.push("المصدر: Open-Meteo.");
+    return parts.join(" ");
+  } catch (error) {
+    console.error("Dahab live weather unavailable:", String(error?.message || error).slice(0, 160));
+    return "تعذّر جلب بيانات الطقس المباشرة حالياً. جرّب مرة ثانية بعد قليل.";
+  }
+}
+
 async function answerBot(message, env) {
   const lower = String(message || "").toLowerCase();
   let faqResults = [];
