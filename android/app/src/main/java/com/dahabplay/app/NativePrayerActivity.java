@@ -120,12 +120,15 @@ public class NativePrayerActivity extends Activity {
             currentTimings=data.optJSONObject("timings");
             if(currentTimings!=null) showTimings(currentTimings);
         } catch(Exception ignored) {}
+        if(!city.getText().toString().trim().isEmpty()&&!country.getText().toString().trim().isEmpty()) fetchTimings();
     }
 
     private void fetchTimings() {
         String c=city.getText().toString().trim(), co=country.getText().toString().trim();
         if(c.isEmpty()||co.isEmpty()) { status.setText("اكتب اسم المدينة والدولة أولاً."); return; }
         status.setText("جارٍ تحديث المواقيت…");
+        final boolean[] prayerEnabled = new boolean[keys.length];
+        for(int i=0;i<keys.length;i++) prayerEnabled[i]=notifications.isChecked()&&prayerChecks[i].isChecked();
         io.execute(() -> {
             HttpURLConnection connection=null;
             try {
@@ -147,7 +150,7 @@ public class NativePrayerActivity extends Activity {
                 if(payload.optInt("code")!=200||timings==null) throw new Exception("لم تصل مواقيت صحيحة لهذه المدينة.");
                 currentTimings=timings;
                 JSONObject enabled=new JSONObject();
-                for(int i=0;i<keys.length;i++) enabled.put(keys[i],notifications.isChecked()&&prayerChecks[i].isChecked());
+                for(int i=0;i<keys.length;i++) enabled.put(keys[i],prayerEnabled[i]);
                 JSONObject schedule=new JSONObject();
                 schedule.put("timings",timings); schedule.put("enabled",enabled);
                 PrayerScheduler.saveAndSchedule(this,schedule);
@@ -185,11 +188,12 @@ public class NativePrayerActivity extends Activity {
                 PrayerScheduler.saveAndSchedule(this,schedule);
             } catch(Exception ignored) {}
         }
-        requestPermissionsForPrayer();
+        if(notifications.isChecked()) requestPermissionsForPrayer();
         Toast.makeText(this,"تم حفظ إعدادات الصلاة والأذان.",Toast.LENGTH_SHORT).show();
     }
 
     private void requestPermissionsForPrayer() {
+        if(!notifications.isChecked()) return;
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},8111);
             return;
