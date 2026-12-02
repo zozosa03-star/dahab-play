@@ -515,3 +515,78 @@ test("banner ads add the missing HTML column before reading existing ads", async
   const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
   assert.match(schema, /CREATE TABLE IF NOT EXISTS ads[\s\S]*?html_code TEXT/);
 });
+
+test("2113 catalog accepts verified game pages under /games", async () => {
+  const originalFetch = globalThis.fetch;
+  const game = {
+    name: "Test Game", package: "org.example.testgame", page: "https://h5.2113.net/games/test-game.html",
+    category: "Puzzle & Arcade", version: "1.0.0", size: 1024, sha256: "a".repeat(64),
+    signers: ["b".repeat(64)], signedBy: "developer", source: "github", license: "MIT",
+    trackers: [], antiFeatures: []
+  };
+  globalThis.fetch = async input => {
+    assert.match(String(input), /raw\.githubusercontent\.com\/2113apps\//);
+    return new Response(JSON.stringify({ apps: [game] }), { headers: { "content-type": "application/json" } });
+  };
+  const DB = { prepare(sql) { return { first: async () => ({ total: 0 }) }; } };
+  try {
+    const response = await worker.fetch(request("/api/owner/apps/2113-catalog", {
+      headers: { authorization: "Bearer owner-token" }
+    }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.count, 1);
+    assert.equal(body.apps[0].name, "Test Game");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("owner 2113 importer accepts a verified game page under /games", async () => {
+  const originalFetch = globalThis.fetch;
+  const apkBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
+  const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", apkBytes))]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
+  const game = {
+    name: "Test Game", package: "org.example.testgame", page: "https://h5.2113.net/games/test-game.html",
+    category: "Puzzle & Arcade", version: "1.0.0", size: apkBytes.length, sha256,
+    signers: ["b".repeat(64)], signedBy: "developer", source: "github", license: "MIT",
+    trackers: [], antiFeatures: []
+  };
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url.includes("raw.githubusercontent.com/2113apps/")) return new Response(JSON.stringify({ apps: [game] }));
+    if (url === game.page) return new Response('<a href="https://h5-dl.2113.net/test-game.apk">Download</a>');
+    if (url.startsWith("https://h5-dl.2113.net/")) return new Response(apkBytes, { headers: { "content-length": String(apkBytes.length) } });
+    throw new Error("unexpected fetch " + url);
+  };
+  const statements = [];
+  let stored = false;
+  const DB = {
+    prepare(sql) {
+      return {
+        all: async () => ({ results: ["id", "package_name", "source_url", "source_kind", "source_label", "license"].map(name => ({ name })) }),
+        bind(...values) {
+          return {
+            first: async () => null,
+            run: async () => { statements.push({ sql, values }); return { success: true }; }
+          };
+        }
+      };
+    }
+  };
+  try {
+    const response = await worker.fetch(request("/api/owner/apps/import-2113", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer owner-token" },
+      body: JSON.stringify({ package_name: game.package })
+    }), {
+      AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB,
+      APP_FILES: { put: async (_key, _body, options) => { stored = true; assert.equal(options.customMetadata.sha256, sha256); }, delete: async () => {} }
+    });
+    assert.equal(response.status, 201);
+    assert.equal(stored, true);
+    assert.ok(statements.some(item => /INSERT INTO apps/.test(item.sql) && item.sql.includes("'2113'")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
