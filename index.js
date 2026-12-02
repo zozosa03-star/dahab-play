@@ -1451,7 +1451,11 @@ export default {
       const advertiserUser = await currentUser(request, env);
       try {
         const fee = await env.DB.prepare("SELECT amount_minor FROM commission_settings WHERE fee_key='ad_campaign' LIMIT 1").first();
-        if (Number(fee?.amount_minor || 0) > 0 && !advertiserUser) return json({error:"login_required",message:"سجّل الدخول قبل إرسال طلب إعلان مدفوع."},401);
+        if (Number(fee?.amount_minor || 0) > 0) {
+          if (!advertiserUser) return json({error:"login_required",message:"سجّل الدخول قبل إرسال طلب إعلان مدفوع."},401);
+          const barcode = await env.DB.prepare("SELECT value FROM store_settings WHERE key='sham_cash_barcode_key' LIMIT 1").first();
+          if (!barcode?.value) return json({error:"payment_not_configured",message:"لم يرفع المالك باركود شام كاش بعد؛ لا يمكن إرسال طلب مدفوع حالياً."},503);
+        }
       } catch { return json({error:"payment_settings_unavailable",message:"تعذر التحقق من إعدادات الدفع."},503); }
       if(adType==="banner_code"){
         if(htmlCode.length<20||htmlCode.length>60000||hasFile)return json({error:"invalid_creative",message:"أدخل كود البنر بين 20 و60000 حرفاً."},400);
@@ -1483,7 +1487,9 @@ export default {
         }
         await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status,ad_type,file_key,file_name,file_type,file_size,html_code,created_by) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?,?,?)")
           .bind(id,advertiser,contact,title,description,targetUrl||null,adType,fileKey,fileName,fileType,fileSize,adType==="banner_code"?htmlCode:null,advertiserUser?.uid||null).run();
-        return json({ok:true,id,message:"وصل طلبك مع المادة الإعلانية، وسيبقى قيد المراجعة قبل أي نشر أو دفع."},201);
+        const adFee=await env.DB.prepare("SELECT amount_minor,currency FROM commission_settings WHERE fee_key='ad_campaign' LIMIT 1").first();
+        const paymentRequired=Number(adFee?.amount_minor||0)>0;
+        return json({ok:true,id,payment:paymentRequired?{required:true,amount_minor:Number(adFee.amount_minor),currency:adFee.currency||"SYP",barcode_url:"/api/payments/sham-cash/barcode"}:{required:false},message:paymentRequired?"وصل طلب الإعلان. أرسل رقم الحوالة من قسم الدفع أدناه ليصل للإدارة للتحقق.":"وصل طلب الإعلان للمراجعة. لا يوجد رسم مدفوع مفعّل حالياً."},201);
       }catch{if(fileKey){try{await getAppFiles(env)?.delete(fileKey)}catch{}}return json({error:"save_failed",message:"تعذر حفظ الطلب أو رفع الملف. جرّب لاحقاً."},500);}
     }
 
@@ -2124,7 +2130,7 @@ export default {
           if (inquiry.published_ad_id) return json({ error: "already_published", message: "تم نشر هذا الطلب مسبقاً." }, 409);
           if (inquiry.status !== "pending") return json({ error: "not_pending", message: "الطلب لم يعد بانتظار المراجعة." }, 409);
           const adFee = await env.DB.prepare("SELECT amount_minor FROM commission_settings WHERE fee_key='ad_campaign' LIMIT 1").first();
-          if (Number(adFee?.amount_minor || 0) > 0 && inquiry.created_by) {
+          if (Number(adFee?.amount_minor || 0) > 0) {
             const paid = await env.DB.prepare("SELECT id FROM payment_requests WHERE purpose='ad_campaign' AND target_id=? AND status='verified' LIMIT 1").bind(inquiry.id).first();
             if (!paid) return json({ error:"payment_required",message:"لا يمكن نشر الإعلان قبل تأكيد الدفع يدوياً من قسم الدفع." },402);
           }
