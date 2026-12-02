@@ -240,8 +240,20 @@ let selectedDetailApp = null;
 async function openAppDetails(app) {
   selectedDetailApp = app;
   document.querySelector("#app-detail-title").textContent = app.name || "تطبيق";
-  document.querySelector("#app-detail-category").textContent = app.category || "أخرى";
-  document.querySelector("#app-detail-description").textContent = app.description || "لا يوجد شرح متاح حالياً.";
+  const detailCategoryAliases = {
+    "System Tools":"أدوات","Productivity":"أدوات","Network & Privacy":"أدوات","Media":"ترفيه",
+    "Reading & Maps":"كتب","Cloud & Self-Hosted":"أدوات","Customization":"تعديل","Root & Mods":"أدوات",
+    "Communication":"تواصل","Social":"تواصل","Games":"ألعاب","Game":"ألعاب","Education":"تعليم",
+    "Books":"كتب","Personalization":"تعديل","Entertainment":"ترفيه","Shopping":"تسوق",
+    "Services":"خدمات","Travel":"سفر","Sports":"رياضة"
+  };
+  const rawDetailCategory = String(app.category || "أدوات");
+  document.querySelector("#app-detail-category").textContent = detailCategoryAliases[rawDetailCategory] || rawDetailCategory;
+  const rawDetailDescription = String(app.description || "");
+  document.querySelector("#app-detail-description").textContent = /[\\u0600-\\u06FF]/.test(rawDetailDescription)
+    ? rawDetailDescription
+    : "تطبيق أندرويد باسم " + (app.name || "التطبيق") +
+      ". راجع الإصدار والمطوّر ومصدر التنزيل الظاهرين في هذه الصفحة قبل التثبيت.";
   document.querySelector("#app-detail-version").textContent = "الإصدار: " + (app.version || "غير محدد") + (app.license ? " · الترخيص: " + app.license : "");
   const developer = document.querySelector("#app-detail-developer");
   if (developer) developer.textContent = "المطوّر: " + (app.developer || "غير محدد");
