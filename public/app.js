@@ -1458,7 +1458,7 @@ advertiseForm?.addEventListener("submit", async event => {
     }
     renderAd(available[0]);
   }
-  async function load(){
+  async function load(advance=true){
     if(isLoading)return;
     isLoading=true;
     try{
@@ -1466,7 +1466,8 @@ advertiseForm?.addEventListener("submit", async event => {
       if(!response.ok)return;
       const data=await response.json();
       ads=Array.isArray(data.ads)?data.ads:[];
-      showNextAd();
+      const currentStillAvailable=eligibleAds().some(ad=>String(ad.id)===currentAdId);
+      if(advance||!currentStillAvailable)showNextAd();
     }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
     finally{isLoading=false;}
   }
@@ -1474,7 +1475,7 @@ advertiseForm?.addEventListener("submit", async event => {
     if(rotationTimer)clearInterval(rotationTimer);
     if(refreshTimer)clearInterval(refreshTimer);
     rotationTimer=setInterval(showNextAd,rotationMs);
-    refreshTimer=setInterval(load,refreshMs);
+    refreshTimer=setInterval(()=>load(false),refreshMs);
   }
   load();
   startRotation();
