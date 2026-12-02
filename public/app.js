@@ -1387,34 +1387,97 @@ advertiseForm?.addEventListener("submit", async event => {
     for(const child of node.childNodes)el.append(cleanNode(child));
     return el;
   }
+  let ads=[];
+  let currentAdId="";
+  let rotationTimer=0;
+  let refreshTimer=0;
+  let isLoading=false;
+  const rotationMs=10000;
+  const refreshMs=60000;
+  const lastAdStorageKey="dahab-play-last-banner-ad";
+  function readLastAdId(){
+    try{return localStorage.getItem(lastAdStorageKey)||"";}catch{return "";}
+  }
+  function rememberAd(id){
+    currentAdId=id||"";
+    try{if(id)localStorage.setItem(lastAdStorageKey,id);}catch{}
+  }
+  function eligibleAds(){
+    const now=Date.now();
+    return ads.filter(ad=>{
+      if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return false;
+      if(ad.ends_at){const end=Date.parse(String(ad.ends_at).replace(" ","T")+"Z");if(Number.isFinite(end)&&end<=now)return false;}
+      if(ad.starts_at){const start=Date.parse(String(ad.starts_at).replace(" ","T")+"Z");if(Number.isFinite(start)&&start>now)return false;}
+      return true;
+    });
+  }
+  function renderAd(ad){
+    if(!ad)return false;
+    const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
+    const fragment=document.createDocumentFragment();
+    // HTML parsers may move <style> blocks into <head>; collect them explicitly
+    // so safe, scoped animations are retained with the banner content.
+    for(const styleNode of parsed.querySelectorAll("style")){
+      const safe=safeStyleSheet(styleNode.textContent||"");
+      if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
+    }
+    for(const child of parsed.body.childNodes){
+      if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
+      fragment.append(cleanNode(child));
+    }
+    if(!fragment.childNodes.length)return false;
+    root.replaceChildren(fragment);
+    root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
+    root.dataset.adId=String(ad.id||"");
+    root.querySelectorAll("video").forEach(video=>{
+      const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
+      const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
+      video.play().catch(()=>{});
+    });
+    rememberAd(String(ad.id||""));
+    return true;
+  }
+  function showNextAd(){
+    const available=eligibleAds();
+    if(!available.length){
+      root.replaceChildren();
+      root.removeAttribute("data-ad-id");
+      root.setAttribute("aria-label","لا توجد إعلانات نشطة حالياً");
+      return;
+    }
+    const previous=currentAdId||readLastAdId();
+    let index=available.findIndex(ad=>String(ad.id)===previous);
+    if(index<0){
+      // First visit: start at a random position. Later visits continue after
+      // the last ad shown on this device instead of repeating the same ad.
+      index=Math.floor(Math.random()*available.length)-1;
+    }
+    for(let offset=1;offset<=available.length;offset++){
+      const candidate=available[(index+offset)%available.length];
+      if(String(candidate.id)!==previous&&renderAd(candidate))return;
+    }
+    renderAd(available[0]);
+  }
   async function load(){
+    if(isLoading)return;
+    isLoading=true;
     try{
-      const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});
+      const response=await fetch("/api/ads",{credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"}});
       if(!response.ok)return;
-      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads[0]:null;
-      if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
-      const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
-      const fragment=document.createDocumentFragment();
-      // HTML parsers may move <style> blocks into <head>; collect them explicitly
-      // so safe, scoped animations are retained with the banner content.
-      for(const styleNode of parsed.querySelectorAll("style")){
-        const safe=safeStyleSheet(styleNode.textContent||"");
-        if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
-      }
-      for(const child of parsed.body.childNodes){
-        if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
-        fragment.append(cleanNode(child));
-      }
-      if(!fragment.childNodes.length)return;
-      root.replaceChildren(fragment);root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
-      root.querySelectorAll("video").forEach(video=>{
-        const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
-        const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
-        video.play().catch(()=>{});
-      });
+      const data=await response.json();
+      ads=Array.isArray(data.ads)?data.ads:[];
+      showNextAd();
     }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
+    finally{isLoading=false;}
+  }
+  function startRotation(){
+    if(rotationTimer)clearInterval(rotationTimer);
+    if(refreshTimer)clearInterval(refreshTimer);
+    rotationTimer=setInterval(showNextAd,rotationMs);
+    refreshTimer=setInterval(load,refreshMs);
   }
   load();
+  startRotation();
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
 })();
 
