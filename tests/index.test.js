@@ -52,6 +52,29 @@ test("owner routes reject requests without a verified owner token", async () => 
   assert.equal(response.status, 401);
 });
 
+test("reward endpoints require an authenticated account or owner", async () => {
+  const points = await worker.fetch(request("/api/points"), {});
+  assert.equal(points.status, 401);
+  const rewards = await worker.fetch(request("/api/owner/reward-offers"), {});
+  assert.equal(rewards.status, 401);
+});
+
+test("owner reward levels reject thresholds that are not ascending", async () => {
+  const DB = { prepare() { return { bind() { return { first: async () => null }; } }; } };
+  const response = await worker.fetch(request("/api/owner/reward-levels", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ bronze_points: 0, silver_points: 100, gold_points: 90, platinum_points: 1000 })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error, "invalid_reward_levels");
+});
+
 test("developer upload rejects unauthenticated requests", async () => {
   const response = await worker.fetch(request("/api/developer/apps", { method: "POST" }), {});
   assert.equal(response.status, 401);
