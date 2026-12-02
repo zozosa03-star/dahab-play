@@ -49,6 +49,17 @@
 <p class="hint">ارفع فقط تطبيقاً تملك حقوق نشره أو لديك إذن بتوزيعه. التحقق من توقيع APK ومحتواه الأمني يحتاج مراجعة إضافية.</p>
 <button type="submit" id="upload-submit">إرسال التطبيق للمراجعة</button>
 </form>
+<section id="developer-payment-panel" hidden class="publish-panel">
+<h3>دفع رسوم رفع التطبيق — شام كاش</h3>
+<p id="developer-payment-amount" class="hint"></p>
+<img id="developer-payment-barcode" alt="باركود شام كاش" style="display:block;max-width:240px;width:100%;height:auto;margin:12px auto;background:#fff;padding:10px;border-radius:12px">
+<form id="developer-payment-form" class="publish-form">
+<label>رقم الحوالة / مرجع العملية <input name="provider_reference" required minlength="5" maxlength="80" autocomplete="off"></label>
+<p class="hint">إرسال الرقم لا يعني تأكيد الدفع. ستتحقق الإدارة من وصول الحوالة قبل اعتماد التطبيق.</p>
+<button type="submit" id="developer-payment-submit">إرسال رقم الحوالة للتحقق</button>
+</form>
+<p id="developer-payment-status" role="status" aria-live="polite"></p>
+</section>
 </section>
 <section class="publish-panel" id="update-panel" hidden>
 <h2>تحديث تطبيق منشور</h2>
@@ -102,6 +113,16 @@ document.querySelector("#upload").addEventListener("submit",async e=>{
   const r=await fetch("/api/developer/apps",{method:"POST",credentials:"same-origin",body:new FormData(form)});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر رفع التطبيق");
   statusEl.textContent=d.message||"تم إرسال التطبيق للمراجعة.";form.reset();await loadDeveloperApps();
+  const feeData=await fetch("/api/payments/fees",{credentials:"same-origin"}).then(r=>r.json());
+  const uploadFee=(feeData.fees||[]).find(x=>x.fee_key==="app_submission");
+  const paymentPanel=document.querySelector("#developer-payment-panel");
+  if(Number(uploadFee?.amount_minor||0)>0){
+    document.querySelector("#developer-payment-amount").textContent="المبلغ المطلوب: "+uploadFee.amount_minor+" "+(uploadFee.currency||"SYP");
+    document.querySelector("#developer-payment-barcode").src="/api/payments/sham-cash/barcode";
+    document.querySelector("#developer-payment-form").dataset.targetId=d.app.id;
+    document.querySelector("#developer-payment-status").textContent="حوّل المبلغ ثم أدخل رقم الحوالة.";
+    paymentPanel.hidden=false;
+  }
  }catch(err){statusEl.textContent=err.message;}
  finally{button.disabled=false;}
 });
@@ -121,6 +142,15 @@ document.querySelector("#update-form").addEventListener("submit",async e=>{
  button.disabled=true;statusEl.textContent="جارٍ رفع التحديث...";
  try{const id=form.elements.app_id.value;const r=await fetch("/api/developer/apps/"+encodeURIComponent(id)+"/updates",{method:"POST",credentials:"same-origin",body:new FormData(form)});const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر رفع التحديث");statusEl.textContent=d.message||"تم إرسال التحديث للمراجعة.";form.reset()}
  catch(err){statusEl.textContent=err.message}finally{button.disabled=false}
+});
+document.querySelector("#developer-payment-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=document.querySelector("#developer-payment-submit"),status=document.querySelector("#developer-payment-status");
+ button.disabled=true;status.textContent="جارٍ إرسال رقم الحوالة...";
+ try{
+  const r=await fetch("/api/payments/sham-cash/requests",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({purpose:"app_submission",target_id:form.dataset.targetId,provider_reference:form.elements.provider_reference.value.trim()})});
+  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر إرسال رقم الحوالة.");
+  status.textContent=d.message;form.elements.provider_reference.disabled=true;button.hidden=true;
+ }catch(err){status.textContent=err.message;button.disabled=false}
 });
 refreshSession();
 </script>
