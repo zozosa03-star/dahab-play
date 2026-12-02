@@ -909,13 +909,6 @@ async function downloadApprovedApp(appId, request, env) {
         if (done) {
           // Count and award points only after the complete response body has been consumed.
           try { await env.DB.prepare("UPDATE apps SET downloads=downloads+1 WHERE id=? AND status='approved'").bind(appId).run(); } catch {}
-          if (user?.uid) {
-            try {
-              await env.DB.prepare(
-                "INSERT INTO points_ledger (id,uid,delta,reason,reference_id) VALUES (?,?,2,'successful_app_download',?)"
-              ).bind(crypto.randomUUID(), user.uid, appId).run();
-            } catch {}
-          }
           controller.close();
           return;
         }
