@@ -1493,6 +1493,14 @@ export default {
       }catch{if(fileKey){try{await getAppFiles(env)?.delete(fileKey)}catch{}}return json({error:"save_failed",message:"تعذر حفظ الطلب أو رفع الملف. جرّب لاحقاً."},500);}
     }
 
+    if (url.pathname === "/api/payments/fees" && request.method === "GET") {
+      if (!env.DB) return json({error:"database_unavailable"},503);
+      try {
+        const {results}=await env.DB.prepare("SELECT fee_key,amount_minor,currency FROM commission_settings ORDER BY fee_key").all();
+        return json({fees:results||[]},{headers:{"cache-control":"no-store"}});
+      } catch { return json({error:"payment_fees_unavailable"},503); }
+    }
+
     if (url.pathname === "/api/payments/sham-cash/requests" && request.method === "POST") {
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
