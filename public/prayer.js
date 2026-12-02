@@ -18,6 +18,10 @@
   const adhanToggle = $("#prayer-adhan-enabled");
   const audio = $("#prayer-adhan-audio");
   const fileInput = $("#prayer-adhan-file");
+  const audioStatus = $("#prayer-audio-status");
+  const voiceSelect = $("#prayer-adhan-voice");
+  const clockFormatSelect = $("#prayer-clock-format");
+  let clockFormat = "auto";
   const STORAGE_KEY = "dahab-prayer-settings-v1";
   const FIRED_KEY = "dahab-prayer-fired-v1";
   let currentTimings = null;
@@ -46,7 +50,7 @@
   function updateClock() {
     const now = new Date();
     if (clock) clock.textContent = new Intl.DateTimeFormat("ar", {
-      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: clockFormat === "auto" ? undefined : clockFormat === "12"
     }).format(now);
     if (gregorian) gregorian.textContent = new Intl.DateTimeFormat("ar", {
       weekday: "long", year: "numeric", month: "long", day: "numeric"
@@ -73,14 +77,15 @@
       notifications: !!notificationToggle?.checked,
       adhanEnabled: !!adhanToggle?.checked,
       prayerAlerts: Object.fromEntries([...document.querySelectorAll("[data-prayer-alert]")].map(input => [input.dataset.prayerAlert, input.checked])),
-      voice: "mishary",
+      voice: voiceSelect?.value || "file",
+      clockFormat: clockFormatSelect?.value || clockFormat,
       coords: locationCoords
     }));
     syncNativePrayerAlarms();
   }
   function syncNativePrayerAlarms() {
     if (typeof window.DahabNative?.setAdhanEnabled === "function") {
-      try { window.DahabNative.setAdhanEnabled(!!adhanToggle?.checked); } catch { }
+      try { window.DahabNative.setAdhanEnabled(!!adhanToggle?.checked && (voiceSelect?.value || "file") === "file"); } catch { }
     }
     if (!currentTimings || typeof window.DahabNative?.schedulePrayerAlarms !== "function") return;
     const settings = savedSettings();
@@ -224,8 +229,8 @@
           });
         } else new Notification("حان الآن وقت صلاة " + label, { body: "دهب بلاي" });
       }).catch(() => {});
-      if (adhanToggle?.checked && audio?.src) audio.play().catch(() => {
-        setStatus("تعذر تشغيل ملف الأذان تلقائياً؛ اضغط تشغيل بعد فتح الصفحة.", true);
+      if (adhanToggle?.checked && voiceSelect?.value === "file" && audio?.src && typeof window.DahabNative?.schedulePrayerAlarms !== "function") audio.play().catch(() => {
+        setStatus("تعذر تشغيل ملف الأذان تلقائياً؛ اضغط تجربة صوت الأذان.", true);
       });
       break;
     }
@@ -240,31 +245,84 @@
   document.querySelectorAll("[data-prayer-alert]").forEach(input => input.addEventListener("change", saveSettings));
   cityInput?.addEventListener("change", saveSettings);
   countryInput?.addEventListener("change", saveSettings);
-  fileInput?.addEventListener("click", event => {
+  function setAudioStatus(message, error = false) {
+    if (!audioStatus) return;
+    audioStatus.textContent = message;
+    audioStatus.classList.toggle("is-error", error);
+  }
+  $("#prayer-adhan-pick")?.addEventListener("click", () => {
     if (typeof window.DahabNative?.pickAdhanAudio === "function") {
-      event.preventDefault();
       try { window.DahabNative.pickAdhanAudio(); }
-      catch { setStatus("تعذر فتح اختيار ملف الأذان من الهاتف.", true); }
-    }
+      catch { setAudioStatus("تعذر فتح ملفات الهاتف.", true); }
+    } else fileInput?.click();
   });
   window.onNativeAdhanAudioSelected = saved => {
     if (saved) {
-      setStatus("تم حفظ ملف الأذان على الهاتف. سيعمل عند الصلاة حتى لو أغلقت التطبيق.");
-    } else {
-      setStatus("لم يتم اختيار ملف صوتي صالح أو أن حجمه أكبر من 30 ميغابايت.", true);
-    }
+      setAudioStatus("تم حفظ ملف الأذان داخل التطبيق. سيعمل عند الصلاة حتى لو أغلقت دهب بلاي.");
+      saveSettings();
+    } else setAudioStatus("لم يتم اختيار ملف صوتي صالح أو أن حجمه أكبر من 30 ميغابايت.", true);
   };
+  window.onNativeAdhanAudioCleared = () => setAudioStatus("تم حذف ملف الأذان المحفوظ من التطبيق.");
+  window.onNativeAdhanPreviewResult = played => setAudioStatus(
+    played ? "بدأ تشغيل تجربة الأذان." : "لم يتم العثور على ملف أذان محفوظ. اختر ملفاً من الهاتف أولاً.",
+    !played
+  );
   fileInput?.addEventListener("change", () => {
     const file = fileInput.files?.[0];
     if (!file) return;
     if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
     audioObjectUrl = URL.createObjectURL(file);
     audio.src = audioObjectUrl;
-    setStatus("تم تحميل ملف الأذان من جهازك لهذه الجلسة. لم يتم رفعه إلى الخادم.");
+    setAudioStatus("تم اختيار الملف. اضغط تجربة صوت الأذان لسماعه.");
+    saveSettings();
+  });
+  $("#prayer-adhan-preview")?.addEventListener("click", () => {
+    if (voiceSelect?.value === "notification") {
+      setAudioStatus("المحدد هو نغمة تنبيه الجهاز، وليس ملف أذان.");
+      return;
+    }
+    if (typeof window.DahabNative?.previewAdhan === "function") {
+      try { window.DahabNative.previewAdhan(); }
+      catch { setAudioStatus("تعذر تشغيل تجربة الأذان.", true); }
+      return;
+    }
+    if (!audio?.src) {
+      setAudioStatus("اختر ملف أذان من الهاتف أولاً.", true);
+      return;
+    }
+    audio.play().then(() => setAudioStatus("يتم الآن تشغيل تجربة الأذان."))
+      .catch(() => setAudioStatus("تعذر تشغيل الملف الصوتي.", true));
+  });
+  $("#prayer-adhan-clear")?.addEventListener("click", () => {
+    if (typeof window.DahabNative?.clearAdhanAudio === "function") {
+      try { window.DahabNative.clearAdhanAudio(); } catch { setAudioStatus("تعذر حذف الملف.", true); }
+    } else {
+      if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+      audioObjectUrl = "";
+      if (audio) { audio.pause(); audio.removeAttribute("src"); }
+      if (fileInput) fileInput.value = "";
+      setAudioStatus("تم إلغاء اختيار ملف الأذان.");
+    }
+  });
+  voiceSelect?.addEventListener("change", saveSettings);
+  clockFormatSelect?.addEventListener("change", () => {
+    clockFormat = clockFormatSelect.value;
+    saveSettings();
+    updateClock();
+  });
+  $("#prayer-open-date-settings")?.addEventListener("click", () => {
+    if (typeof window.DahabNative?.openDateTimeSettings === "function") {
+      try { window.DahabNative.openDateTimeSettings(); }
+      catch { setStatus("تعذر فتح إعدادات الساعة والتاريخ في الهاتف.", true); }
+    } else setStatus("افتح إعدادات الهاتف ثم النظام ثم التاريخ والوقت لتعديل الساعة والتاريخ.");
   });
   const settings = savedSettings();
   if (settings.city) cityInput.value = settings.city;
   if (settings.country) countryInput.value = settings.country;
+  clockFormat = ["auto", "12", "24"].includes(settings.clockFormat) ? settings.clockFormat : "auto";
+  if (clockFormatSelect) clockFormatSelect.value = clockFormat;
+  if (voiceSelect) voiceSelect.value = settings.voice === "notification" ? "notification" : "file";
+  if (typeof window.DahabNative?.hasAdhanAudio === "function" && window.DahabNative.hasAdhanAudio()) setAudioStatus("يوجد ملف أذان محفوظ داخل التطبيق على هذا الهاتف.");
   const nativeAndroid = typeof window.DahabNative?.schedulePrayerAlarms === "function";
   notificationToggle.checked = !!settings.notifications && (nativeAndroid || (("Notification" in window) && Notification.permission === "granted"));
   adhanToggle.checked = !!settings.adhanEnabled;
