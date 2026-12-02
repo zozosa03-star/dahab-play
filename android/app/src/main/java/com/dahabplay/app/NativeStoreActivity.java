@@ -1,0 +1,398 @@
+package com.dahabplay.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.inputmethod.InputMethodManager;
+import android.content.Context;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class NativeStoreActivity extends Activity {
+    private static final String BASE = "https://dahab-play.zozosa03.workers.dev";
+    private static final int BG = Color.rgb(17, 16, 14);
+    private static final int PANEL = Color.rgb(31, 28, 23);
+    private static final int GOLD = Color.rgb(218, 177, 78);
+    private static final int TEXT = Color.rgb(247, 242, 229);
+    private static final int MUTED = Color.rgb(174, 164, 143);
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private String sessionCookie = "";
+    private String activeCategory = "تواصل";
+    private String activeView = "home";
+    private String searchText = "";
+    private LinearLayout root;
+    private LinearLayout body;
+    private ProgressBar progress;
+    private TextView accountLabel;
+    private JSONArray cachedApps = new JSONArray();
+    private JSONArray cachedCategories = new JSONArray();
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        sessionCookie = getSharedPreferences("dahab_native", MODE_PRIVATE).getString("session", "");
+        buildShell();
+        checkSession();
+    }
+
+    private void buildShell() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        setContentView(root);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(18), dp(14), dp(18), dp(12));
+        header.setBackgroundColor(PANEL);
+        TextView brand = label("✦ دهب بلاي", 22, GOLD, true);
+        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        accountLabel = label("حسابي", 14, TEXT, true);
+        accountLabel.setPadding(dp(12), dp(9), dp(12), dp(9));
+        accountLabel.setOnClickListener(v -> showAuthDialog());
+        header.addView(accountLabel);
+        root.addView(header);
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(true);
+        progress.setVisibility(View.GONE);
+        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(14), dp(16), dp(24));
+        scroll.addView(body);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout nav = new LinearLayout(this);
+        nav.setBackgroundColor(PANEL);
+        nav.setPadding(dp(5), dp(8), dp(5), dp(8));
+        String[][] items = {{"الرئيسية","home"},{"مكتبتي","library"},{"النقاط","points"},{"الإعدادات","settings"}};
+        for (String[] item : items) {
+            Button b = button(item[0], false);
+            b.setTextSize(12);
+            b.setOnClickListener(v -> {
+                activeView = item[1];
+                renderCurrent();
+            });
+            nav.addView(b, new LinearLayout.LayoutParams(0, dp(46), 1));
+        }
+        root.addView(nav);
+        renderLoading("أهلاً بك في دهب بلاي");
+    }
+
+    private void checkSession() {
+        request("GET", "/api/auth/session", null, (data, error) -> {
+            if (error == null) {
+                JSONObject user = data.optJSONObject("user");
+                if (user != null && !user.isNull("uid")) {
+                    accountLabel.setText(user.optString("display_name", "حسابي"));
+                } else accountLabel.setText("تسجيل الدخول");
+            }
+            loadCatalog();
+        });
+    }
+
+    private void loadCatalog() {
+        setBusy(true);
+        request("GET", "/api/categories", null, (cats, error) -> {
+            if (error == null) cachedCategories = cats.optJSONArray("categories") == null ? new JSONArray() : cats.optJSONArray("categories");
+            request("GET", "/api/apps?category=" + enc(activeCategory) + "&q=" + enc(searchText), null, (data, appError) -> {
+                setBusy(false);
+                if (appError == null) cachedApps = data.optJSONArray("apps") == null ? new JSONArray() : data.optJSONArray("apps");
+                if (activeView.equals("home")) renderHome();
+                else renderCurrent();
+            });
+        });
+    }
+
+    private void renderCurrent() {
+        if (activeView.equals("home")) { loadCatalog(); return; }
+        if (activeView.equals("library")) { loadLibrary(); return; }
+        if (activeView.equals("points")) { loadPoints(); return; }
+        renderSettings();
+    }
+
+    private void renderHome() {
+        body.removeAllViews();
+        TextView intro = label("اكتشف تطبيقاتك وألعابك المفضلة", 20, TEXT, true);
+        body.addView(intro);
+        TextView sub = label("متجر عربي بهوية ذهبية وتجربة أندرويد أصلية", 13, MUTED, false);
+        body.addView(sub, spaced());
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextColor(TEXT);
+        search.setHintTextColor(MUTED);
+        search.setHint("ابحث عن تطبيق أو لعبة...");
+        search.setText(searchText);
+        search.setPadding(dp(14), 0, dp(14), 0);
+        search.setBackground(round(PANEL, 14));
+        body.addView(search, new LinearLayout.LayoutParams(-1, dp(50)));
+        Button searchButton = button("بحث", true);
+        searchButton.setOnClickListener(v -> {
+            searchText = search.getText().toString().trim();
+            ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(), 0);
+            loadCatalog();
+        });
+        body.addView(searchButton, spaced());
+
+        HorizontalScrollView categories = new HorizontalScrollView(this);
+        categories.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        String[] defaults = {"تواصل","ألعاب","أدوات","تعليم","تعديل","ترفيه","كتب","تسوق","خدمات","سفر","رياضة"};
+        for (String category : defaults) {
+            Button chip = button(category, category.equals(activeCategory));
+            chip.setOnClickListener(v -> { activeCategory = category; activeView = "home"; loadCatalog(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(42));
+            lp.setMargins(0, 0, dp(8), 0);
+            row.addView(chip, lp);
+        }
+        categories.addView(row);
+        body.addView(categories, spaced());
+
+        TextView heading = label("أفضل التطبيقات", 18, GOLD, true);
+        body.addView(heading, spaced());
+        if (cachedApps.length() == 0) body.addView(label("لا توجد تطبيقات في هذا التصنيف حالياً.", 14, MUTED, false), spaced());
+        for (int i=0; i<cachedApps.length(); i++) {
+            JSONObject app = cachedApps.optJSONObject(i);
+            if (app != null) addAppCard(app);
+        }
+    }
+
+    private void addAppCard(JSONObject app) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(13), dp(14), dp(13));
+        card.setBackground(round(PANEL, 16));
+        TextView name = label(app.optString("name", "تطبيق"), 17, TEXT, true);
+        card.addView(name);
+        TextView details = label(app.optString("category", "") + "  •  " + app.optString("developer", "مطور") + "  •  " + app.optString("downloads", "0") + " تنزيل", 12, GOLD, false);
+        card.addView(details, spacedSmall());
+        TextView desc = label(app.optString("description", ""), 13, MUTED, false);
+        card.addView(desc, spacedSmall());
+        Button open = button("عرض التفاصيل", false);
+        open.setOnClickListener(v -> showAppDetails(app));
+        card.addView(open, spacedSmall());
+        body.addView(card, spaced());
+    }
+
+    private void showAppDetails(JSONObject app) {
+        String source = app.optString("source_url", "");
+        String download = app.optString("download_url", "");
+        String message = app.optString("description", "") + "\n\nالإصدار: " + app.optString("version", "غير محدد")
+            + "\nالمطور: " + app.optString("developer", "غير محدد")
+            + "\n\n" + (download.isEmpty() ? app.optString("source_reason", "التنزيل غير متاح حالياً.") : "ملف التنزيل متاح من دهب بلاي.");
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+            .setTitle(app.optString("name", "تفاصيل التطبيق"))
+            .setMessage(message)
+            .setNegativeButton("إغلاق", null);
+        if (!source.isEmpty()) dialog.setNeutralButton("المصدر الرسمي", (d,w) -> openUrl(source));
+        if (!download.isEmpty()) dialog.setPositiveButton("تنزيل APK", (d,w) -> openUrl(BASE + download));
+        dialog.show();
+    }
+
+    private void loadLibrary() {
+        setBusy(true);
+        request("GET", "/api/account/library", null, (data,error) -> {
+            setBusy(false);
+            body.removeAllViews();
+            body.addView(label("مكتبتي", 22, GOLD, true));
+            JSONArray apps = data.optJSONArray("apps");
+            if (error != null) body.addView(label(error, 14, MUTED, false), spaced());
+            else if (apps == null || apps.length() == 0) body.addView(label("لم تحفظ أي تطبيق بعد.", 14, MUTED, false), spaced());
+            else for(int i=0;i<apps.length();i++) {
+                JSONObject a=apps.optJSONObject(i);
+                if(a!=null) body.addView(label(a.optString("name") + "  •  " + a.optString("version",""),16,TEXT,true), spaced());
+            }
+        });
+    }
+
+    private void loadPoints() {
+        setBusy(true);
+        request("GET", "/api/points", null, (data,error) -> {
+            setBusy(false);
+            body.removeAllViews();
+            body.addView(label("نقاط دهب", 22, GOLD, true));
+            if(error!=null) {
+                body.addView(label(error,14,MUTED,false), spaced());
+                body.addView(button("تسجيل الدخول",true).alsoClick(v -> showAuthDialog()), spaced());
+                return;
+            }
+            body.addView(label("رصيدك: " + data.optInt("balance",0) + " نقطة", 25, TEXT, true), spaced());
+            JSONArray history=data.optJSONArray("history");
+            if(history!=null) for(int i=0;i<history.length();i++) {
+                JSONObject item=history.optJSONObject(i);
+                if(item!=null) body.addView(label((item.optInt("delta")>0?"+":"")+item.optInt("delta")+" نقطة  •  "+item.optString("reason",""),14,MUTED,false), spacedSmall());
+            }
+        });
+    }
+
+    private void renderSettings() {
+        body.removeAllViews();
+        body.addView(label("الإعدادات",22,GOLD,true));
+        body.addView(label("إعدادات الحساب والتطبيق",14,MUTED,false), spaced());
+        body.addView(button("الحساب / تسجيل الدخول",true).alsoClick(v -> showAuthDialog()), spaced());
+        body.addView(button("تسجيل الخروج",false).alsoClick(v -> logout()), spaced());
+        body.addView(label("سيتم نقل إعدادات الأذان والإشعارات إلى الواجهات الأصلية في المرحلة التالية. تبقى النسخة الحالية محفوظة أثناء التطوير.",13,MUTED,false), spaced());
+    }
+
+    private void showAuthDialog() {
+        LinearLayout form = new LinearLayout(this);
+        form.setPadding(dp(8),dp(8),dp(8),dp(4));
+        form.setOrientation(LinearLayout.VERTICAL);
+        EditText email = field("البريد الإلكتروني");
+        EditText password = field("كلمة المرور");
+        password.setInputType(129);
+        EditText display = field("الاسم (لإنشاء حساب جديد)");
+        form.addView(email); form.addView(password); form.addView(display);
+        final boolean[] register = {false};
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("تسجيل الدخول")
+            .setView(form)
+            .setPositiveButton("دخول", null)
+            .setNeutralButton("إنشاء حساب", null)
+            .setNegativeButton("إلغاء", null).create();
+        dialog.setOnShowListener(x -> {
+            dialog.getButton(-1).setOnClickListener(v -> submitAuth(email,password,display,false,dialog));
+            dialog.getButton(-3).setOnClickListener(v -> submitAuth(email,password,display,true,dialog));
+        });
+        dialog.show();
+    }
+
+    private void submitAuth(EditText email, EditText password, EditText display, boolean create, AlertDialog dialog) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("email", email.getText().toString().trim());
+            payload.put("password", password.getText().toString());
+            if(create) { payload.put("display_name", display.getText().toString().trim()); payload.put("account_type","user"); }
+            request("POST", create?"/api/auth/register":"/api/auth/login", payload, (data,error) -> {
+                if(error!=null) { Toast.makeText(this,error,Toast.LENGTH_LONG).show(); return; }
+                dialog.dismiss();
+                checkSession();
+                Toast.makeText(this,create?"تم إنشاء الحساب":"تم تسجيل الدخول",Toast.LENGTH_SHORT).show();
+            });
+        } catch(Exception e) { Toast.makeText(this,"تعذر تجهيز بيانات الدخول.",Toast.LENGTH_SHORT).show(); }
+    }
+
+    private void logout() {
+        request("POST", "/api/auth/logout", new JSONObject(), (data,error) -> {
+            sessionCookie="";
+            getSharedPreferences("dahab_native",MODE_PRIVATE).edit().remove("session").apply();
+            accountLabel.setText("تسجيل الدخول");
+            activeView="home";
+            loadCatalog();
+        });
+    }
+
+    private interface ApiCallback { void done(JSONObject data, String error); }
+    private void request(String method, String path, JSONObject payload, ApiCallback callback) {
+        io.execute(() -> {
+            JSONObject result = new JSONObject();
+            String error = null;
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection)new URL(BASE + path).openConnection();
+                connection.setRequestMethod(method);
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(20000);
+                connection.setRequestProperty("Accept","application/json");
+                if(!sessionCookie.isEmpty()) connection.setRequestProperty("Cookie",sessionCookie);
+                if(payload!=null) {
+                    connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                    try(OutputStream out=connection.getOutputStream()) { out.write(payload.toString().getBytes("UTF-8")); }
+                }
+                String setCookie=connection.getHeaderField("Set-Cookie");
+                if(setCookie!=null && setCookie.contains("=")) {
+                    sessionCookie=setCookie.split(";",2)[0];
+                    getSharedPreferences("dahab_native",MODE_PRIVATE).edit().putString("session",sessionCookie).apply();
+                }
+                int status=connection.getResponseCode();
+                InputStream stream=status>=400?connection.getErrorStream():connection.getInputStream();
+                if(stream!=null) {
+                    BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));
+                    StringBuilder text=new StringBuilder(); String line;
+                    while((line=reader.readLine())!=null) text.append(line);
+                    reader.close(); result=new JSONObject(text.toString());
+                }
+                if(status>=400) error=result.optString("message",status==401?"سجّل الدخول أولاً.":"تعذر إتمام الطلب.");
+            } catch(Exception e) { error="تعذر الاتصال بدهب بلاي. تحقق من الإنترنت وحاول مجدداً."; }
+            finally { if(connection!=null) connection.disconnect(); }
+            final JSONObject data=result; final String failure=error;
+            runOnUiThread(() -> callback.done(data,failure));
+        });
+    }
+
+    private void renderLoading(String message) { body.removeAllViews(); body.addView(label(message,18,GOLD,true)); }
+    private void setBusy(boolean busy) { runOnUiThread(() -> progress.setVisibility(busy?View.VISIBLE:View.GONE)); }
+    private void openUrl(String value) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(value))); }
+        catch(Exception e) { Toast.makeText(this,"تعذر فتح الرابط.",Toast.LENGTH_SHORT).show(); }
+    }
+    private EditText field(String hint) {
+        EditText input=new EditText(this); input.setHint(hint); input.setSingleLine(true);
+        input.setTextColor(TEXT); input.setHintTextColor(MUTED); input.setPadding(dp(12),0,dp(12),0);
+        input.setBackground(round(PANEL,10));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48)); lp.setMargins(0,dp(5),0,dp(5)); input.setLayoutParams(lp);
+        return input;
+    }
+    private TextView label(String value,int size,int color,boolean bold) {
+        TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
+        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        t.setGravity(Gravity.CENTER_VERTICAL); t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        return t;
+    }
+    private Button button(String value,boolean primary) {
+        Button b=new Button(this); b.setText(value); b.setTextSize(13); b.setAllCaps(false);
+        b.setTextColor(primary?BG:TEXT); b.setBackground(round(primary?GOLD:PANEL,12));
+        return b;
+    }
+    private GradientDrawable round(int color,int radius) {
+        GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius));
+        if(color==PANEL)d.setStroke(dp(1),Color.rgb(65,57,42));
+        return d;
+    }
+    private LinearLayout.LayoutParams spaced() {
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,dp(10),0,dp(4)); return p;
+    }
+    private LinearLayout.LayoutParams spacedSmall() {
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,dp(5),0,dp(3)); return p;
+    }
+    private int dp(int value) { return (int)(value*getResources().getDisplayMetrics().density+0.5f); }
+    private String enc(String value) { try{return URLEncoder.encode(value,"UTF-8");}catch(Exception e){return "";} }
+
+    @Override public void onBackPressed() {
+        if(!activeView.equals("home")) { activeView="home"; renderCurrent(); }
+        else super.onBackPressed();
+    }
+    @Override protected void onDestroy() { io.shutdownNow(); super.onDestroy(); }
+}
