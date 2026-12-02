@@ -259,6 +259,52 @@ test("owner cannot approve an app when its APK is missing from Tigris", async ()
 });
 
 
+test("Sham Cash payment claims require an authenticated account", async () => {
+  const DB = { prepare() { return { bind() { return { first: async () => null }; } }; } };
+  const response = await worker.fetch(request("/api/payments/sham-cash/requests", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
+    body: JSON.stringify({
+      purpose: "app_submission",
+      target_id: "11111111-1111-4111-8111-111111111111",
+      provider_reference: "SC-TEST-12345"
+    })
+  }), { DB });
+  assert.equal(response.status, 401);
+});
+
+test("only the verified owner can manually verify a Sham Cash payment claim", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            run: async () => {
+              statements.push({ sql, values });
+              return { meta: { changes: sql.startsWith("UPDATE payment_requests") ? 1 : 0 } };
+            }
+          };
+        }
+      };
+    }
+  };
+  const paymentId = "33333333-3333-4333-8333-333333333333";
+  const response = await worker.fetch(request("/api/owner/payments/requests/" + paymentId + "/review", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "verified", note: "تم التحقق من التحويل" })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 200);
+  assert.match(statements[0].sql, /WHERE id=\? AND status='pending'/);
+  assert.equal(statements[0].values[0], "verified");
+  assert.match(statements[1].sql, /INSERT INTO audit_log/);
+});
+
 test("registration creates a regular user and issues an HttpOnly session cookie", async () => {
   const calls = [];
   const DB = {
