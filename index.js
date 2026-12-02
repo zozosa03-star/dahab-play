@@ -248,6 +248,17 @@ async function requireOwner(request, env) {
 }
 
 
+async function ensureAdInquiryColumns(env) {
+  const result = await env.DB.prepare("PRAGMA table_info(ad_inquiries)").all();
+  const columns = new Set((result.results || []).map(column => column.name));
+  if (!columns.size) throw new Error("ad_inquiries_table_unavailable");
+  for (const [name, definition] of [
+    ["ad_type", "TEXT NOT NULL DEFAULT 'image'"], ["file_key", "TEXT"],
+    ["file_name", "TEXT"], ["file_type", "TEXT"], ["file_size", "INTEGER NOT NULL DEFAULT 0"],
+    ["html_code", "TEXT"]
+  ]) if (!columns.has(name)) await env.DB.prepare("ALTER TABLE ad_inquiries ADD COLUMN " + name + " " + definition).run();
+}
+
 function getAppFiles(env) {
   // Keep the injectable binding for tests and local adapters; production uses private Tigris.
   if (env.APP_FILES) return env.APP_FILES;
@@ -1358,30 +1369,49 @@ export default {
     }
 
     if (url.pathname === "/api/advertising/inquiries" && request.method === "POST") {
-      if (!env.DB) return json({ error: "database_unavailable", message: "الخدمة غير متاحة حالياً." }, 503);
-      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
-      let body;
-      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
-      const advertiser = cleanText(body?.advertiser, 100);
-      const contact = cleanText(body?.contact, 160);
-      const title = cleanText(body?.title, 100);
-      const description = cleanText(body?.description, 700);
-      const targetUrl = cleanText(body?.target_url, 500);
-      if (advertiser.length < 2 || contact.length < 4 || title.length < 3 || description.length < 10) {
-        return json({ error: "invalid_fields", message: "عبّي الاسم ووسيلة التواصل واسم الإعلان ووصفه بشكل صحيح." }, 400);
+      if (!env.DB) return json({error:"database_unavailable",message:"الخدمة غير متاحة حالياً."},503);
+      if (!sameOrigin(request)) return json({error:"bad_origin"},403);
+      let form; try { form=await request.formData(); } catch { return json({error:"invalid_form"},400); }
+      const advertiser=cleanText(form.get("advertiser"),100), contact=cleanText(form.get("contact"),160);
+      const title=cleanText(form.get("title"),100), description=cleanText(form.get("description"),700);
+      const targetUrl=cleanText(form.get("target_url"),500), adType=cleanText(form.get("ad_type"),24);
+      const htmlCode=typeof form.get("html_code")==="string"?form.get("html_code").trim():"";
+      const file=form.get("creative"), hasFile=file instanceof File && file.size>0;
+      if(advertiser.length<2||contact.length<4||title.length<3||description.length<10||!["image","video","banner_file","banner_code"].includes(adType))
+        return json({error:"invalid_fields",message:"عبّي بيانات المعلن واختر نوع الإعلان بشكل صحيح."},400);
+      if(targetUrl){try{if(new URL(targetUrl).protocol!=="https:")throw new Error("bad");}catch{return json({error:"invalid_url",message:"رابط الإعلان لازم يبدأ بـ https://."},400);}}
+      if(adType==="banner_code"){
+        if(htmlCode.length<20||htmlCode.length>60000||hasFile)return json({error:"invalid_creative",message:"أدخل كود البنر بين 20 و60000 حرفاً."},400);
+      }else{
+        const allowed=["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm"];
+        if(!hasFile||file.size>25*1024*1024||!allowed.includes(file.type))return json({error:"invalid_file",message:"ارفع صورة أو فيديو صالحاً لا يتجاوز 25 ميغابايت."},400);
+        if((adType==="image"||adType==="banner_file")&&!file.type.startsWith("image/"))return json({error:"wrong_file_type",message:"هذا النوع يحتاج ملف صورة."},400);
+        if(adType==="video"&&!file.type.startsWith("video/"))return json({error:"wrong_file_type",message:"إعلان الفيديو يحتاج MP4 أو WebM."},400);
       }
-      if (targetUrl) {
-        try { if (new URL(targetUrl).protocol !== "https:") throw new Error("invalid"); }
-        catch { return json({ error: "invalid_url", message: "رابط الإعلان لازم يبدأ بـ https://." }, 400); }
-      }
-      try {
-        const id = crypto.randomUUID();
-        await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status) VALUES (?,?,?,?,?,?,'pending')")
-          .bind(id, advertiser, contact, title, description, targetUrl || null).run();
-        return json({ ok: true, id, message: "وصل طلبك، وسيتم التواصل معك بعد مراجعته. إرسال الطلب لا يعني قبول الإعلان أو تحصيل أي مبلغ." }, 201);
-      } catch {
-        return json({ error: "save_failed", message: "تعذر حفظ الطلب حالياً. جرّب لاحقاً." }, 500);
-      }
+      let id=crypto.randomUUID(),fileKey=null,fileName=null,fileType=null,fileSize=0;
+      try{
+        await ensureAdInquiryColumns(env);
+        if(hasFile){
+          const storage=getAppFiles(env); if(!storage)return json({error:"storage_unavailable",message:"رفع الملفات غير متاح حالياً؛ يلزم إعداد التخزين."},503);
+          const bytes=await file.arrayBuffer(), sig=new Uint8Array(bytes.slice(0,16));
+          const ascii=(a,b)=>String.fromCharCode(...sig.slice(a,b));
+          const valid=file.type==="image/jpeg"?sig[0]===255&&sig[1]===216:
+            file.type==="image/png"?ascii(0,4)==="\x89PNG":
+            file.type==="image/gif"?ascii(0,4)==="GIF8":
+            file.type==="image/webp"?ascii(0,4)==="RIFF"&&ascii(8,12)==="WEBP":
+            file.type==="video/mp4"?ascii(4,8)==="ftyp":
+            file.type==="video/webm"?sig[0]===26&&sig[1]===69&&sig[2]===223&&sig[3]===163:false;
+          if(!valid)return json({error:"invalid_file_signature",message:"محتوى الملف لا يطابق نوعه."},400);
+          const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif","video/mp4":"mp4","video/webm":"webm"}[file.type];
+          fileKey="ad-inquiries/"+id+"/creative."+ext;
+          fileName=cleanText(file.name,160).replace(/[\\/]/g,"_")||("creative."+ext);
+          fileType=file.type;fileSize=file.size;
+          await storage.put(fileKey,bytes,{httpMetadata:{contentType:fileType},customMetadata:{inquiryId:id}});
+        }
+        await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status,ad_type,file_key,file_name,file_type,file_size,html_code) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?,?)")
+          .bind(id,advertiser,contact,title,description,targetUrl||null,adType,fileKey,fileName,fileType,fileSize,adType==="banner_code"?htmlCode:null).run();
+        return json({ok:true,id,message:"وصل طلبك مع المادة الإعلانية، وسيبقى قيد المراجعة قبل أي نشر أو دفع."},201);
+      }catch{if(fileKey){try{await getAppFiles(env)?.delete(fileKey)}catch{}}return json({error:"save_failed",message:"تعذر حفظ الطلب أو رفع الملف. جرّب لاحقاً."},500);}
     }
 
     if (url.pathname === "/api/account/messages" && request.method === "GET") {
