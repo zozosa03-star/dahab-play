@@ -275,5 +275,10 @@ public class NativePrayerActivity extends Activity {
     private LinearLayout.LayoutParams space() { LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(10),0,dp(5));return p; }
     private LinearLayout.LayoutParams spaceSmall() { LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(2));return p; }
     private int dp(int v) { return (int)(v*getResources().getDisplayMetrics().density+0.5f); }
+    @Override protected void onResume() {
+        super.onResume();
+        PrayerScheduler.restore(this);
+    }
+
     @Override protected void onDestroy() { io.shutdownNow();super.onDestroy(); }
 }
