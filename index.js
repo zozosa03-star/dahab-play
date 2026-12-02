@@ -350,7 +350,7 @@ async function import2113App(request, env, uid) {
 
   // Enforce the agreed 150-app import target on the server, including manual bulk imports.
   try {
-    const imported = await env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
+    const imported = await env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").bind().first();
     if (Number(imported?.total || 0) >= 150) {
       return json({ error: "import_target_reached", message: "اكتمل هدف استيراد 150 تطبيقاً من 2113." }, 409);
     }
