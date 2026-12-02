@@ -674,14 +674,17 @@ public class NativeStoreActivity extends Activity {
         points.setInputType(2);
         EditText max=field("الحد الأقصى للمشاركات (0 بلا حد)");
         max.setInputType(2);
-        form.addView(title);form.addView(description);form.addView(image);form.addView(points);form.addView(max);
+        EditText starts=field("بداية العرض YYYY-MM-DD HH:MM:SS (اختياري)");
+        EditText ends=field("نهاية العرض YYYY-MM-DD HH:MM:SS (اختياري)");
+        form.addView(title);form.addView(description);form.addView(image);form.addView(points);form.addView(max);form.addView(starts);form.addView(ends);
         new AlertDialog.Builder(this).setTitle("عرض: "+app.optString("name","تطبيق")).setView(form)
             .setPositiveButton("حفظ العرض",(dialog,which)->{
                 try{
                     JSONObject payload=new JSONObject();
                     payload.put("app_id",app.optString("id",""));payload.put("title",title.getText().toString().trim());
                     payload.put("description",description.getText().toString().trim());payload.put("image_url",image.getText().toString().trim());payload.put("points",Integer.parseInt(points.getText().toString().trim()));
-                    payload.put("max_redemptions",max.getText().length()==0?0:Integer.parseInt(max.getText().toString().trim()));payload.put("enabled",true);
+                    payload.put("max_redemptions",max.getText().length()==0?0:Integer.parseInt(max.getText().toString().trim()));
+                    payload.put("starts_at",starts.getText().toString().trim());payload.put("ends_at",ends.getText().toString().trim());payload.put("enabled",true);
                     request("POST","/api/owner/reward-offers",payload,(saved,saveError)->{if(saveError!=null)Toast.makeText(this,saveError,Toast.LENGTH_LONG).show();else{Toast.makeText(this,"تم حفظ العرض.",Toast.LENGTH_SHORT).show();renderAdminRewards();}});
                 }catch(Exception e){Toast.makeText(this,"أدخل عدد نقاط وحداً أقصى صحيحين.",Toast.LENGTH_LONG).show();}
             }).setNegativeButton("إلغاء",null).show();
