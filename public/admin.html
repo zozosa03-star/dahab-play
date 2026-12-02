@@ -85,20 +85,35 @@ $("#app-filter").addEventListener("change",loadApps);
 const all=s=>Array.from(document.querySelectorAll(s));
 let trusted2113Catalog=[];
 let imported2113Count=0;
+let trustedCatalogLoadPromise=null;
 async function loadTrustedCatalog(){
+ if(trustedCatalogLoadPromise)return trustedCatalogLoadPromise;
  const button=$("#load-2113-catalog"),box=$("#2113-catalog-list"),status=$("#2113-catalog-status");
- if(button.disabled)return;
- button.disabled=true;box.textContent="جارٍ تحميل القائمة وفحص شروط الترخيص والمتتبعات...";
- try{
-  const d=await api("/api/owner/apps/2113-catalog");
-  trusted2113Catalog=Array.isArray(d.apps)?d.apps:[];
-  imported2113Count=Number(d.imported_count||0);
-  box.innerHTML=trusted2113Catalog.length?trusted2113Catalog.map(a=>'<label class="item" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" class="trusted-2113-check" value="'+esc(a.package_name)+'" checked><span><strong>'+esc(a.name)+'</strong><div class="meta">الإصدار '+esc(a.version)+' · '+esc(a.license)+' · '+esc(a.category)+'<br>المصدر: '+esc(a.source)+' · التوقيع المسجل: '+esc(a.signed_by)+' · '+(a.size/1048576).toFixed(1)+' MB<br><code>'+esc(a.package_name)+'</code></div></span></label>').join(""):"لا توجد تطبيقات تستوفي شروط النشر التلقائي.";
-  status.textContent="تم تحميل "+trusted2113Catalog.length+" تطبيقاً مؤهلاً، وكلها محددة تلقائياً.";
-  $("#select-all-2113").disabled=!trusted2113Catalog.length;
-  $("#bulk-import-2113").disabled=!trusted2113Catalog.length;
- }catch(e){trusted2113Catalog=[];box.textContent=e.message;status.textContent="تعذر تحميل قائمة 2113؛ أعد المحاولة بعد إصلاح الاتصال أو صلاحية المالك."}
- finally{button.disabled=false}
+ trustedCatalogLoadPromise=(async()=>{
+  button.disabled=true;status.textContent="جارٍ الاتصال بمصدر التطبيقات الموثوقة...";
+  box.textContent="جارٍ تحميل القائمة وفحص شروط الترخيص والمتتبعات...";
+  let timeoutId;
+  try{
+   const d=await Promise.race([
+    api("/api/owner/apps/2113-catalog"),
+    new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error("تأخر مصدر التطبيقات أكثر من 20 ثانية. اضغط تحميل القائمة لإعادة المحاولة.")),20000)})
+   ]);
+   trusted2113Catalog=Array.isArray(d.apps)?d.apps:[];
+   imported2113Count=Number(d.imported_count||0);
+   box.innerHTML=trusted2113Catalog.length?trusted2113Catalog.map(a=>'<label class="item" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" class="trusted-2113-check" value="'+esc(a.package_name)+'" checked><span><strong>'+esc(a.name)+'</strong><div class="meta">الإصدار '+esc(a.version)+' · '+esc(a.license)+' · '+esc(a.category)+'<br>المصدر: '+esc(a.source)+' · التوقيع المسجل: '+esc(a.signed_by)+' · '+(a.size/1048576).toFixed(1)+' MB<br><code>'+esc(a.package_name)+'</code></div></span></label>').join(""):"لا توجد تطبيقات تستوفي شروط النشر التلقائي.";
+   status.textContent="تم تحميل "+trusted2113Catalog.length+" تطبيقاً مؤهلاً، وكلها محددة تلقائياً. المستورد سابقاً: "+imported2113Count+" من 150.";
+   $("#select-all-2113").disabled=!trusted2113Catalog.length;
+   $("#bulk-import-2113").disabled=!trusted2113Catalog.length;
+  }catch(e){
+   trusted2113Catalog=[];box.textContent=e.message;
+   status.textContent="تعذّر تحميل القائمة: "+e.message;
+   $("#select-all-2113").disabled=true;$("#bulk-import-2113").disabled=true;
+  }finally{
+   if(timeoutId)clearTimeout(timeoutId);
+   button.disabled=false;trustedCatalogLoadPromise=null;
+  }
+ })();
+ return trustedCatalogLoadPromise;
 }
 let autoImportStarted=false;
 async function autoImportTrustedCatalog(){
