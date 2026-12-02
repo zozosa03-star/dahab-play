@@ -2,12 +2,14 @@ package com.dahabplay.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DownloadManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
@@ -169,13 +171,27 @@ public class NativeStoreActivity extends Activity {
         categories.setHorizontalScrollBarEnabled(false);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        String[] defaults = {"تواصل","ألعاب","أدوات","تعليم","تعديل","ترفيه","كتب","تسوق","خدمات","سفر","رياضة"};
-        for (String category : defaults) {
-            Button chip = button(category, category.equals(activeCategory));
-            chip.setOnClickListener(v -> { activeCategory = category; activeView = "home"; loadCatalog(); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(42));
-            lp.setMargins(0, 0, dp(8), 0);
-            row.addView(chip, lp);
+        if (cachedCategories != null && cachedCategories.length() > 0) {
+            for (int i = 0; i < cachedCategories.length(); i++) {
+                JSONObject item = cachedCategories.optJSONObject(i);
+                if (item == null) continue;
+                String category = item.optString("name", "").trim();
+                if (category.isEmpty()) continue;
+                Button chip = button(category, category.equals(activeCategory));
+                chip.setOnClickListener(v -> { activeCategory = category; activeView = "home"; loadCatalog(); });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(42));
+                lp.setMargins(0, 0, dp(8), 0);
+                row.addView(chip, lp);
+            }
+        } else {
+            String[] defaults = {"تواصل","ألعاب","أدوات","تعليم","تعديل","ترفيه","كتب","تسوق","خدمات","سفر","رياضة"};
+            for (String category : defaults) {
+                Button chip = button(category, category.equals(activeCategory));
+                chip.setOnClickListener(v -> { activeCategory = category; activeView = "home"; loadCatalog(); });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(42));
+                lp.setMargins(0, 0, dp(8), 0);
+                row.addView(chip, lp);
+            }
         }
         categories.addView(row);
         body.addView(categories, spaced());
@@ -216,9 +232,57 @@ public class NativeStoreActivity extends Activity {
             .setTitle(app.optString("name", "تفاصيل التطبيق"))
             .setMessage(message)
             .setNegativeButton("إغلاق", null);
-        if (!source.isEmpty()) dialog.setNeutralButton("المصدر الرسمي", (d,w) -> openUrl(source));
-        if (!download.isEmpty()) dialog.setPositiveButton("تنزيل APK", (d,w) -> openUrl(BASE + download));
+        if (!download.isEmpty()) dialog.setPositiveButton("تنزيل APK", (d,w) -> enqueueVerifiedDownload(app, download));
+        else if (!source.isEmpty()) dialog.setPositiveButton("المصدر الرسمي", (d,w) -> openUrl(source));
+        if (!source.isEmpty() && !download.isEmpty()) dialog.setNeutralButton("المصدر الرسمي", (d,w) -> openUrl(source));
+        else if (!app.optString("id", "").isEmpty()) dialog.setNeutralButton("حفظ بمكتبتي", (d,w) -> saveToLibrary(app));
         dialog.show();
+    }
+
+    private void enqueueVerifiedDownload(JSONObject app, String relativePath) {
+        // Accept only the store's verified APK endpoint, never arbitrary URLs.
+        if (!relativePath.startsWith("/api/apps/") || relativePath.contains("..") || relativePath.contains("\\")) {
+            Toast.makeText(this, "رابط التنزيل غير صالح.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            Uri uri = Uri.parse(BASE + relativePath);
+            if (!"https".equals(uri.getScheme()) || !"dahab-play.zozosa03.workers.dev".equals(uri.getHost())) {
+                Toast.makeText(this, "مصدر التنزيل غير موثوق.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) throw new IllegalStateException("download_manager_unavailable");
+            String appName = app.optString("name", "Dahab Play").replaceAll("[^\\p{L}\\p{N}._ -]", "").trim();
+            if (appName.isEmpty()) appName = "Dahab-Play";
+            DownloadManager.Request request = new DownloadManager.Request(uri);
+            request.setTitle(appName + ".apk");
+            request.setDescription("تنزيل موثّق من دهب بلاي");
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(false);
+            if (!sessionCookie.isEmpty()) request.addRequestHeader("Cookie", sessionCookie);
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS,
+                "dahabplay-" + System.currentTimeMillis() + ".apk");
+            manager.enqueue(request);
+            Toast.makeText(this, "بدأ التنزيل. ستصلك إشعارات عند اكتماله.", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "تعذر بدء التنزيل. حاول مرة ثانية.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void saveToLibrary(JSONObject app) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("app_id", app.optString("id", ""));
+            request("POST", "/api/account/library", payload, (data, error) -> {
+                if (error != null) Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+                else Toast.makeText(this, data.optString("message", "تم حفظ التطبيق في مكتبتك."), Toast.LENGTH_SHORT).show();
+            });
+        } catch (Exception e) {
+            Toast.makeText(this, "تعذر حفظ التطبيق حالياً.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void loadLibrary() {
