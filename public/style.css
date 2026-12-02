@@ -838,3 +838,19 @@ body.store-reduce-motion *,body.store-reduce-motion *::before,body.store-reduce-
 #menu-backdrop:not([hidden]){display:block!important;visibility:visible!important;opacity:1!important}
 #store-menu{display:flex!important;visibility:visible!important;flex-direction:column!important;gap:7px!important}
 #settings-panel{scroll-margin-top:16px}
+
+
+/* Settings accordion: section buttons reveal their real controls */
+.settings-section-toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;min-height:54px;padding:14px 16px!important;
+  border:1px solid #80652f!important;border-radius:12px!important;
+  background:linear-gradient(110deg,#29251c,#1b1a17)!important;
+  color:#f1d58c!important;text-align:right;font-size:16px;font-weight:800;
+  cursor:pointer;
+}
+.settings-section-toggle:focus-visible{outline:3px solid #e7c46b;outline-offset:3px}
+.settings-section-icon{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:#493a1e;color:#f7d987;font-size:20px;line-height:1}
+.settings-section-body{padding:14px 4px 4px}
+.settings-section-body[hidden]{display:none!important}
+.settings-card{padding:12px!important}
