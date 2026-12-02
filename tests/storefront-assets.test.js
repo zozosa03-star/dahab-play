@@ -64,3 +64,12 @@ test("missing 2113 icons are retried in rotating batches without starving later 
   assert.match(worker, /function extract2113IconUrl\(pageHtml, packageName\)/);
   assert.match(worker, /h5-cdn\\\.2113\\\.net/);
 });
+
+test("broken remote app icons fall back to the app initial in cards and details", async () => {
+  const app = await read("../public/app.js");
+  assert.match(app, /function attachAppIconFallbacks\(container\)/);
+  assert.match(app, /img\.replaceWith\(fallback\)/);
+  assert.match(app, /attachAppIconFallbacks\(root\)/);
+  assert.match(app, /attachAppIconFallbacks\(fdroidRoot\)/);
+  assert.doesNotMatch(app, /onerror="this\.remove\(\)"/);
+});
