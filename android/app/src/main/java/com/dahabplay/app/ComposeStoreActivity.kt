@@ -106,10 +106,18 @@ class ComposeStoreActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun fetchSession(): AuthUser? = try {
-        val user = apiRequest("api/auth/session").optJSONObject("user") ?: return null
-        if (user.isNull("uid")) null else AuthUser(user.optString("uid"), user.optString("display_name", "حسابي"), user.optString("role", "user"))
-    } catch (_: Exception) { null }
+    private suspend fun fetchSession(): AuthUser? {
+        return try {
+            val user = apiRequest("api/auth/session").optJSONObject("user") ?: return null
+            if (user.isNull("uid")) null else AuthUser(
+                user.optString("uid"),
+                user.optString("display_name", "حسابي"),
+                user.optString("role", "user")
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private suspend fun authenticate(email: String, password: String, displayName: String, create: Boolean, developer: Boolean): String? {
         return try {
