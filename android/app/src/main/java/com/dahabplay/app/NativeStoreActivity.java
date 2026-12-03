@@ -69,6 +69,7 @@ public class NativeStoreActivity extends Activity {
     private String pendingUpdateVersion = "";
     private LinearLayout root;
     private LinearLayout body;
+    private TextView bottomAdBanner;
     private ProgressBar progress;
     private TextView accountLabel;
     private JSONArray cachedApps = new JSONArray();
@@ -157,6 +158,12 @@ public class NativeStoreActivity extends Activity {
         body.setPadding(dp(16), dp(14), dp(16), dp(24));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        bottomAdBanner = label("🎯 مساحة البنر الإعلاني", 13, Color.rgb(7, 61, 50), true);
+        bottomAdBanner.setGravity(Gravity.CENTER);
+        bottomAdBanner.setBackground(round(GOLD, 0));
+        bottomAdBanner.setVisibility(View.GONE);
+        root.addView(bottomAdBanner, new LinearLayout.LayoutParams(-1, dp(60)));
 
         LinearLayout nav = new LinearLayout(this);
         nav.setGravity(Gravity.CENTER);
@@ -289,6 +296,7 @@ public class NativeStoreActivity extends Activity {
     }
 
     private void renderCurrent() {
+        if (bottomAdBanner != null) bottomAdBanner.setVisibility(activeView.equals("home") ? View.VISIBLE : View.GONE);
         if (activeView.equals("home")) { loadCatalog(); return; }
         if (activeView.equals("library")) { loadLibrary(); return; }
         if (activeView.equals("points")) { loadPoints(); return; }
@@ -360,6 +368,7 @@ public class NativeStoreActivity extends Activity {
     }
 
     private void renderHomeAdvertising() {
+        if (bottomAdBanner != null) bottomAdBanner.setVisibility(View.VISIBLE);
         if (cachedAds != null && cachedAds.length() > 0) {
             JSONObject activeAd = cachedAds.optJSONObject(0);
             String html = activeAd == null ? "" : activeAd.optString("html_code", "");
@@ -385,10 +394,19 @@ public class NativeStoreActivity extends Activity {
                         return true;
                     }
                 });
-                String document = html.trim().toLowerCase(java.util.Locale.ROOT).startsWith("<!doctype")
-                    || html.trim().toLowerCase(java.util.Locale.ROOT).startsWith("<html")
-                    ? html
-                    : "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:#073D32;color:#F5F4EF'>" + html + "</body></html>";
+                // The persistent bottom banner is rendered natively above the app navigation.
+                String creativeHtml = html.replaceAll("(?is)<div\\s+class=[\\\"']bottom-banner[\\\"'][^>]*>.*?</div>", "");
+                java.util.regex.Matcher bannerLink = java.util.regex.Pattern.compile("(?is)<div\\s+class=[\\\"']bottom-banner[\\\"'][^>]*>.*?<a[^>]+href=[\\\"']([^\\\"']+)[\\\"']").matcher(html);
+                if (bannerLink.find()) {
+                    final String target = bannerLink.group(1).trim();
+                    bottomAdBanner.setOnClickListener(v -> {
+                        if (target.startsWith("https://") || target.startsWith("http://")) openUrl(target);
+                    });
+                } else bottomAdBanner.setOnClickListener(null);
+                String document = creativeHtml.trim().toLowerCase(java.util.Locale.ROOT).startsWith("<!doctype")
+                    || creativeHtml.trim().toLowerCase(java.util.Locale.ROOT).startsWith("<html")
+                    ? creativeHtml
+                    : "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:#073D32;color:#F5F4EF'>" + creativeHtml + "</body></html>";
                 creative.loadDataWithBaseURL(BASE + "/", document, "text/html", "UTF-8", null);
                 LinearLayout.LayoutParams creativeParams = new LinearLayout.LayoutParams(-1, dp(720));
                 creativeParams.setMargins(0, dp(8), 0, dp(12));
@@ -429,12 +447,6 @@ public class NativeStoreActivity extends Activity {
         gifLp.height = dp(160);
         body.addView(gif, gifLp);
 
-        TextView banner = label("🎯 مساحة البنر الإعلاني السفلي", 14, Color.rgb(7, 61, 50), true);
-        banner.setGravity(Gravity.CENTER);
-        banner.setBackground(round(GOLD, 8));
-        LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(-1, dp(60));
-        bannerLp.setMargins(0, dp(8), 0, dp(10));
-        body.addView(banner, bannerLp);
     }
 
     private void addAppCard(JSONObject app) {
