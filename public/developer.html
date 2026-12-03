@@ -24,16 +24,22 @@
 <main class="publish-wrap">
 <section class="publish-panel">
 <h1>انشر تطبيقك في دهب بلاي</h1>
-<p class="hint">أنشئ حساب مطوّر أو سجّل دخولك، ثم ارفع ملف APK. كل تطبيق يمرّ بمراجعة الإدارة قبل ظهوره للزوار. الحد الأقصى للملف 100 ميغابايت.</p>
+<p class="hint">أنشئ حساب مستخدم مجاناً أو سجّل دخولك، ثم اطلب تفعيل حساب مطوّر مجاناً. بعد الموافقة يمكنك رفع التطبيقات مقابل رسم لكل تطبيق عبر شام كاش. الحد الأقصى للملف 100 ميغابايت.</p>
 </section>
 <section class="publish-panel">
-<h2>حساب المطوّر</h2>
+<h2>حساب المستخدم</h2>
 <form id="auth" class="publish-form">
 <label>الاسم <input name="display_name" minlength="2" maxlength="80" required></label>
 <label>البريد الإلكتروني <input name="email" type="email" maxlength="254" required></label>
 <label>كلمة المرور (12 خانة على الأقل) <input name="password" type="password" minlength="12" maxlength="128" required></label>
-<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" data-mode="register">إنشاء حساب مطوّر</button><button type="button" id="login">لدي حساب — تسجيل الدخول</button></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" data-mode="register">إنشاء حساب مجاني</button><button type="button" id="login">لدي حساب — تسجيل الدخول</button></div>
 </form>
+</section>
+<section class="publish-panel" id="developer-request-panel" hidden>
+<h2>طلب حساب مطوّر — مجاني</h2>
+<p class="hint">إنشاء الحساب وطلب صلاحية المطوّر مجانيان بالكامل. بعد موافقة الإدارة تظهر لك أدوات رفع تطبيقاتك. لا تدفع أي مبلغ لإنشاء الحساب.</p>
+<form id="developer-request-form" class="publish-form"><label>نبذة عنك أو عن التطبيقات التي تريد نشرها <textarea name="note" maxlength="1000" rows="3"></textarea></label><button type="submit" id="developer-request-submit">إرسال طلب حساب مطوّر مجاناً</button></form>
+<p id="developer-request-state" class="hint"></p>
 </section>
 <section class="publish-panel" id="upload-panel" hidden>
 <h2>رفع تطبيق جديد</h2>
@@ -45,7 +51,7 @@
 </label>
 <label>رقم الإصدار <input name="version" required maxlength="40" placeholder="مثال: 1.0.0"></label>
 <label>اسم الحزمة (Package name) <input name="package_name" required maxlength="160" placeholder="com.example.app"></label>
-<label>ملف APK <input name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required></label>
+<label>رقم عملية شام كاش (بعد دفع رسم هذا التطبيق) <input name="payment_reference" maxlength="120" placeholder="اتركه فارغاً إذا كان الرسم 0"></label><p class="hint" id="app-fee-note">جارٍ تحميل رسم رفع التطبيق...</p><label>ملف APK <input name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required></label>
 <p class="hint">ارفع فقط تطبيقاً تملك حقوق نشره أو لديك إذن بتوزيعه. التحقق من توقيع APK ومحتواه الأمني يحتاج مراجعة إضافية.</p>
 <button type="submit" id="upload-submit">إرسال التطبيق للمراجعة</button>
 </form>
@@ -65,22 +71,24 @@
 <script>
 const statusEl=document.querySelector("#status");
 const uploadPanel=document.querySelector("#upload-panel");
+const requestPanel=document.querySelector("#developer-request-panel");
 let user=null;
 async function refreshSession(){
  try{
   const r=await fetch("/api/auth/session",{credentials:"same-origin"});
-  const d=await r.json(); user=d.user;
-  if(user?.role==="developer"){uploadPanel.hidden=false;document.querySelector("#update-panel").hidden=false;document.querySelector("#my-apps-panel").hidden=false;statusEl.textContent="أهلاً "+user.display_name+"، حساب المطوّر جاهز للرفع.";await loadDeveloperApps();}
-  else if(user){statusEl.textContent="أنت مسجل الدخول، لكن حسابك ليس حساب مطوّر. سجّل الخروج وأنشئ حساب مطوّر جديد.";}
+  const d=await r.json();user=d.user;
+  if(user?.role==="developer"){requestPanel.hidden=true;uploadPanel.hidden=false;document.querySelector("#update-panel").hidden=false;document.querySelector("#my-apps-panel").hidden=false;statusEl.textContent="أهلاً "+user.display_name+"، حساب المطوّر مفعّل.";await loadDeveloperApps();await loadAppFee();}
+  else if(user){requestPanel.hidden=false;uploadPanel.hidden=true;document.querySelector("#update-panel").hidden=true;document.querySelector("#my-apps-panel").hidden=true;statusEl.textContent="أهلاً "+user.display_name+"، يمكنك طلب حساب مطوّر مجاناً.";await loadDeveloperRequest();}
+  else{requestPanel.hidden=true;uploadPanel.hidden=true;document.querySelector("#update-panel").hidden=true;document.querySelector("#my-apps-panel").hidden=true;}
  }catch{}
 }
 document.querySelector("#auth").addEventListener("submit",async e=>{
  e.preventDefault();const f=new FormData(e.currentTarget);const b=Object.fromEntries(f.entries());
  statusEl.textContent="جارٍ إنشاء الحساب...";
  try{
-  const r=await fetch("/api/auth/register",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({...b,account_type:"developer"})});
+  const r=await fetch("/api/auth/register",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify(b)});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر إنشاء الحساب");
-  user=d.user;uploadPanel.hidden=user?.role!=="developer";document.querySelector("#update-panel").hidden=user?.role!=="developer";document.querySelector("#my-apps-panel").hidden=user?.role!=="developer";statusEl.textContent="تم إنشاء حساب المطوّر بنجاح.";if(user?.role==="developer")await loadDeveloperApps();
+  user=d.user;await refreshSession();statusEl.textContent="تم إنشاء حسابك المجاني. يمكنك الآن طلب صلاحية المطوّر.";
  }catch(err){statusEl.textContent=err.message;}
 });
 document.querySelector("#login").addEventListener("click",async()=>{
@@ -89,10 +97,17 @@ document.querySelector("#login").addEventListener("click",async()=>{
  try{
   const r=await fetch("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({email:b.email,password:b.password})});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تسجيل الدخول");
-  user=d.user;uploadPanel.hidden=user?.role!=="developer";document.querySelector("#update-panel").hidden=user?.role!=="developer";document.querySelector("#my-apps-panel").hidden=user?.role!=="developer";
-  statusEl.textContent=user?.role==="developer"?"تم تسجيل الدخول. يمكنك رفع تطبيقك.":"هذا الحساب ليس حساب مطوّر.";if(user?.role==="developer")await loadDeveloperApps();
+  user=d.user;await refreshSession();
  }catch(err){statusEl.textContent=err.message;}
 });
+document.querySelector("#developer-request-form").addEventListener("submit",async e=>{
+ e.preventDefault();if(user?.role!=="user"){statusEl.textContent="سجّل الدخول بحساب مستخدم أولاً.";return}
+ const button=document.querySelector("#developer-request-submit");button.disabled=true;
+ try{const r=await fetch("/api/developer/request",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({note:e.currentTarget.elements.note.value})});const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر إرسال الطلب");statusEl.textContent=d.message;await loadDeveloperRequest()}
+ catch(err){statusEl.textContent=err.message}finally{button.disabled=false}
+});
+async function loadDeveloperRequest(){try{const r=await fetch("/api/developer/request",{credentials:"same-origin"});const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تحميل الطلب");const box=document.querySelector("#developer-request-state");if(d.request){box.textContent="حالة الطلب: "+({pending:"قيد المراجعة",approved:"تمت الموافقة",rejected:"مرفوض"}[d.request.status]||d.request.status)+(d.request.review_note?" — "+d.request.review_note:"");document.querySelector("#developer-request-submit").disabled=d.request.status==="pending"||d.request.status==="approved";}else{box.textContent="لم ترسل طلباً بعد.";}}catch(e){document.querySelector("#developer-request-state").textContent=e.message}}
+async function loadAppFee(){try{const r=await fetch("/api/developer/app-fee",{credentials:"same-origin"});const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تحميل الرسم");const amount=Number(d.fee?.amount_minor||0);document.querySelector("#app-fee-note").textContent=amount>0?"رسم رفع التطبيق: "+amount+" "+(d.fee?.currency||"SYP")+". ادفع عبر شام كاش وأدخل رقم العملية؛ لا يدخل التطبيق للمراجعة قبل تأكيد الإدارة.":"رسم رفع التطبيق حالياً: 0 — الرفع مجاني حتى يحدد المالك رسماً.";document.querySelector("#upload").elements.payment_reference.required=amount>0;}catch(e){document.querySelector("#app-fee-note").textContent=e.message}}
 document.querySelector("#upload").addEventListener("submit",async e=>{
  e.preventDefault();if(user?.role!=="developer"){statusEl.textContent="سجّل الدخول بحساب مطوّر أولاً.";return;}
  const form=e.currentTarget;const file=form.elements.apk.files[0];
@@ -101,7 +116,7 @@ document.querySelector("#upload").addEventListener("submit",async e=>{
  try{
   const r=await fetch("/api/developer/apps",{method:"POST",credentials:"same-origin",body:new FormData(form)});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر رفع التطبيق");
-  statusEl.textContent=d.message||"تم إرسال التطبيق للمراجعة.";form.reset();await loadDeveloperApps();
+  statusEl.textContent=d.message||"تم إرسال التطبيق.";form.reset();await loadDeveloperApps();await loadAppFee();
  }catch(err){statusEl.textContent=err.message;}
  finally{button.disabled=false;}
 });
