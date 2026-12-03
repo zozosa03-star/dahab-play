@@ -1,6 +1,9 @@
 package com.dahabplay.app
 
 import android.os.Bundle
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -62,7 +65,7 @@ class ComposeStoreActivity : ComponentActivity() {
                 buildList {
                     for (i in 0 until array.length()) {
                         val item = array.optJSONObject(i) ?: continue
-                        add(AdCard(item.optString("title", "إعلان دهب بلاي"), item.optString("description", "اكتشف الجديد في دهب بلاي")))
+                        add(AdCard(item.optString("title", "إعلان دهب بلاي"), item.optString("html_code", "")))
                     }
                 }
             } finally {
@@ -90,7 +93,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
     )
 }
 
-private data class AdCard(val title: String, val description: String)
+private data class AdCard(val title: String, val htmlCode: String)
 
 private val storeSections = listOf("رئيسية", "ألعاب", "تواصل", "تعليم", "تطبيقات", "كتب", "مدونات")
 
@@ -204,9 +207,13 @@ private fun StoreRoot(loadAds: suspend () -> List<AdCard>, onOpenLegacy: () -> U
                             ads.isEmpty() -> Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
                             else -> ads.forEach { ad ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                    Column(Modifier.padding(14.dp)) {
+                                    Column(Modifier.padding(10.dp)) {
                                         Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
-                                        Text(ad.description, color = Ink.copy(alpha = .7f), fontSize = 13.sp)
+                                        if (ad.htmlCode.isNotBlank()) {
+                                            AdHtmlContent(ad.htmlCode)
+                                        } else {
+                                            Text("الإعلان لا يحتوي على مادة HTML قابلة للعرض.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                        }
                                     }
                                 }
                             }
@@ -246,4 +253,43 @@ private fun AdSlot(title: String, subtitle: String) {
             Text(subtitle, color = Ink.copy(alpha = .62f), fontSize = 12.sp)
         }
     }
+}
+
+
+@Composable
+private fun AdHtmlContent(html: String) {
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().height(180.dp),
+        factory = { context ->
+            WebView(context).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                settings.javaScriptEnabled = false
+                settings.domStorageEnabled = false
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?,
+                        request: android.webkit.WebResourceRequest?
+                    ): Boolean = true
+                }
+                loadDataWithBaseURL(
+                    "https://dahab-play.zozosa03.workers.dev/",
+                    html,
+                    "text/html",
+                    "UTF-8",
+                    null
+                )
+            }
+        },
+        update = { view ->
+            view.loadDataWithBaseURL(
+                "https://dahab-play.zozosa03.workers.dev/",
+                html,
+                "text/html",
+                "UTF-8",
+                null
+            )
+        }
+    )
 }
