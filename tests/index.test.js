@@ -273,7 +273,7 @@ test("registration creates a regular user and issues an HttpOnly session cookie"
   const response = await worker.fetch(request("/api/auth/register", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
-    body: JSON.stringify({ display_name: "Test User", email: "test@example.com", password: "a-very-long-test-password", role: "owner" })
+    body: JSON.stringify({ display_name: "Test User", email: "test@example.com", password: "a-very-long-test-password", role: "owner", account_type: "developer" })
   }), { DB });
   assert.equal(response.status, 201);
   assert.match(response.headers.get("set-cookie"), /HttpOnly/);
