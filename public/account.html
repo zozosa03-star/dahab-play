@@ -32,6 +32,6 @@ $("#refresh-messages").addEventListener("click",loadMessages);
 $("#message-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector("button");b.disabled=true;try{const d=await api("/api/account/admin-messages",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:f.elements.message.value})});$("#page-status").textContent=d.message;f.reset();await loadMessages()}catch(err){$("#page-status").textContent=err.message}finally{b.disabled=false}});
 $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{user=null;await refresh()}});
 refresh();
-setInterval(()=>{fetch('/api/auth/session',{credentials:'same-origin'}).catch(()=>{});},60000);
+setInterval(refresh,60000);
 </script>
 </body></html>
