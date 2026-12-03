@@ -33,6 +33,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.webkit.URLUtil;
 import androidx.core.content.FileProvider;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ExecutorService;
@@ -119,6 +121,14 @@ public class MainActivity extends Activity {
         });
         webView.addJavascriptInterface(new DahabBridge(this), "DahabNative");
         setContentView(webView);
+        if (Build.VERSION.SDK_INT >= 35) {
+            ViewCompat.setOnApplyWindowInsetsListener(webView, (view, windowInsets) -> {
+                androidx.core.graphics.Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return windowInsets;
+            });
+            ViewCompat.requestApplyInsets(webView);
+        }
         if (state == null || webView.restoreState(state) == null) {
             webView.loadUrl("https://dahab-play.zozosa03.workers.dev/");
         }
