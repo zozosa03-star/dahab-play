@@ -138,7 +138,7 @@ document.querySelector("#update-form").addEventListener("submit",async e=>{
  catch(err){statusEl.textContent=err.message}finally{button.disabled=false}
 });
 refreshSession();
-setInterval(()=>{fetch("/api/auth/session",{credentials:"same-origin"}).catch(()=>{});},60000);
+setInterval(refreshSession,60000);
 </script>
 </body>
 </html>
