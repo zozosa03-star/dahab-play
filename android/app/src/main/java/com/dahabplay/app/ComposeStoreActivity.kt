@@ -67,6 +67,9 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadAccountSection = { section -> fetchAccountSection(section) },
                     loadOwnerAds = { fetchOwnerAds() },
                     loadOwnerPendingApps = { fetchOwnerPendingApps() },
+                    loadOwnerMessages = { fetchOwnerMessages() },
+                    loadAccountMessages = { fetchAccountMessages() },
+                    onReplyOwnerMessage = { id, reply -> replyOwnerMessage(id, reply) },
                     onReviewOwnerApp = { id, approve -> reviewOwnerApp(id, approve) },
                     onSaveOwnerAd = { id, title, html, enabled -> saveOwnerAd(id, title, html, enabled) },
                     onDeleteOwnerAd = { id -> deleteOwnerAd(id) },
@@ -142,6 +145,31 @@ class ComposeStoreActivity : ComponentActivity() {
         authUser = null
         null
     } catch (e: Exception) { e.message ?: "تعذر تسجيل الخروج." }
+
+    private suspend fun fetchOwnerMessages(): List<SupportMessage> = try {
+        val array = apiRequest("api/owner/messages?status=all").optJSONArray("messages") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val m = array.optJSONObject(i) ?: continue
+                add(SupportMessage(m.optString("id"), m.optString("sender_name"), m.optString("sender_email"), m.optString("kind"), m.optString("subject"), m.optString("message"), m.optString("status"), m.optString("reply_text"), m.optString("created_at")))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun fetchAccountMessages(): List<SupportMessage> = try {
+        val array = apiRequest("api/account/messages").optJSONArray("messages") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val m = array.optJSONObject(i) ?: continue
+                add(SupportMessage(m.optString("id"), "", "", m.optString("kind"), m.optString("subject"), m.optString("message"), m.optString("status"), m.optString("reply_text"), m.optString("created_at")))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun replyOwnerMessage(id: String, reply: String): String? = try {
+        apiRequest("api/owner/messages/" + id + "/reply", "POST", JSONObject().put("reply", reply))
+        null
+    } catch (e: Exception) { e.message ?: "تعذر إرسال الرد." }
 
     private suspend fun fetchOwnerPendingApps(): List<OwnerPendingApp> = try {
         val array = apiRequest("api/owner/apps?status=pending_review").optJSONArray("apps") ?: JSONArray()
@@ -322,6 +350,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
 private data class AdCard(val title: String, val htmlCode: String)
 private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean)
 private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
+private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
 private data class StoreApp(
     val id: String,
     val name: String,
@@ -343,6 +372,9 @@ private fun StoreRoot(
     loadAccountSection: suspend (String) -> String,
     loadOwnerAds: suspend () -> List<ManagedAd>,
     loadOwnerPendingApps: suspend () -> List<OwnerPendingApp>,
+    loadOwnerMessages: suspend () -> List<SupportMessage>,
+    loadAccountMessages: suspend () -> List<SupportMessage>,
+    onReplyOwnerMessage: suspend (String, String) -> String?,
     onReviewOwnerApp: suspend (String, Boolean) -> String?,
     onSaveOwnerAd: suspend (String, String, String, Boolean) -> String?,
     onDeleteOwnerAd: suspend (String) -> String?,
@@ -371,6 +403,10 @@ private fun StoreRoot(
     var loadingAds by remember { mutableStateOf(true) }
     var managedAds by remember { mutableStateOf<List<ManagedAd>>(emptyList()) }
     var pendingOwnerApps by remember { mutableStateOf<List<OwnerPendingApp>>(emptyList()) }
+    var ownerMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
+    var accountMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
+    val replyDrafts = remember { mutableStateMapOf<String, String>() }
+    var messageActionError by remember { mutableStateOf<String?>(null) }
     var ownerReviewError by remember { mutableStateOf<String?>(null) }
     var editingAdId by remember { mutableStateOf("") }
     var editingAdTitle by remember { mutableStateOf("") }
@@ -392,6 +428,14 @@ private fun StoreRoot(
             sectionBusy = true
             sectionText = loadAccountSection("لوحة المالك")
             pendingOwnerApps = loadOwnerPendingApps()
+            sectionBusy = false
+        } else if (selected == "رسائل الإدارة" && user?.role == "owner") {
+            sectionBusy = true
+            ownerMessages = loadOwnerMessages()
+            sectionBusy = false
+        } else if (selected == "رسائلي" && user != null) {
+            sectionBusy = true
+            accountMessages = loadAccountMessages()
             sectionBusy = false
         } else if (selected == "إدارة الإعلانات" && user?.role == "owner") {
             sectionBusy = true
@@ -417,11 +461,13 @@ private fun StoreRoot(
                     add("حسابي")
                     add("مكتبتي")
                     add("النقاط")
+                    if (user != null) add("رسائلي")
                     add("طلب مطور")
                     add("إعدادات")
                     if (user?.role == "developer") add("إدارة تطبيقاتي")
                     if (user?.role == "owner") {
                         add("لوحة المالك")
+                        add("رسائل الإدارة")
                         add("إدارة الإعلانات")
                     }
                     if (user != null) add("تسجيل الخروج")
@@ -437,6 +483,7 @@ private fun StoreRoot(
                                     "حسابي" -> { if (user == null) authDialog = true else { selected = "حسابي"; sectionText = "الاسم: ${user.displayName}\nنوع الحساب: ${user.role}" } }
                                     "تسجيل الخروج" -> { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" }
                                     "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "وظائف المطوّر قيد النقل إلى Compose." }
+                                    "رسائلي", "رسائل الإدارة" -> { selected = item; messageActionError = null }
                                     "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
                                     else -> selected = item
                                 }
@@ -515,7 +562,7 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
+                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -560,6 +607,49 @@ private fun StoreRoot(
                                 }
                                 OutlinedButton(onClick = { scope.launch { sectionBusy = true; pendingOwnerApps = loadOwnerPendingApps(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الطلبات") }
                             }
+                        } else if (selected == "رسائلي" || selected == "رسائل الإدارة") {
+                            val isOwnerInbox = selected == "رسائل الإدارة" && user?.role == "owner"
+                            val messages = if (isOwnerInbox) ownerMessages else accountMessages
+                            Text(if (isOwnerInbox) "رسائل المستخدمين الواردة" else "رسائلي مع الإدارة", color = Emerald, fontWeight = FontWeight.Bold)
+                            messageActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            if (sectionBusy) CircularProgressIndicator(color = Gold)
+                            if (messages.isEmpty()) Text("لا توجد رسائل حالياً.", color = Ink.copy(alpha = .65f))
+                            messages.forEach { msg ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(msg.subject, color = Emerald, fontWeight = FontWeight.Bold)
+                                        if (isOwnerInbox) Text("${msg.senderName} • ${msg.senderEmail}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                        Text("الحالة: " + when(msg.status) { "open" -> "مفتوحة"; "replied" -> "تم الرد"; "closed" -> "مغلقة"; else -> msg.status }, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                        Text(msg.message, color = Ink)
+                                        if (msg.replyText.isNotBlank()) {
+                                            Text("رد الإدارة:", color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(msg.replyText, color = Ink)
+                                        }
+                                        if (isOwnerInbox && msg.status != "closed") {
+                                            OutlinedTextField(value = replyDrafts[msg.id] ?: "", onValueChange = { replyDrafts[msg.id] = it }, label = { Text("اكتب الرد") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                            Button(onClick = {
+                                                scope.launch {
+                                                    sectionBusy = true
+                                                    val draft = replyDrafts[msg.id].orEmpty().trim()
+                                                    messageActionError = if (draft.length < 2) "اكتب رداً قبل الإرسال." else onReplyOwnerMessage(msg.id, draft)
+                                                    if (messageActionError == null) {
+                                                        replyDrafts.remove(msg.id)
+                                                        ownerMessages = loadOwnerMessages()
+                                                    }
+                                                    sectionBusy = false
+                                                }
+                                            }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("إرسال الرد") }
+                                        }
+                                    }
+                                }
+                            }
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    sectionBusy = true
+                                    if (isOwnerInbox) ownerMessages = loadOwnerMessages() else accountMessages = loadAccountMessages()
+                                    sectionBusy = false
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الرسائل") }
                         } else if (selected == "إدارة الإعلانات") {
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
