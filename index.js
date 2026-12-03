@@ -1653,13 +1653,30 @@ export default {
       }
       if (url.pathname === "/api/owner/payments/fees" && request.method === "POST") {
         let body; try { body=await request.json(); } catch { return json({error:"invalid_json"},400); }
-        const feeKey=cleanText(body?.fee_key,24), amount=Number(body?.amount_minor);
-        if (!["app_submission","ad_campaign"].includes(feeKey) || !Number.isSafeInteger(amount) || amount<0 || amount>100000000000) return json({error:"invalid_fee",message:"أدخل رسماً صحيحاً بوحدة العملة الصغرى."},400);
+        const requestedFees = Array.isArray(body?.fees)
+          ? body.fees.map(item => ({ fee_key: cleanText(item?.fee_key,24), amount_minor: Number(item?.amount_minor) }))
+          : [{ fee_key: cleanText(body?.fee_key,24), amount_minor: Number(body?.amount_minor) }];
+        const allowedKeys = new Set(["app_submission","ad_campaign"]);
+        const uniqueKeys = new Set(requestedFees.map(item => item.fee_key));
+        if (!requestedFees.length || requestedFees.length > 2 ||
+            requestedFees.some(item => !allowedKeys.has(item.fee_key) || !Number.isSafeInteger(item.amount_minor) || item.amount_minor < 0 || item.amount_minor > 100000000000) ||
+            uniqueKeys.size !== requestedFees.length ||
+            (Array.isArray(body?.fees) && (requestedFees.length !== 2 || !allowedKeys.has(requestedFees[0].fee_key) || !allowedKeys.has(requestedFees[1].fee_key)))) {
+          return json({error:"invalid_fee",message:"أدخل الرسوم المطلوبة بشكل صحيح وبوحدة العملة الصغرى."},400);
+        }
         try {
-          await env.DB.prepare("INSERT INTO commission_settings (fee_key,amount_minor,currency,updated_by,updated_at) VALUES (?,?,'SYP',?,CURRENT_TIMESTAMP) ON CONFLICT(fee_key) DO UPDATE SET amount_minor=excluded.amount_minor,currency='SYP',updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(feeKey,amount,uid).run();
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"payment_fee_updated","payment_fee",feeKey,JSON.stringify({amount_minor:amount})).run();
-          return json({ok:true,message:"تم حفظ الرسم."});
-        } catch { return json({error:"payment_fee_save_failed"},500); }
+          const statements = [];
+          for (const fee of requestedFees) {
+            statements.push(env.DB.prepare("INSERT INTO commission_settings (fee_key,amount_minor,currency,updated_by,updated_at) VALUES (?,?,'SYP',?,CURRENT_TIMESTAMP) ON CONFLICT(fee_key) DO UPDATE SET amount_minor=excluded.amount_minor,currency='SYP',updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(fee.fee_key,fee.amount_minor,uid));
+            statements.push(env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"payment_fee_updated","payment_fee",fee.fee_key,JSON.stringify({amount_minor:fee.amount_minor})));
+          }
+          if (typeof env.DB.batch === "function") await env.DB.batch(statements);
+          else if (statements.length === 2) {
+            await statements[0].run();
+            await statements[1].run();
+          } else return json({error:"atomic_batch_unavailable",message:"قاعدة البيانات لا تدعم الحفظ الذري للرسوم."},503);
+          return json({ok:true,message:requestedFees.length===2?"تم حفظ الرسوم معاً.":"تم حفظ الرسم."});
+        } catch { return json({error:"payment_fee_save_failed",message:"لم يتم اعتماد حفظ الرسوم؛ حاول مجدداً."},500); }
       }
       if (url.pathname === "/api/owner/payments/requests" && request.method === "GET") {
         const status=cleanText(url.searchParams.get("status"),16)||"pending";
