@@ -131,12 +131,28 @@ test("curated Android games are imported before general apps and popular officia
   }
 });
 
-test("home screen loads real featured apps on first launch instead of placeholder slots", async () => {
-  const app = await read("../public/app.js");
-  assert.match(app, /async function loadHomeFeaturedApps\(\)/);
-  assert.match(app, /const preferred = \["Telegram","WhatsApp Messenger","Google Maps"/);
-  assert.match(app, /loadApps\(\);\s*loadHomeFeaturedApps\(\);/);
-  assert.match(app, /homeFeaturedGrid\?\.addEventListener\("click"/);
+test("store home shows advertisements without app cards, wallet shortcuts, or fake featured slots", async () => {
+  const [html, app] = await Promise.all([
+    read("../public/index.html"),
+    read("../public/app.js")
+  ]);
+  assert.match(html, /id="banner-top"/);
+  assert.doesNotMatch(html, /class="download-shortcuts"|class="reserved-apps"/);
+  assert.doesNotMatch(app, /loadHomeFeaturedApps|reserved-apps-grid/);
+  assert.match(app, /fetch\("\/api\/ads"/);
+});
+
+test("Native Android home is ad-only and approved apps are shown in their own categories screen", async () => {
+  const store = await read("../android/app/src/main/java/com/dahabplay/app/NativeStoreActivity.java");
+  const homeStart = store.indexOf("private void renderHome()");
+  const homeEnd = store.indexOf("private HorizontalScrollView buildCategoryChips()", homeStart);
+  const home = store.slice(homeStart, homeEnd);
+  assert.match(store, /\{"الأقسام","catalog"\}/);
+  assert.match(home, /loadAds\(\)/);
+  assert.doesNotMatch(home, /addAppCard\(/);
+  assert.match(store, /private void renderCatalog\(\)/);
+  assert.match(store, /if \(app != null\) addAppCard\(app\)/);
+  assert.match(store, /request\("GET", "\/api\/ads"/);
 });
 
 test("Android requests exact-alarm access after notification permission and restores saved alarms", async () => {
