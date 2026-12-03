@@ -3,6 +3,14 @@ package com.dahabplay.app
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import java.net.URLEncoder
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,9 +52,66 @@ class ComposeStoreActivity : ComponentActivity() {
             DahabTheme {
                 StoreRoot(
                     loadAds = { fetchAds() },
+                    loadCatalog = { category, query -> fetchCatalog(category, query) },
+                    onDownload = { path -> enqueueVerifiedDownload(path) },
                     onOpenLegacy = { startActivity(android.content.Intent(this, NativeStoreActivity::class.java)) }
                 )
             }
+        }
+    }
+
+    private suspend fun fetchCatalog(category: String, query: String): List<StoreApp> = withContext(Dispatchers.IO) {
+        try {
+            val categoryParam = URLEncoder.encode(category, "UTF-8")
+            val queryParam = URLEncoder.encode(query, "UTF-8")
+            val connection = (URL(baseUrl + "api/apps?category=" + categoryParam + "&q=" + queryParam).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12000
+                readTimeout = 15000
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val array = JSONObject(body).optJSONArray("apps") ?: JSONArray()
+                buildList {
+                    for (i in 0 until array.length()) {
+                        val item = array.optJSONObject(i) ?: continue
+                        add(StoreApp(
+                            id = item.optString("id", ""),
+                            name = item.optString("name", "تطبيق"),
+                            description = item.optString("description", ""),
+                            category = item.optString("category", ""),
+                            version = item.optString("version", ""),
+                            downloads = item.optInt("downloads", 0),
+                            downloadPath = if (item.isNull("download_url")) "" else item.optString("download_url", "")
+                        ))
+                    }
+                }
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun enqueueVerifiedDownload(path: String) {
+        try {
+            if (!path.matches(Regex("^/api/apps/[0-9a-fA-F-]{36}/download$"))) return
+            val uri = Uri.parse(baseUrl + path)
+            if (uri.scheme != "https" || uri.host != "dahab-play.zozosa03.workers.dev") return
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
+            val request = DownloadManager.Request(uri)
+                .setTitle("تنزيل من دهب بلاي")
+                .setDescription("ملف تطبيق من مصدر المتجر")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "dahabplay-" + System.currentTimeMillis() + ".apk")
+            manager.enqueue(request)
+        } catch (_: Exception) {
+            // The native store screen remains available as a fallback for download errors.
         }
     }
 
@@ -94,13 +159,31 @@ private fun DahabTheme(content: @Composable () -> Unit) {
 }
 
 private data class AdCard(val title: String, val htmlCode: String)
+private data class StoreApp(
+    val id: String,
+    val name: String,
+    val description: String,
+    val category: String,
+    val version: String,
+    val downloads: Int,
+    val downloadPath: String
+)
 
 private val storeSections = listOf("رئيسية", "ألعاب", "تواصل", "تعليم", "تطبيقات", "كتب", "مدونات")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StoreRoot(loadAds: suspend () -> List<AdCard>, onOpenLegacy: () -> Unit) {
+private fun StoreRoot(
+    loadAds: suspend () -> List<AdCard>,
+    loadCatalog: suspend (String, String) -> List<StoreApp>,
+    onDownload: (String) -> Unit,
+    onOpenLegacy: () -> Unit
+) {
     var selected by remember { mutableStateOf("رئيسية") }
+    var searchText by remember { mutableStateOf("") }
+    var appliedQuery by remember { mutableStateOf("") }
+    var apps by remember { mutableStateOf<List<StoreApp>>(emptyList()) }
+    var loadingApps by remember { mutableStateOf(true) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var ads by remember { mutableStateOf<List<AdCard>>(emptyList()) }
     var loadingAds by remember { mutableStateOf(true) }
@@ -109,6 +192,11 @@ private fun StoreRoot(loadAds: suspend () -> List<AdCard>, onOpenLegacy: () -> U
     LaunchedEffect(Unit) {
         ads = loadAds()
         loadingAds = false
+    }
+    LaunchedEffect(selected, appliedQuery) {
+        loadingApps = true
+        apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
+        loadingApps = false
     }
 
     ModalNavigationDrawer(
@@ -186,6 +274,49 @@ private fun StoreRoot(loadAds: suspend () -> List<AdCard>, onOpenLegacy: () -> U
                 item {
                     Text(if (selected == "رئيسية") "اكتشف عالم دهب بلاي" else selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("تطبيقات وألعاب ومحتوى في مكان واحد", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
+                }
+                item {
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("ابحث عن تطبيق أو لعبة") }
+                    )
+                    Button(onClick = { appliedQuery = searchText.trim() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("بحث")
+                    }
+                }
+                if (selected != "رئيسية") {
+                    item {
+                        Text("تصفح $selected", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    }
+                }
+                if (loadingApps) {
+                    item { CircularProgressIndicator(color = Gold, modifier = Modifier.size(28.dp)) }
+                } else if (apps.isEmpty()) {
+                    item { Text("ما في تطبيقات منشورة بهالقسم حالياً.", color = Ink.copy(alpha = .65f)) }
+                } else {
+                    items(apps, key = { it.id }) { app ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(app.name, color = Emerald, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                if (app.description.isNotBlank()) Text(app.description, color = Ink.copy(alpha = .72f), fontSize = 13.sp)
+                                Text("التصنيف: ${app.category}  •  الإصدار: ${app.version}  •  التنزيلات: ${app.downloads}", color = Ink.copy(alpha = .55f), fontSize = 11.sp)
+                                if (app.downloadPath.isNotBlank()) {
+                                    Button(onClick = { onDownload(app.downloadPath) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("تنزيل التطبيق")
+                                    }
+                                } else {
+                                    Text("رابط التنزيل غير متاح حالياً.", color = Ink.copy(alpha = .55f), fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
                 }
                 if (selected == "رئيسية") {
                     item {
