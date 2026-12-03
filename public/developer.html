@@ -78,7 +78,7 @@ async function refreshSession(){
   const r=await fetch("/api/auth/session",{credentials:"same-origin"});
   const d=await r.json();user=d.user;
   if(user?.role==="developer"){requestPanel.hidden=true;uploadPanel.hidden=false;document.querySelector("#update-panel").hidden=false;document.querySelector("#my-apps-panel").hidden=false;statusEl.textContent="أهلاً "+user.display_name+"، حساب المطوّر مفعّل.";await loadDeveloperApps();await loadAppFee();}
-  else if(user){requestPanel.hidden=false;uploadPanel.hidden=true;document.querySelector("#update-panel").hidden=true;document.querySelector("#my-apps-panel").hidden=true;statusEl.textContent="أهلاً "+user.display_name+"، يمكنك طلب حساب مطوّر مجاناً.";await loadDeveloperRequest();}
+  else if(user?.role==="user"){requestPanel.hidden=false;uploadPanel.hidden=true;document.querySelector("#update-panel").hidden=true;document.querySelector("#my-apps-panel").hidden=true;statusEl.textContent="أهلاً "+user.display_name+"، يمكنك طلب حساب مطوّر مجاناً.";await loadDeveloperRequest();}
   else{requestPanel.hidden=true;uploadPanel.hidden=true;document.querySelector("#update-panel").hidden=true;document.querySelector("#my-apps-panel").hidden=true;}
  }catch{}
 }
@@ -138,6 +138,7 @@ document.querySelector("#update-form").addEventListener("submit",async e=>{
  catch(err){statusEl.textContent=err.message}finally{button.disabled=false}
 });
 refreshSession();
+setInterval(()=>{fetch("/api/auth/session",{credentials:"same-origin"}).catch(()=>{});},60000);
 </script>
 </body>
 </html>
