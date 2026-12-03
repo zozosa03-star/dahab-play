@@ -931,6 +931,15 @@ async function downloadApprovedApp(appId, request, env) {
         if (done) {
           // Count and reward only after the complete APK response body has been consumed.
           try { await env.DB.prepare("UPDATE apps SET downloads=downloads+1 WHERE id=? AND status='approved'").bind(appId).run(); } catch {}
+          // Give signed-in users 2 points once per published APK version; the unique index makes retries idempotent.
+          if (user) {
+            try {
+              await env.DB.prepare("INSERT OR IGNORE INTO points_ledger (id,uid,delta,reason,reference_id) VALUES (?,?,2,'app_download',?)")
+                .bind(crypto.randomUUID(), user.uid, appId + ':' + app.object_key).run();
+            } catch (error) {
+              console.error("Download points award failed:", String(error?.message || error).slice(0, 200));
+            }
+          }
           if (redemptionId) {
             try {
               await env.DB.batch([
