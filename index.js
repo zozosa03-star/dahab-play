@@ -787,6 +787,9 @@ async function uploadDeveloperApp(request, env) {
   if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
   const uid = await requireDeveloper(request, env);
   if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب مطوّر مفعّل." }, 401);
+  if (!env.DB) return json({ error: "database_unavailable" }, 503);
+  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
+  if (!lifetimePlan) return json({ error: "developer_payment_required", message: "يلزم تأكيد دفع باقة المطوّر مدى الحياة بقيمة 15 دولاراً قبل رفع التطبيقات." }, 402);
   const storage = getAppFiles(env);
   if (!storage?.put || !storage?.delete) {
     return json({ error: "storage_not_configured", message: "تخزين ملفات APK غير مضبوط. تحقق من مفاتيح Tigris واسم الحاوية." }, 503);
@@ -857,6 +860,8 @@ async function submitDeveloperUpdate(request, env, appId) {
   const uid = await requireDeveloper(request, env);
   if (!uid) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
+  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
+  if (!lifetimePlan) return json({ error: "developer_payment_required", message: "يلزم تأكيد باقة المطوّر مدى الحياة قبل إرسال التحديثات." }, 402);
   const storage = getAppFiles(env);
   if (!storage?.put || !storage?.delete) return json({ error: "storage_not_configured", message: "التخزين السحابي غير مضبوط." }, 503);
   const app = await env.DB.prepare("SELECT id,developer_uid,status,version FROM apps WHERE id=? LIMIT 1").bind(appId).first();
@@ -1414,6 +1419,44 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/developer/payment-info" && request.method === "GET") {
+      const user = await currentUser(request, env);
+      if (!user || user.role !== "developer") return json({ error: "unauthorized" }, 401);
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      try {
+        const [settings, subscription, latest] = await Promise.all([
+          env.DB.prepare("SELECT provider,account_identifier,amount_usd,plan_name FROM developer_payment_settings WHERE id=1").first(),
+          env.DB.prepare("SELECT plan_name,activated_at FROM developer_subscriptions WHERE uid=?").bind(user.uid).first(),
+          env.DB.prepare("SELECT id,status,transaction_code,submitted_at,review_note FROM developer_payment_requests WHERE uid=? ORDER BY submitted_at DESC LIMIT 1").bind(user.uid).first()
+        ]);
+        return json({ payment: settings || null, subscription: subscription || null, latest_request: latest || null });
+      } catch { return json({ error: "payment_system_unavailable", message: "نظام الدفع غير مهيأ. تواصل مع الإدارة." }, 503); }
+    }
+
+    if (url.pathname === "/api/developer/payment-request" && request.method === "POST") {
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      const user = await currentUser(request, env);
+      if (!user || user.role !== "developer") return json({ error: "unauthorized" }, 401);
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const transactionCode = cleanText(body?.transaction_code, 100);
+      if (transactionCode.length < 4) return json({ error: "invalid_transaction_code", message: "أدخل كود عملية التحويل بشكل صحيح." }, 400);
+      try {
+        const active = await env.DB.prepare("SELECT uid FROM developer_subscriptions WHERE uid=? LIMIT 1").bind(user.uid).first();
+        if (active) return json({ error: "already_activated", message: "باقة المطوّر مدى الحياة مفعّلة لحسابك." }, 409);
+        const pending = await env.DB.prepare("SELECT id FROM developer_payment_requests WHERE uid=? AND status='pending' LIMIT 1").bind(user.uid).first();
+        if (pending) return json({ error: "request_pending", message: "لديك طلب دفع قيد المراجعة بالفعل." }, 409);
+        const settings = await env.DB.prepare("SELECT amount_usd FROM developer_payment_settings WHERE id=1").first();
+        if (!settings) return json({ error: "payment_not_configured", message: "بيانات الدفع غير مهيأة بعد." }, 503);
+        const id = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO developer_payment_requests (id,uid,provider,amount_usd,transaction_code,status) VALUES (?,?, 'sham_cash', ?,?,'pending')").bind(id,user.uid,settings.amount_usd,transactionCode).run();
+        return json({ ok:true, id, status:"pending", message:"تم إرسال طلب الدفع. ستُفعّل الباقة بعد مراجعة الإدارة." }, 201);
+      } catch (error) {
+        if (String(error?.message || "").toLowerCase().includes("unique")) return json({ error:"duplicate_transaction_code", message:"كود العملية مستخدم مسبقاً." }, 409);
+        return json({ error:"payment_request_failed", message:"تعذر إرسال طلب الدفع حالياً." }, 503);
+      }
+    }
+
     if (url.pathname === "/api/developer/apps" && request.method === "POST") {
       return uploadDeveloperApp(request, env);
     }
@@ -1540,6 +1583,35 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/developer-payments" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare("SELECT r.id,r.uid,r.amount_usd,r.transaction_code,r.status,r.submitted_at,a.email,u.display_name FROM developer_payment_requests r JOIN users u ON u.uid=r.uid LEFT JOIN auth_accounts a ON a.uid=r.uid ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.submitted_at DESC LIMIT 200").all();
+          return json({ requests: results || [] });
+        } catch { return json({ error:"developer_payments_unavailable", message:"تأكد من تطبيق تحديث قاعدة البيانات 0010." },503); }
+      }
+      const developerPaymentReview = url.pathname.match(/^\/api\/owner\/developer-payments\/([0-9a-f-]{36})\/review$/i);
+      if (developerPaymentReview && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error:"invalid_json" },400); }
+        const status = body?.status;
+        const note = cleanText(body?.note,300);
+        if (!["approved","rejected"].includes(status)) return json({ error:"invalid_status", message:"اختر قبول أو رفض." },400);
+        try {
+          const payment = await env.DB.prepare("SELECT id,uid,status FROM developer_payment_requests WHERE id=? LIMIT 1").bind(developerPaymentReview[1]).first();
+          if (!payment) return json({ error:"payment_request_not_found" },404);
+          if (payment.status !== "pending") return json({ error:"payment_already_reviewed", message:"تمت مراجعة هذا الطلب مسبقاً." },409);
+          if (status === "approved") {
+            await env.DB.batch([
+              env.DB.prepare("UPDATE developer_payment_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=?,review_note=? WHERE id=? AND status='pending'").bind(uid,note,payment.id),
+              env.DB.prepare("INSERT INTO developer_subscriptions (uid,plan_name,amount_usd,payment_request_id,activated_by) SELECT ?,'lifetime',15,?,? WHERE EXISTS (SELECT 1 FROM developer_payment_requests WHERE id=? AND status='approved') ON CONFLICT(uid) DO NOTHING").bind(payment.uid,payment.id,uid,payment.id)
+            ]);
+          } else {
+            await env.DB.prepare("UPDATE developer_payment_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=?,review_note=? WHERE id=? AND status='pending'").bind(uid,note,payment.id).run();
+          }
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"developer_payment_"+status,"developer_payment",payment.id,JSON.stringify({developer_uid:payment.uid,note})).run();
+          return json({ ok:true,status,message:status==="approved"?"تم تأكيد الدفع وتفعيل باقة المطوّر مدى الحياة.":"تم رفض طلب الدفع." });
+        } catch { return json({ error:"developer_payment_review_failed", message:"تعذرت مراجعة طلب الدفع." },503); }
+      }
 
       if (url.pathname === "/api/owner/reward-offers" && request.method === "GET") {
         try {
