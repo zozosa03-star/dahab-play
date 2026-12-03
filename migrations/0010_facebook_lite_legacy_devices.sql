@@ -1,7 +1,9 @@
--- Add Facebook Lite as an official-store listing only.
--- Do not mirror or redistribute Meta's proprietary APK. Users install it from Google Play.
--- The owner account is used as the catalog publisher; if no owner exists yet, this
--- migration safely inserts zero rows and can be applied again after owner setup.
+-- Facebook Lite catalog placeholder.
+-- Do not publish or link to Google Play: it is not an approved download source for Dahab Play.
+-- Meta's public official direct APK endpoint has not yet been verified. Keep this entry
+-- as a draft until an official Meta-hosted direct download URL can be confirmed.
+-- Dahab Play never mirrors or redistributes Meta's proprietary APK.
+
 INSERT INTO apps (
   id, developer_uid, name, description, category, version, package_name,
   object_key, source_url, source_kind, source_label, license, status, downloads
@@ -10,16 +12,16 @@ SELECT
   'f8b7c4d2-5e61-4f91-9a23-7c6d5e4f3010',
   owner.uid,
   'Facebook Lite',
-  'نسخة فيسبوك الخفيفة من Meta، مصممة لتوفير مساحة وبيانات الهاتف. التثبيت من المصدر الرسمي فقط، وقد يختلف التوافق حسب طراز الهاتف وإصدار Android.',
+  'نسخة فيسبوك الخفيفة من Meta. لن يظهر خيار التثبيت حتى يتم التحقق من رابط تنزيل مباشر رسمي مستضاف لدى Meta.',
   'تواصل',
-  'متوفر عبر Google Play',
+  'بانتظار التحقق من المصدر الرسمي',
   'com.facebook.lite',
   NULL,
-  'https://play.google.com/store/apps/details?id=com.facebook.lite',
-  'official_store',
-  'Google Play — Meta Platforms, Inc.',
+  NULL,
+  NULL,
+  NULL,
   'Proprietary',
-  'approved',
+  'draft',
   0
 FROM users AS owner
 WHERE owner.role = 'owner'
