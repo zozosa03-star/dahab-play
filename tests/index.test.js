@@ -606,3 +606,43 @@ test("owner payment fee batch failure does not report a successful partial save"
   assert.equal(batchCalls, 1);
   assert.equal((await response.json()).error, "payment_fee_save_failed");
 });
+
+
+test("Sham Cash payment history requires login", async () => {
+  const response = await worker.fetch(request("/api/payments/sham-cash/requests"), {
+    headers: { origin: "https://dahab-play.test" }
+  }, { DB: { prepare() { return { bind() { return { first: async () => null }; } }; } } });
+  assert.equal(response.status, 401);
+});
+
+test("Sham Cash payment history is scoped to the authenticated payer", async () => {
+  const token = "payment-history-session-token";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+  let historyUid = "";
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => sql.includes("FROM auth_sessions") ? { uid: "payer-1", role: "developer", status: "active" } : null,
+            all: async () => {
+              if (sql.includes("FROM payment_requests WHERE payer_uid=?")) {
+                historyUid = values[0];
+                return { results: [{ id: "payment-1", purpose: "app_submission", status: "pending" }] };
+              }
+              return { results: [] };
+            }
+          };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/payments/sham-cash/requests", {
+    headers: { cookie: "dahab_session=" + token }
+  }), { DB });
+  assert.equal(response.status, 200);
+  assert.equal(historyUid, "payer-1");
+  const body = await response.json();
+  assert.equal(body.requests[0].id, "payment-1");
+});
