@@ -609,9 +609,9 @@ test("owner payment fee batch failure does not report a successful partial save"
 
 
 test("Sham Cash payment history requires login", async () => {
-  const response = await worker.fetch(request("/api/payments/sham-cash/requests"), {
+  const response = await worker.fetch(request("/api/payments/sham-cash/requests", {
     headers: { origin: "https://dahab-play.test" }
-  }, { DB: { prepare() { return { bind() { return { first: async () => null }; } }; } } });
+  }), { DB: { prepare() { return { bind() { return { first: async () => null }; } }; } } });
   assert.equal(response.status, 401);
 });
 
