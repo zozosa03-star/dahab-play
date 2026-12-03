@@ -135,6 +135,33 @@ public class MainActivity extends Activity {
                     if (!isMainFrame || !isTrustedStoreOrigin(sourceOrigin)) return;
                     nativeBridge.handleMessage(message.getData(), replyProxy);
                 });
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                String bridgeShim = "(function(){"
+                    + "if(window.DahabNative||!window.DahabNativeTransport)return;"
+                    + "var call=function(method,args){"
+                    + "try{window.DahabNativeTransport.postMessage(JSON.stringify({method:method,args:Array.prototype.slice.call(args)}));}"
+                    + "catch(error){console.error('Dahab Play native bridge error',error);}"
+                    + "};"
+                    + "window.DahabNative=Object.freeze({"
+                    + "getAppStatus:function(){call('getAppStatus',arguments);},"
+                    + "startApkDownload:function(){call('startApkDownload',arguments);},"
+                    + "installDownloadedApk:function(){call('installDownloadedApk',arguments);},"
+                    + "openInstalledApp:function(){call('openInstalledApp',arguments);},"
+                    + "uninstallApp:function(){call('uninstallApp',arguments);},"
+                    + "pickAdhanAudio:function(){call('pickAdhanAudio',arguments);},"
+                    + "hasAdhanAudio:function(){call('hasAdhanAudio',arguments);},"
+                    + "previewAdhan:function(){call('previewAdhan',arguments);},"
+                    + "clearAdhanAudio:function(){call('clearAdhanAudio',arguments);},"
+                    + "openDateTimeSettings:function(){call('openDateTimeSettings',arguments);},"
+                    + "setAdhanEnabled:function(){call('setAdhanEnabled',arguments);},"
+                    + "schedulePrayerAlarms:function(){call('schedulePrayerAlarms',arguments);},"
+                    + "requestPrayerPermissions:function(){call('requestPrayerPermissions',arguments);},"
+                    + "openAlarmPermissionSettings:function(){call('openAlarmPermissionSettings',arguments);}"
+                    + "});"
+                    + "})();";
+                WebViewCompat.addDocumentStartJavaScript(webView, bridgeShim,
+                    Collections.singleton("https://dahab-play.zozosa03.workers.dev"));
+            }
         }
         setContentView(webView);
         if (Build.VERSION.SDK_INT >= 35) {
