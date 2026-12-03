@@ -18,7 +18,6 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -303,7 +302,10 @@ public class MainActivity extends Activity {
                         pickAdhanAudio();
                         break;
                     case "hasAdhanAudio":
-                        replyProxy.postMessage("{\\"method\\":\\"hasAdhanAudio\\",\\"result\\":" + hasAdhanAudio() + "}");
+                        JSONObject response = new JSONObject();
+                        response.put("method", "hasAdhanAudio");
+                        response.put("result", hasAdhanAudio());
+                        replyProxy.postMessage(response.toString());
                         break;
                     case "previewAdhan":
                         previewAdhan();
