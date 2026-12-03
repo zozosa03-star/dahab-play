@@ -830,6 +830,8 @@ async function refreshOwnerNavigation() {
   }
 }
 refreshOwnerNavigation();
+// Keep authenticated presence fresh while the store is open.
+setInterval(() => { fetch("/api/auth/session", { credentials: "same-origin" }).catch(() => {}); }, 60000);
 async function loadAccountSettings() {
   const status = document.querySelector("#settings-status");
   const profileForm = document.querySelector("#settings-profile-form");
