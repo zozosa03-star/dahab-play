@@ -834,25 +834,27 @@ async function uploadDeveloperApp(request, env) {
 
   const id = crypto.randomUUID();
   const objectKey = `apps/${id}.apk`;
+  const fee = await env.DB.prepare("SELECT amount_minor,currency FROM commission_settings WHERE fee_key='app_submission'").first();
+  const amountMinor = Math.max(0, Number(fee?.amount_minor || 0));
+  let paymentId = null;
+  if (amountMinor > 0 && paymentReference.length < 4) {
+    return json({ error: "payment_reference_required", message: "يجب دفع رسم رفع التطبيق عبر شام كاش وإدخال رقم العملية قبل إرسال التطبيق." }, 400);
+  }
   try {
     await storage.put(objectKey, bytes, {
       httpMetadata: { contentType: "application/vnd.android.package-archive" },
       customMetadata: { appId: id, developerUid: uid }
     });
-    const fee = await env.DB.prepare("SELECT amount_minor,currency FROM commission_settings WHERE fee_key='app_submission'").first();
-    const amountMinor = Math.max(0, Number(fee?.amount_minor || 0));
-    if (amountMinor > 0 && paymentReference.length < 4) {
-      await storage.delete(objectKey);
-      return json({ error: "payment_reference_required", message: "يجب دفع رسم رفع التطبيق عبر شام كاش وإدخال رقم العملية قبل إرسال التطبيق." }, 400);
-    }
-    await env.DB.prepare(
+    const appInsert = env.DB.prepare(
       "INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,status) VALUES (?,?,?,?,?,?,?,?,?)"
-    ).bind(id, uid, name, description, category, version, packageName, objectKey, amountMinor > 0 ? "draft" : "pending_review").run();
-    let paymentId = null;
+    ).bind(id, uid, name, description, category, version, packageName, objectKey, amountMinor > 0 ? "draft" : "pending_review");
     if (amountMinor > 0) {
       paymentId = crypto.randomUUID();
-      await env.DB.prepare("INSERT INTO payment_requests (id,payer_uid,purpose,target_id,amount_minor,currency,provider,provider_reference,status) VALUES (?,?,'app_submission',?,?,?,'sham_cash',?,'pending')")
-        .bind(paymentId,uid,id,amountMinor,fee?.currency||"SYP",paymentReference).run();
+      const paymentInsert = env.DB.prepare("INSERT INTO payment_requests (id,payer_uid,purpose,target_id,amount_minor,currency,provider,provider_reference,status) VALUES (?,?,'app_submission',?,?,?,'sham_cash',?,'pending')")
+        .bind(paymentId,uid,id,amountMinor,fee?.currency||"SYP",paymentReference);
+      await env.DB.batch([appInsert,paymentInsert]);
+    } else {
+      await appInsert.run();
     }
   } catch {
     try { await storage.delete(objectKey); } catch {}
