@@ -96,19 +96,20 @@ public class NativeStoreActivity extends Activity {
 
     private void applyPalette() {
         if (isDarkMode) {
-            BG = Color.rgb(17, 16, 14);
-            PANEL = Color.rgb(31, 28, 23);
-            GOLD = Color.rgb(218, 177, 78);
-            TEXT = Color.rgb(247, 242, 229);
-            MUTED = Color.rgb(174, 164, 143);
-            BORDER = Color.rgb(65, 57, 42);
+            // Dahab Play app identity: deep emerald, royal gold and warm ivory.
+            BG = Color.rgb(7, 61, 50);          // #073D32
+            PANEL = Color.rgb(11, 48, 41);      // deep emerald panel
+            GOLD = Color.rgb(214, 173, 85);     // #D6AD55
+            TEXT = Color.rgb(245, 244, 239);    // #F5F4EF
+            MUTED = Color.rgb(190, 207, 199);
+            BORDER = Color.rgb(43, 91, 79);
         } else {
-            BG = Color.rgb(247, 245, 239);
+            BG = Color.rgb(245, 244, 239);      // #F5F4EF
             PANEL = Color.rgb(255, 255, 255);
-            GOLD = Color.rgb(157, 111, 24);
-            TEXT = Color.rgb(39, 35, 28);
-            MUTED = Color.rgb(111, 103, 88);
-            BORDER = Color.rgb(224, 216, 199);
+            GOLD = Color.rgb(140, 104, 31);     // accessible gold for text on ivory
+            TEXT = Color.rgb(7, 61, 50);        // #073D32
+            MUTED = Color.rgb(91, 112, 103);
+            BORDER = Color.rgb(211, 219, 211);
         }
     }
 
