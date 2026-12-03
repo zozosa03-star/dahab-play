@@ -1,3 +1,4 @@
+// Compose-first storefront preview. Legacy account, download, and prayer flows remain available.
 package com.dahabplay.app
 
 import android.content.Intent
