@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Environment
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import java.net.URLEncoder
 import androidx.compose.ui.viewinterop.AndroidView
@@ -33,6 +35,8 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -43,22 +47,106 @@ private val Gold = Color(0xFFD6AD55)
 private val Ivory = Color(0xFFF5F4EF)
 private val Ink = Color(0xFF17231F)
 
+private data class AuthUser(val uid: String, val displayName: String, val role: String)
+
 class ComposeStoreActivity : ComponentActivity() {
     private val baseUrl = "https://dahab-play.zozosa03.workers.dev/"
+    private var sessionCookie: String = ""
+    private var authUser by mutableStateOf<AuthUser?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sessionCookie = getSharedPreferences("dahab_native", MODE_PRIVATE).getString("session", "") ?: ""
         setContent {
             DahabTheme {
                 StoreRoot(
+                    user = authUser,
                     loadAds = { fetchAds() },
                     loadCatalog = { category, query -> fetchCatalog(category, query) },
+                    loadAccountSection = { section -> fetchAccountSection(section) },
+                    onAuthenticate = { email, password, displayName, create -> authenticate(email, password, displayName, create) },
+                    onLogout = { logout() },
                     onDownload = { path -> enqueueVerifiedDownload(path) },
                     onOpenLegacy = { startActivity(android.content.Intent(this, NativeStoreActivity::class.java)) }
                 )
             }
         }
+        lifecycleScope.launch { authUser = fetchSession() }
     }
+
+    private suspend fun apiRequest(path: String, method: String = "GET", payload: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
+        val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("Accept", "application/json")
+            if (sessionCookie.isNotBlank()) setRequestProperty("Cookie", sessionCookie)
+            if (payload != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            }
+        }
+        try {
+            connection.getHeaderField("Set-Cookie")?.let { cookie ->
+                if (cookie.contains("=")) {
+                    sessionCookie = cookie.substringBefore(";")
+                    getSharedPreferences("dahab_native", MODE_PRIVATE).edit().putString("session", sessionCookie).apply()
+                }
+            }
+            val status = connection.responseCode
+            val stream = if (status >= 400) connection.errorStream else connection.inputStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
+            val result = JSONObject(body)
+            if (status >= 400) throw IllegalStateException(result.optString("message", "تعذر إتمام الطلب."))
+            result
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private suspend fun fetchSession(): AuthUser? = try {
+        val user = apiRequest("api/auth/session").optJSONObject("user") ?: return null
+        if (user.isNull("uid")) null else AuthUser(user.optString("uid"), user.optString("display_name", "حسابي"), user.optString("role", "user"))
+    } catch (_: Exception) { null }
+
+    private suspend fun authenticate(email: String, password: String, displayName: String, create: Boolean): String? {
+        return try {
+            val payload = JSONObject().put("email", email.trim()).put("password", password)
+            if (create) payload.put("display_name", displayName.trim()).put("account_type", "user")
+            val result = apiRequest(if (create) "api/auth/register" else "api/auth/login", "POST", payload)
+            val user = result.optJSONObject("user") ?: return "لم يرجع الخادم بيانات الحساب."
+            authUser = AuthUser(user.optString("uid"), user.optString("display_name", "حسابي"), user.optString("role", "user"))
+            null
+        } catch (e: Exception) { e.message ?: "تعذر تسجيل الدخول." }
+    }
+
+    private suspend fun logout(): String? = try {
+        apiRequest("api/auth/logout", "POST", JSONObject())
+        sessionCookie = ""
+        getSharedPreferences("dahab_native", MODE_PRIVATE).edit().remove("session").apply()
+        authUser = null
+        null
+    } catch (e: Exception) { e.message ?: "تعذر تسجيل الخروج." }
+
+    private suspend fun fetchAccountSection(section: String): String = try {
+        when (section) {
+            "مكتبتي" -> {
+                val data = apiRequest("api/account/library")
+                val apps = data.optJSONArray("apps") ?: JSONArray()
+                if (apps.length() == 0) "لم تحفظ أي تطبيق بعد."
+                else (0 until apps.length()).joinToString("\n") { i ->
+                    val app = apps.optJSONObject(i) ?: JSONObject()
+                    "• ${app.optString("name", "تطبيق")}  |  ${app.optString("version", "")}"
+                }
+            }
+            "النقاط" -> {
+                val data = apiRequest("api/points")
+                "رصيدك: ${data.optInt("balance", 0)} نقطة\nمستواك: ${data.optString("level", "برونزي")}"
+            }
+            else -> "إعدادات الحساب"
+        }
+    } catch (e: Exception) { e.message ?: "تعذر تحميل بيانات الحساب." }
 
     private suspend fun fetchCatalog(category: String, query: String): List<StoreApp> = withContext(Dispatchers.IO) {
         try {
@@ -174,12 +262,25 @@ private val storeSections = listOf("رئيسية", "ألعاب", "تواصل", "
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StoreRoot(
+    user: AuthUser?,
     loadAds: suspend () -> List<AdCard>,
     loadCatalog: suspend (String, String) -> List<StoreApp>,
+    loadAccountSection: suspend (String) -> String,
+    onAuthenticate: suspend (String, String, String, Boolean) -> String?,
+    onLogout: suspend () -> String?,
     onDownload: (String) -> Unit,
     onOpenLegacy: () -> Unit
 ) {
     var selected by remember { mutableStateOf("رئيسية") }
+    var authDialog by remember { mutableStateOf(false) }
+    var authCreate by remember { mutableStateOf(false) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var authBusy by remember { mutableStateOf(false) }
+    var authError by remember { mutableStateOf<String?>(null) }
+    var sectionText by remember { mutableStateOf("") }
+    var sectionBusy by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var appliedQuery by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<StoreApp>>(emptyList()) }
@@ -194,9 +295,15 @@ private fun StoreRoot(
         loadingAds = false
     }
     LaunchedEffect(selected, appliedQuery) {
-        loadingApps = true
-        apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
-        loadingApps = false
+        if (selected in listOf("رئيسية", "ألعاب", "تواصل", "تعليم", "تطبيقات", "كتب", "مدونات")) {
+            loadingApps = true
+            apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
+            loadingApps = false
+        } else if (selected in listOf("مكتبتي", "النقاط", "إعدادات")) {
+            sectionBusy = true
+            sectionText = if (selected == "إعدادات") "إعدادات التطبيق والحساب" else loadAccountSection(selected)
+            sectionBusy = false
+        }
     }
 
     ModalNavigationDrawer(
@@ -208,11 +315,31 @@ private fun StoreRoot(
             ) {
                 Text("دهب بلاي", modifier = Modifier.padding(22.dp), color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 HorizontalDivider(color = Gold.copy(alpha = .35f))
-                listOf("حسابي", "مكتبتي", "النقاط", "طلب مطور", "إعدادات", "إدارة تطبيقاتي").forEach { item ->
+                val drawerItems = buildList {
+                    add("حسابي")
+                    add("مكتبتي")
+                    add("النقاط")
+                    add("طلب مطور")
+                    add("إعدادات")
+                    if (user?.role == "developer") add("إدارة تطبيقاتي")
+                    if (user?.role == "owner") add("لوحة المالك")
+                    if (user != null) add("تسجيل الخروج")
+                }
+                drawerItems.forEach { item ->
                     NavigationDrawerItem(
                         label = { Text(item) },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }; selected = item },
+                        selected = selected == item,
+                        onClick = {
+                            scope.launch {
+                                drawerState.close()
+                                when (item) {
+                                    "حسابي" -> { if (user == null) authDialog = true else { selected = "حسابي"; sectionText = "الاسم: ${user.displayName}\nنوع الحساب: ${user.role}" } }
+                                    "تسجيل الخروج" -> { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" }
+                                    "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "لوحة المالك قيد النقل إلى Compose. لا يمكن فتحها إلا لحساب المالك." else "وظائف المطوّر قيد النقل إلى Compose." }
+                                    else -> selected = item
+                                }
+                            }
+                        },
                         colors = NavigationDrawerItemDefaults.colors(
                             unselectedTextColor = Ivory,
                             unselectedIconColor = Gold,
@@ -222,7 +349,11 @@ private fun StoreRoot(
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("لوحة المالك تظهر للحساب المصرّح فقط", color = Gold.copy(alpha = .8f), modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+                if (user == null) {
+                    TextButton(onClick = { authDialog = true }) { Text("تسجيل الدخول / إنشاء حساب", color = Gold) }
+                } else {
+                    Text("مرحباً، ${user.displayName}", color = Gold.copy(alpha = .9f), modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+                }
             }
         },
         gesturesEnabled = true
@@ -238,6 +369,7 @@ private fun StoreRoot(
                         }
                     },
                     actions = {
+                        TextButton(onClick = { authDialog = true }) { Text(if (user == null) "دخول" else user.displayName.take(8), color = Gold) }
                         IconButton(onClick = { scope.launch { loadingAds = true; ads = loadAds(); loadingAds = false } }) {
                             Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = Gold)
                         }
@@ -281,6 +413,30 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك")) {
+                    item {
+                        Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(10.dp))
+                        if (selected == "حسابي" && user == null) {
+                            Text("سجّل الدخول أو أنشئ حساباً للوصول إلى حسابك.", color = Ink)
+                            Button(onClick = { authDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الدخول") }
+                        } else if (selected == "طلب مطور" && user == null) {
+                            Text("سجّل الدخول أولاً ثم أرسل طلب حساب مطوّر.", color = Ink)
+                            Button(onClick = { authDialog = true }) { Text("تسجيل الدخول") }
+                        } else {
+                            if (sectionBusy) CircularProgressIndicator(color = Gold)
+                            Text(sectionText, color = Ink, modifier = Modifier.padding(vertical = 12.dp))
+                            if (selected == "إعدادات") {
+                                Text("الحساب الحالي: ${user?.displayName ?: "زائر"}", color = Ink)
+                                Text("نوع الحساب: ${user?.role ?: "زائر"}", color = Ink)
+                                if (user != null) Button(onClick = { scope.launch { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" } }) { Text("تسجيل الخروج") }
+                            }
+                            if (selected == "طلب مطور" || selected == "إدارة تطبيقاتي" || selected == "لوحة المالك") {
+                                OutlinedButton(onClick = onOpenLegacy, modifier = Modifier.fillMaxWidth()) { Text("فتح الوظائف الحالية مؤقتاً") }
+                            }
+                        }
+                    }
+                } else {
                 item {
                     Text(if (selected == "رئيسية") "اكتشف عالم دهب بلاي" else selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("تطبيقات وألعاب ومحتوى في مكان واحد", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
@@ -375,8 +531,39 @@ private fun StoreRoot(
                         }
                     }
                 }
+                }
             }
         }
+    }
+    if (authDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!authBusy) authDialog = false },
+            title = { Text(if (authCreate) "إنشاء حساب" else "تسجيل الدخول", color = Emerald) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (authCreate) OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("الاسم") }, singleLine = true)
+                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("البريد الإلكتروني") }, singleLine = true)
+                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("كلمة المرور") }, singleLine = true)
+                    authError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                    TextButton(onClick = { authCreate = !authCreate; authError = null }) {
+                        Text(if (authCreate) "لدي حساب — تسجيل الدخول" else "إنشاء حساب جديد")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(enabled = !authBusy, onClick = {
+                    scope.launch {
+                        authBusy = true
+                        authError = if (email.isBlank() || password.length < 8 || (authCreate && displayName.trim().length < 2)) {
+                            "أدخل بريداً صحيحاً وكلمة مرور من 8 خانات على الأقل، والاسم عند إنشاء الحساب."
+                        } else onAuthenticate(email, password, displayName, authCreate)
+                        authBusy = false
+                        if (authError == null) { authDialog = false; selected = "رئيسية" }
+                    }
+                }) { Text(if (authBusy) "جارٍ..." else if (authCreate) "إنشاء الحساب" else "دخول") }
+            },
+            dismissButton = { TextButton(onClick = { authDialog = false }) { Text("إلغاء") } }
+        )
     }
 }
 
