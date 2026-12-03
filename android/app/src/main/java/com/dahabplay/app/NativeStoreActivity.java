@@ -534,7 +534,7 @@ public class NativeStoreActivity extends Activity {
                 LinearLayout card = new LinearLayout(this);
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(dp(12), dp(12), dp(12), dp(12));
-                card.setBackground(round(PANEL, BORDER, 12));
+                card.setBackground(round(PANEL, 12));
                 TextView name = label(title == null ? "ملف APK" : title, 15, TEXT, true);
                 card.addView(name);
                 card.addView(label(state, 13, status == DownloadManager.STATUS_FAILED ? 0xFFFF7777 : GOLD, false), spacedSmall());
