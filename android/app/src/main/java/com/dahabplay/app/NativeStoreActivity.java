@@ -127,8 +127,13 @@ public class NativeStoreActivity extends Activity {
         header.setBackgroundColor(PANEL);
         TextView brand = label("✦ دهب بلاي", 22, GOLD, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        accountLabel = label(accountDisplayName, 14, TEXT, true);
-        accountLabel.setPadding(dp(12), dp(9), dp(12), dp(9));
+        TextView menuButton = label("☰", 24, GOLD, true);
+        menuButton.setGravity(Gravity.CENTER);
+        menuButton.setPadding(dp(10), dp(6), dp(10), dp(6));
+        menuButton.setOnClickListener(v -> showSidebar());
+        header.addView(menuButton);
+        accountLabel = label(accountDisplayName, 13, TEXT, true);
+        accountLabel.setPadding(dp(10), dp(9), dp(10), dp(9));
         accountLabel.setOnClickListener(v -> showAuthDialog());
         header.addView(accountLabel);
         root.addView(header);
@@ -147,20 +152,49 @@ public class NativeStoreActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout nav = new LinearLayout(this);
+        nav.setGravity(Gravity.CENTER);
         nav.setBackgroundColor(PANEL);
-        nav.setPadding(dp(5), dp(8), dp(5), dp(8));
-        String[][] items = {{"الرئيسية","home"},{"مكتبتي","library"},{"النقاط","points"},{"الإعدادات","settings"}};
+        nav.setPadding(dp(2), dp(4), dp(2), dp(4));
+        String[][] items = {
+            {"⌂\nرئيسية",""}, {"🎮\nألعاب","ألعاب"}, {"✉\nتواصل","تواصل"},
+            {"▣\nتعليم","تعليم"}, {"▦\nتطبيقات","تطبيقات"}, {"▤\nكتب","كتب"}, {"✎\nمدونات","مدونات"}
+        };
         for (String[] item : items) {
-            Button b = button(item[0], false);
-            b.setTextSize(12);
-            b.setOnClickListener(v -> {
-                activeView = item[1];
-                renderCurrent();
+            boolean selected = item[1].equals(activeCategory);
+            TextView tab = label(item[0], 9, selected ? GOLD : MUTED, selected);
+            tab.setGravity(Gravity.CENTER);
+            tab.setMaxLines(2);
+            tab.setIncludeFontPadding(false);
+            tab.setPadding(dp(1), dp(5), dp(1), dp(5));
+            tab.setOnClickListener(v -> {
+                activeView = "home";
+                activeCategory = item[1];
+                loadCatalog();
             });
-            nav.addView(b, new LinearLayout.LayoutParams(0, dp(46), 1));
+            nav.addView(tab, new LinearLayout.LayoutParams(0, dp(48), 1));
         }
         root.addView(nav);
         renderLoading("أهلاً بك في دهب بلاي");
+    }
+
+    private void showSidebar() {
+        String[] items = isOwner
+            ? new String[]{"حسابي", "طلب حساب مطوّر", "رسائل الإدارة", "مكتبتي", "النقاط والمكافآت", "الإعدادات", "لوحة المالك"}
+            : new String[]{"حسابي", "طلب حساب مطوّر", "رسائل الإدارة", "مكتبتي", "النقاط والمكافآت", "الإعدادات"};
+        new AlertDialog.Builder(this)
+            .setTitle("قائمة دهب بلاي")
+            .setItems(items, (dialog, which) -> {
+                String selected = items[which];
+                if (selected.equals("حسابي")) showAuthDialog();
+                else if (selected.equals("طلب حساب مطوّر")) { activeView = "developer"; renderCurrent(); }
+                else if (selected.equals("رسائل الإدارة")) { activeView = "messages"; renderCurrent(); }
+                else if (selected.equals("مكتبتي")) { activeView = "library"; renderCurrent(); }
+                else if (selected.equals("النقاط والمكافآت")) { activeView = "points"; renderCurrent(); }
+                else if (selected.equals("الإعدادات")) { activeView = "settings"; renderCurrent(); }
+                else if (selected.equals("لوحة المالك")) { activeView = "admin"; renderCurrent(); }
+            })
+            .setNegativeButton("إغلاق", null)
+            .show();
     }
 
     private void checkSession() {
@@ -234,35 +268,7 @@ public class NativeStoreActivity extends Activity {
         });
         body.addView(searchButton, spaced());
 
-        HorizontalScrollView categories = new HorizontalScrollView(this);
-        categories.setHorizontalScrollBarEnabled(false);
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        if (cachedCategories != null && cachedCategories.length() > 0) {
-            for (int i = 0; i < cachedCategories.length(); i++) {
-                JSONObject item = cachedCategories.optJSONObject(i);
-                if (item == null) continue;
-                String category = item.optString("name", "").trim();
-                if (category.isEmpty()) continue;
-                Button chip = button(category, category.equals(activeCategory));
-                chip.setOnClickListener(v -> { activeCategory = category; activeView = "home"; loadCatalog(); });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(42));
-                lp.setMargins(0, 0, dp(8), 0);
-                row.addView(chip, lp);
-            }
-        } else {
-            String[] defaults = {"تواصل","ألعاب","أدوات","تعليم","تعديل","ترفيه","كتب","تسوق","خدمات","سفر","رياضة"};
-            for (String category : defaults) {
-                Button chip = button(category, category.equals(activeCategory));
-                chip.setOnClickListener(v -> { activeCategory = category; activeView = "home"; loadCatalog(); });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(42));
-                lp.setMargins(0, 0, dp(8), 0);
-                row.addView(chip, lp);
-            }
-        }
-        categories.addView(row);
-        body.addView(categories, spaced());
-
+        // Category navigation is provided by the compact fixed bottom bar.
         TextView heading = label("أفضل التطبيقات", 18, GOLD, true);
         body.addView(heading, spaced());
         if (cachedApps.length() == 0) body.addView(label("لا توجد تطبيقات في هذا التصنيف حالياً.", 14, MUTED, false), spaced());
