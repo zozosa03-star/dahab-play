@@ -144,6 +144,27 @@ class ComposeStoreActivity : ComponentActivity() {
                 val data = apiRequest("api/points")
                 "رصيدك: ${data.optInt("balance", 0)} نقطة\nمستواك: ${data.optString("level", "برونزي")}"
             }
+            "إدارة تطبيقاتي" -> {
+                val data = apiRequest("api/developer/apps")
+                val apps = data.optJSONArray("apps") ?: JSONArray()
+                if (apps.length() == 0) "ما عندك تطبيقات مسجلة حالياً."
+                else (0 until apps.length()).joinToString("\n\n") { i ->
+                    val app = apps.optJSONObject(i) ?: JSONObject()
+                    val status = when (app.optString("status")) {
+                        "approved" -> "منشور"
+                        "pending_review" -> "بانتظار المراجعة"
+                        "rejected" -> "مرفوض"
+                        "suspended" -> "موقوف"
+                        else -> app.optString("status")
+                    }
+                    "• ${app.optString("name", "تطبيق")}\nالإصدار: ${app.optString("version", "—")}\nالحالة: $status"
+                }
+            }
+            "لوحة المالك" -> {
+                val overview = apiRequest("api/owner/overview").optJSONObject("stats") ?: JSONObject()
+                val pending = apiRequest("api/owner/apps?status=pending_review").optJSONArray("apps") ?: JSONArray()
+                "إحصائيات المتجر\nالتطبيقات: ${overview.optInt("apps", 0)}\nبانتظار المراجعة: ${overview.optInt("pending_apps", 0)}\nالتحديثات المعلقة: ${overview.optInt("pending_updates", 0)}\nالمستخدمون: ${overview.optInt("users", 0)}\n\nطلبات التطبيقات الجديدة: ${pending.length()}"
+            }
             else -> "إعدادات الحساب"
         }
     } catch (e: Exception) { e.message ?: "تعذر تحميل بيانات الحساب." }
@@ -299,7 +320,7 @@ private fun StoreRoot(
             loadingApps = true
             apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
             loadingApps = false
-        } else if (selected in listOf("مكتبتي", "النقاط", "إعدادات")) {
+        } else if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "إدارة تطبيقاتي", "لوحة المالك")) {
             sectionBusy = true
             sectionText = if (selected == "إعدادات") "إعدادات التطبيق والحساب" else loadAccountSection(selected)
             sectionBusy = false
@@ -431,8 +452,21 @@ private fun StoreRoot(
                                 Text("نوع الحساب: ${user?.role ?: "زائر"}", color = Ink)
                                 if (user != null) Button(onClick = { scope.launch { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" } }) { Text("تسجيل الخروج") }
                             }
+                            if (selected == "إدارة تطبيقاتي" && user?.role != "developer") {
+                                Text("هذه الصفحة مخصصة لحساب المطوّر.", color = MaterialTheme.colorScheme.error)
+                            }
+                            if (selected == "لوحة المالك" && user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            }
                             if (selected == "طلب مطور" || selected == "إدارة تطبيقاتي" || selected == "لوحة المالك") {
-                                OutlinedButton(onClick = onOpenLegacy, modifier = Modifier.fillMaxWidth()) { Text("فتح الوظائف الحالية مؤقتاً") }
+                                OutlinedButton(onClick = {
+                                    scope.launch {
+                                        sectionBusy = true
+                                        sectionText = loadAccountSection(selected)
+                                        sectionBusy = false
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("تحديث البيانات") }
+                                OutlinedButton(onClick = onOpenLegacy, modifier = Modifier.fillMaxWidth()) { Text("فتح أدوات الإدارة الحالية مؤقتاً") }
                             }
                         }
                     }
