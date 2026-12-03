@@ -20,7 +20,9 @@
     "db:library:local": "wrangler d1 execute dahab-play --local --file=./migrations/0008_user_library.sql",
     "db:library:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0008_user_library.sql",
     "db:workflows:local": "wrangler d1 execute dahab-play --local --file=./migrations/0009_developer_workflows.sql",
-    "db:workflows:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0009_developer_workflows.sql"
+    "db:workflows:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0009_developer_workflows.sql",
+    "db:messages:local": "wrangler d1 execute dahab-play --local --file=./migrations/0010_message_read_receipts.sql",
+    "db:messages:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0010_message_read_receipts.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
