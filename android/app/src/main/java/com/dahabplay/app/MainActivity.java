@@ -76,8 +76,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if ("https".equalsIgnoreCase(uri.getScheme()) &&
-                    "dahab-play.zozosa03.workers.dev".equalsIgnoreCase(uri.getHost())) return false;
+                if (isTrustedStoreOrigin(uri)) return false;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 } catch (ActivityNotFoundException ignored) { }
