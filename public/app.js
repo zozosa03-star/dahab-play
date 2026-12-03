@@ -374,7 +374,10 @@ window.onDahabNativeDownloadProgress = raw => {
   if (status) status.textContent = data.error ? data.error : data.done ? "اكتمل التنزيل · أصبح زر التثبيت جاهزاً." : "جاري التنزيل · " + sizeText;
   if (data.done || data.error) {
     nativeDownloadActive = "";
-    if (data.done) window.DahabNative?.getAppStatus(nativeAppId(selectedDetailApp), selectedDetailApp.package_name || "", nativeVersion(selectedDetailApp));
+    if (data.done) {
+      recordCompletedDownload(selectedDetailApp, data.received, "android");
+      window.DahabNative?.getAppStatus(nativeAppId(selectedDetailApp), selectedDetailApp.package_name || "", nativeVersion(selectedDetailApp));
+    }
     else {
       const button = document.querySelector('#app-detail-download [data-native-action]');
       if (button) { button.disabled = false; button.dataset.nativeAction = "download"; button.textContent = "إعادة المحاولة"; }
@@ -672,6 +675,7 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      recordCompletedDownload(selectedDetailApp, blob.size, "browser");
       updateDetailDownloadProgress(100, "اكتمل التنزيل");
       apkLink.dataset.downloadComplete = "1";
       try { if (apkLink.dataset.downloadKey) localStorage.setItem(apkLink.dataset.downloadKey, "1"); } catch {}
@@ -1033,8 +1037,48 @@ function renderFavorites() {
   if (count) count.textContent = items.length + " تطبيق"; if (!root) return;
   root.innerHTML = items.length ? items.map(item => '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">' + escapeHtml(item.category || "أدوات") + (item.version ? " · الإصدار " + escapeHtml(item.version) : "") + '</p><button type="button" class="remove-saved-btn" data-favorite-remove="' + escapeHtml(item.id || "") + '" data-favorite-name="' + escapeHtml(item.name) + '">إزالة من المفضلة</button></article>').join("") : '<article class="empty">لم تضف تطبيقات إلى المفضلة بعد. افتح تفاصيل أي تطبيق واضغط «إضافة إلى المفضلة».</article>';
 }
+const DOWNLOAD_HISTORY_KEY = "dahab-play-download-history-v1";
+function readDownloadHistory() {
+  try {
+    const items = JSON.parse(localStorage.getItem(DOWNLOAD_HISTORY_KEY) || "[]");
+    return Array.isArray(items) ? items : [];
+  } catch { return []; }
+}
+function recordCompletedDownload(app, bytes = 0, source = "android") {
+  if (!app || (!app.id && !app.name)) return;
+  const item = {
+    id: app.id || "",
+    name: app.name || "تطبيق",
+    version: nativeVersion(app) || app.version || "",
+    category: app.category || "أدوات",
+    bytes: Math.max(0, Number(bytes) || 0),
+    source,
+    completed_at: new Date().toISOString()
+  };
+  const key = item.id ? item.id + ":" + item.version : item.name + ":" + item.version;
+  const items = readDownloadHistory();
+  const previous = items.findIndex(entry => (entry.id ? entry.id + ":" + (entry.version || "") : (entry.name || "") + ":" + (entry.version || "")) === key);
+  if (previous >= 0) items.splice(previous, 1);
+  items.unshift(item);
+  try { localStorage.setItem(DOWNLOAD_HISTORY_KEY, JSON.stringify(items.slice(0, 100))); } catch {}
+  renderDownloadHistory();
+}
+function renderDownloadHistory() {
+  const root = document.querySelector("#download-history-items");
+  const count = document.querySelector("#download-history-count");
+  const items = readDownloadHistory();
+  if (count) count.textContent = items.length + " تنزيل";
+  if (!root) return;
+  root.innerHTML = items.length ? items.map(item => {
+    const date = item.completed_at ? new Date(item.completed_at) : null;
+    const dateText = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : "";
+    const sizeText = Number(item.bytes) > 0 ? " · " + (Number(item.bytes) / 1048576).toFixed(2) + " MB" : "";
+    return '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">' + escapeHtml(item.category || "أدوات") + (item.version ? " · الإصدار " + escapeHtml(item.version) : "") + '</p><p class="panel-note">اكتمل التنزيل · ' + escapeHtml(dateText) + escapeHtml(sizeText) + '</p></article>';
+  }).join("") : '<article class="empty">لا يوجد سجل تنزيلات مكتمل بعد. ستظهر هنا الملفات التي اكتمل تنزيلها بنجاح.</article>';
+}
 document.addEventListener("click", event => { const remove = event.target.closest("[data-favorite-remove]"); if (!remove) return; const id = remove.dataset.favoriteRemove || ""; const name = remove.dataset.favoriteName || ""; writeFavorites(readFavorites().filter(item => id ? item.id !== id : item.name !== name)); renderFavorites(); });
 renderFavorites();
+renderDownloadHistory();
 const LIBRARY_KEY = "dahab-play-library-v1";
 const LIBRARY_OWNER_KEY = "dahab-play-library-owner-v1";
 let accountLibraryUid = "";
@@ -1206,6 +1250,7 @@ function setStoreView(view) {
     catalog: document.querySelector("#catalog-panel"),
     library: document.querySelector("#library-panel"),
     favorites: document.querySelector("#favorites-panel"),
+    downloads: document.querySelector("#downloads-panel"),
     updates: document.querySelector("#updates-panel"),
     points: document.querySelector("#points-panel"),
     settings: document.querySelector("#settings-panel")
@@ -1221,6 +1266,7 @@ document.querySelectorAll(".view-button[data-view]").forEach(button => {
     setStoreView(view);
     if (view === "library" || view === "updates") renderLibrary();
     if (view === "favorites") renderFavorites();
+    if (view === "downloads") renderDownloadHistory();
     if (view === "points") loadPoints();
     if (view === "settings") loadAccountSettings();
     closeStoreMenu();
