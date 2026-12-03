@@ -169,16 +169,22 @@ class ComposeStoreActivity : ComponentActivity() {
     ): String? = withContext(Dispatchers.IO) {
         try {
             val resolver = contentResolver
-            val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext "تعذر قراءة ملف APK."
-            if (bytes.size < 4 || bytes.size > 100 * 1024 * 1024) return@withContext "حجم APK غير صالح أو يتجاوز 100 ميغابايت."
-            if (bytes[0] != 0x50.toByte() || bytes[1] != 0x4b.toByte() || bytes[2] != 0x03.toByte() || bytes[3] != 0x04.toByte()) return@withContext "الملف المحدد ليس APK صالحاً."
+            val signature = resolver.openInputStream(uri)?.use { input ->
+                val header = ByteArray(4)
+                if (input.read(header) != 4) return@withContext "ملف APK غير صالح."
+                header
+            } ?: return@withContext "تعذر قراءة ملف APK."
+            if (signature[0] != 0x50.toByte() || signature[1] != 0x4b.toByte() || signature[2] != 0x03.toByte() || signature[3] != 0x04.toByte()) {
+                return@withContext "الملف المحدد ليس APK صالحاً."
+            }
             val boundary = "DahabPlay" + System.currentTimeMillis().toString()
             val target = if (updateAppId.isBlank()) "api/developer/apps" else "api/developer/apps/$updateAppId/updates"
             val connection = (URL(baseUrl + target).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 30000
-                readTimeout = 60000
+                readTimeout = 120000
                 doOutput = true
+                setChunkedStreamingMode(64 * 1024)
                 setRequestProperty("Cookie", sessionCookie)
                 setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             }
@@ -187,16 +193,28 @@ class ComposeStoreActivity : ComponentActivity() {
             ) else mapOf("version" to version)
             connection.outputStream.use { output ->
                 fields.forEach { (key, value) ->
-                    output.write("--$boundary\r\n".toByteArray())
-                    output.write("Content-Disposition: form-data; name=\"$key\"\r\n\r\n".toByteArray())
+                    output.write("--$boundary\\r\\n".toByteArray())
+                    output.write("Content-Disposition: form-data; name=\\"$key\\"\\r\\n\\r\\n".toByteArray())
                     output.write(value.toByteArray(Charsets.UTF_8))
-                    output.write("\r\n".toByteArray())
+                    output.write("\\r\\n".toByteArray())
                 }
-                output.write("--$boundary\r\n".toByteArray())
-                output.write("Content-Disposition: form-data; name=\"apk\"; filename=\"upload.apk\"\r\n".toByteArray())
-                output.write("Content-Type: application/vnd.android.package-archive\r\n\r\n".toByteArray())
-                output.write(bytes)
-                output.write("\r\n--$boundary--\r\n".toByteArray())
+                output.write("--$boundary\\r\\n".toByteArray())
+                output.write("Content-Disposition: form-data; name=\\"apk\\"; filename=\\"upload.apk\\"\\r\\n".toByteArray())
+                output.write("Content-Type: application/vnd.android.package-archive\\r\\n\\r\\n".toByteArray())
+                val input = resolver.openInputStream(uri) ?: return@withContext "تعذر قراءة ملف APK."
+                input.use { stream ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 100L * 1024L * 1024L) return@withContext "حجم ملف APK يتجاوز 100 ميغابايت."
+                        output.write(buffer, 0, count)
+                    }
+                    if (total < 4L) return@withContext "ملف APK فارغ أو غير صالح."
+                }
+                output.write("\\r\\n--$boundary--\\r\\n".toByteArray())
             }
             val status = connection.responseCode
             val stream = if (status >= 400) connection.errorStream else connection.inputStream
