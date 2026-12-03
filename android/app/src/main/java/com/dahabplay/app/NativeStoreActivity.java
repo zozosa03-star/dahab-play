@@ -3,6 +3,7 @@ package com.dahabplay.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
+import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -11,6 +12,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.view.Gravity;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
@@ -156,13 +159,13 @@ public class NativeStoreActivity extends Activity {
         nav.setBackgroundColor(PANEL);
         nav.setPadding(dp(2), dp(3), dp(2), dp(3));
         String[][] items = {
-            {"⌂\\nرئيسية","home",""},
-            {"🎮\\nألعاب","category","ألعاب"},
-            {"✉\\nتواصل","category","تواصل"},
-            {"▣\\nتعليم","category","تعليم"},
-            {"▦\\nتطبيقات","category","تطبيقات"},
-            {"▤\\nكتب","category","كتب"},
-            {"✎\\nمدونات","category","مدونات"}
+            {"⌂\nرئيسية","home",""},
+            {"🎮\nألعاب","category","ألعاب"},
+            {"✉\nتواصل","category","تواصل"},
+            {"▣\nتعليم","category","تعليم"},
+            {"▦\nتطبيقات","category","تطبيقات"},
+            {"▤\nكتب","category","كتب"},
+            {"✎\nمدونات","category","مدونات"}
         };
         for (String[] item : items) {
             TextView tab = label(item[0], 9, ("home".equals(item[1]) && "home".equals(activeView) || "category".equals(item[1]) && item[2].equals(activeCategory)) ? GOLD : MUTED, true);
@@ -187,31 +190,56 @@ public class NativeStoreActivity extends Activity {
     }
 
     private void showSideMenu() {
-        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
-        java.util.ArrayList<String> actions = new java.util.ArrayList<>();
-        labels.add("حسابي / تسجيل الدخول"); actions.add("account");
-        labels.add("مكتبتي"); actions.add("library");
-        labels.add("النقاط والمكافآت"); actions.add("points");
-        labels.add("طلب حساب مطوّر"); actions.add("developer");
-        labels.add("الإعدادات"); actions.add("settings");
-        if (isOwner) { labels.add("لوحة المالك"); actions.add("admin"); }
-        if (isDeveloper) { labels.add("إدارة تطبيقاتي"); actions.add("developer"); }
-        labels.add("تسجيل الخروج"); actions.add("logout");
-        String[] menu = labels.toArray(new String[0]);
-        String[] targets = actions.toArray(new String[0]);
-        new AlertDialog.Builder(this)
-            .setTitle("قائمة دهب بلاي")
-            .setItems(menu, (dialog, which) -> {
-                String target = targets[which];
-                if ("account".equals(target)) showAuthDialog();
-                else if ("logout".equals(target)) logout();
-                else {
-                    activeView = target;
-                    renderCurrent();
-                }
-            })
-            .setNegativeButton("إغلاق", null)
-            .show();
+        Dialog drawer = new Dialog(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(24), dp(18), dp(18));
+        panel.setBackground(round(PANEL, 0));
+
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = label("قائمة دهب بلاي", 20, GOLD, true);
+        heading.addView(title, new LinearLayout.LayoutParams(0, dp(48), 1));
+        TextView close = label("×", 28, TEXT, true);
+        close.setGravity(Gravity.CENTER);
+        close.setOnClickListener(v -> drawer.dismiss());
+        heading.addView(close, new LinearLayout.LayoutParams(dp(42), dp(48)));
+        panel.addView(heading);
+
+        ScrollView menuScroll = new ScrollView(this);
+        LinearLayout entries = new LinearLayout(this);
+        entries.setOrientation(LinearLayout.VERTICAL);
+        addDrawerItem(entries, "حسابي / تسجيل الدخول", () -> { drawer.dismiss(); showAuthDialog(); });
+        addDrawerItem(entries, "مكتبتي", () -> { drawer.dismiss(); activeView = "library"; renderCurrent(); });
+        addDrawerItem(entries, "النقاط والمكافآت", () -> { drawer.dismiss(); activeView = "points"; renderCurrent(); });
+        addDrawerItem(entries, "طلب حساب مطوّر", () -> { drawer.dismiss(); activeView = "developer"; renderCurrent(); });
+        addDrawerItem(entries, "الإعدادات", () -> { drawer.dismiss(); activeView = "settings"; renderCurrent(); });
+        if (isOwner) addDrawerItem(entries, "لوحة المالك", () -> { drawer.dismiss(); activeView = "admin"; renderCurrent(); });
+        if (isDeveloper) addDrawerItem(entries, "إدارة تطبيقاتي", () -> { drawer.dismiss(); activeView = "developer"; renderCurrent(); });
+        addDrawerItem(entries, "تسجيل الخروج", () -> { drawer.dismiss(); logout(); });
+        menuScroll.addView(entries);
+        panel.addView(menuScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        drawer.setContentView(panel);
+        Window window = drawer.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout(dp(300), WindowManager.LayoutParams.MATCH_PARENT);
+            window.setGravity(Gravity.START);
+            window.setDimAmount(0.45f);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        drawer.show();
+        if (window != null) window.setLayout(dp(300), WindowManager.LayoutParams.MATCH_PARENT);
+    }
+
+    private void addDrawerItem(LinearLayout parent, String title, Runnable action) {
+        TextView item = label(title, 15, TEXT, true);
+        item.setPadding(dp(14), dp(13), dp(14), dp(13));
+        item.setBackground(round(BG, 12));
+        item.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(50));
+        lp.setMargins(0, dp(5), 0, dp(5));
+        parent.addView(item, lp);
     }
 
     private void checkSession() {
@@ -346,7 +374,7 @@ public class NativeStoreActivity extends Activity {
         String message = app.optString("description", "") + "\n\nالإصدار: " + app.optString("version", "غير محدد")
             + "\nالمطور: " + app.optString("developer", "غير محدد")
             + "\n\n" + (download.isEmpty() ? app.optString("source_reason", "التنزيل غير متاح حالياً.") : "ملف التنزيل متاح من دهب بلاي.");
-        if (!source.isEmpty() && !download.isEmpty()) message += "\\n\\nالمصدر الرسمي: " + source;
+        if (!source.isEmpty() && !download.isEmpty()) message += "\n\nالمصدر الرسمي: " + source;
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
             .setTitle(app.optString("name", "تفاصيل التطبيق"))
             .setMessage(message)
