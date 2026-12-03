@@ -214,11 +214,13 @@ async function loadPaymentFees(){
 }
 $("#payment-fees-form").addEventListener("submit",async e=>{
  e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');b.disabled=true;
+ $("#payment-fees-status").textContent="جارٍ حفظ الرسوم معاً...";
  try{
-  for(const key of ["app_submission","ad_campaign"]){
-   await api("/api/owner/payments/fees",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({fee_key:key,amount_minor:Number(f.elements[key].value)})});
-  }
-  $("#payment-fees-status").textContent="تم حفظ الرسوم.";
+  await api("/api/owner/payments/fees",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({fees:[
+   {fee_key:"app_submission",amount_minor:Number(f.elements.app_submission.value)},
+   {fee_key:"ad_campaign",amount_minor:Number(f.elements.ad_campaign.value)}
+  ]})});
+  $("#payment-fees-status").textContent="تم حفظ الرسوم معاً بنجاح.";
  }catch(err){$("#payment-fees-status").textContent=err.message}
  finally{b.disabled=false}
 });
