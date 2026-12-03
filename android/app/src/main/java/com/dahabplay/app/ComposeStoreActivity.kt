@@ -451,9 +451,15 @@ private fun StoreRoot(
                         if (selected == "حسابي" && user == null) {
                             Text("سجّل الدخول أو أنشئ حساباً للوصول إلى حسابك.", color = Ink)
                             Button(onClick = { authDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الدخول") }
-                        } else if (selected == "طلب مطور" && user == null) {
-                            Text("سجّل الدخول أولاً ثم أرسل طلب حساب مطوّر.", color = Ink)
-                            Button(onClick = { authDialog = true }) { Text("تسجيل الدخول") }
+                        } else if (selected == "طلب مطور") {
+                            Text("إنشاء حساب المطوّر مجاني. حالياً يتيح الخادم اختيار نوع الحساب عند التسجيل الجديد، ولا يوجد مسار آمن لتحويل حساب قائم مباشرةً.", color = Ink)
+                            if (user == null) {
+                                Button(onClick = { authCreate = true; developerAccount = true; authError = null; authDialog = true }) { Text("إنشاء حساب مطوّر مجاني") }
+                            } else if (user.role == "developer") {
+                                Text("حسابك مطوّر بالفعل. افتح إدارة تطبيقاتك من القائمة.", color = Emerald)
+                            } else {
+                                Text("لديك حساب مستخدم مسجّل. لا يمكن تحويله من هذه الواجهة دون نقطة تحويل معتمدة في الخادم.", color = MaterialTheme.colorScheme.error)
+                            }
                         } else {
                             if (sectionBusy) CircularProgressIndicator(color = Gold)
                             Text(sectionText, color = Ink, modifier = Modifier.padding(vertical = 12.dp))
