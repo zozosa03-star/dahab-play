@@ -86,6 +86,10 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadDeveloperPayment = { fetchDeveloperPayment() },
                     onSubmitDeveloperPayment = { code -> submitDeveloperPayment(code) },
                     loadOwnerDeveloperPayments = { fetchOwnerDeveloperPayments() },
+                    loadOwnerDeveloperRequests = { fetchOwnerDeveloperRequests() },
+                    onReviewDeveloperRequest = { id, approved, note -> reviewDeveloperRequest(id, approved, note) },
+                    loadDeveloperRequestStatus = { fetchDeveloperRequestStatus() },
+                    onSubmitDeveloperRequest = { note -> submitDeveloperRequest(note) },
                     onReviewOwnerDeveloperPayment = { id, approved, note -> reviewOwnerDeveloperPayment(id, approved, note) },
                     onUploadDeveloperPackage = { uri, name, description, category, version, packageName, updateId -> uploadDeveloperPackage(uri, name, description, category, version, packageName, updateId) },
                     onReplyOwnerMessage = { id, reply -> replyOwnerMessage(id, reply) },
@@ -150,7 +154,7 @@ class ComposeStoreActivity : ComponentActivity() {
     private suspend fun authenticate(email: String, password: String, displayName: String, create: Boolean, developer: Boolean): String? {
         return try {
             val payload = JSONObject().put("email", email.trim()).put("password", password)
-            if (create) payload.put("display_name", displayName.trim()).put("account_type", if (developer) "developer" else "user")
+            if (create) payload.put("display_name", displayName.trim())
             val result = apiRequest(if (create) "api/auth/register" else "api/auth/login", "POST", payload)
             val user = result.optJSONObject("user") ?: return "لم يرجع الخادم بيانات الحساب."
             authUser = AuthUser(user.optString("uid"), user.optString("display_name", "حسابي"), user.optString("role", "user"))
@@ -192,7 +196,7 @@ class ComposeStoreActivity : ComponentActivity() {
             .optString("message", "تم إرسال طلب الدفع للمراجعة.")
     } catch (e: Exception) { e.message ?: "تعذر إرسال طلب الدفع." }
 
-    private suspend fun fetchOwnerDeveloperPayments(): List<OwnerDeveloperPayment> = try {
+    private suspend fun fetchDeveloperRequestStatus(): DeveloperRequestStatus = try {\n        val root = apiRequest("api/developer/request-status")\n        DeveloperRequestStatus(root.optString("status", "none"), root.optString("review_note"), root.optString("created_at"))\n    } catch (e: Exception) { DeveloperRequestStatus("error", e.message ?: "تعذر تحميل حالة الطلب.", "") }\n\n    private suspend fun submitDeveloperRequest(note: String): String? = try {\n        apiRequest("api/developer/request", "POST", JSONObject().put("note", note.trim())).optString("message", "تم إرسال الطلب.")\n    } catch (e: Exception) { e.message ?: "تعذر إرسال الطلب." }\n\n    private suspend fun fetchOwnerDeveloperRequests(): List<DeveloperRequest> = try {\n        val array = apiRequest("api/owner/developer-requests").optJSONArray("requests") ?: JSONArray()\n        buildList { for (i in 0 until array.length()) { val item = array.optJSONObject(i) ?: continue; add(DeveloperRequest(item.optString("id"), item.optString("uid"), item.optString("display_name"), item.optString("email"), item.optString("note"), item.optString("status"), item.optString("created_at"))) } }\n    } catch (_: Exception) { emptyList() }\n\n    private suspend fun reviewDeveloperRequest(id: String, approved: Boolean, note: String): String? = try {\n        apiRequest("api/owner/developer-requests/${URLEncoder.encode(id, \"UTF-8\")}/review", "POST", JSONObject().put("status", if (approved) "approved" else "rejected").put("note", note)).optString("message", "تمت مراجعة الطلب.")\n    } catch (e: Exception) { e.message ?: "تعذرت مراجعة الطلب." }\n\n    private suspend fun fetchOwnerDeveloperPayments(): List<OwnerDeveloperPayment> = try {
         val array = apiRequest("api/owner/developer-payments").optJSONArray("requests") ?: JSONArray()
         buildList {
             for (i in 0 until array.length()) {
@@ -593,6 +597,8 @@ private data class SupportMessage(val id: String, val senderName: String, val se
 private data class DeveloperApp(val id: String, val name: String, val version: String, val status: String)
 private data class DeveloperPaymentInfo(val accountIdentifier: String, val amountUsd: Int, val active: Boolean, val latestStatus: String, val transactionCode: String, val reviewNote: String)
 private data class OwnerDeveloperPayment(val id: String, val uid: String, val displayName: String, val email: String, val amountUsd: Int, val transactionCode: String, val status: String, val submittedAt: String)
+private data class DeveloperRequest(val id: String, val uid: String, val displayName: String, val email: String, val note: String, val status: String, val createdAt: String)
+private data class DeveloperRequestStatus(val status: String, val note: String, val createdAt: String)
 private data class OwnerUser(val uid: String, val displayName: String, val email: String, val role: String, val status: String)
 private data class OwnerSession(val id: String, val createdAt: String, val expiresAt: String, val isCurrent: Boolean)
 private data class OwnerAutomation(val enabled: Boolean, val batchSize: Int, val lastRunAt: String, val lastStatus: String, val lastSummary: String, val totalRuns: Int, val imported: Int, val skipped: Int, val failed: Int)
