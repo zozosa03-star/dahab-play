@@ -353,8 +353,17 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void startApkDownload(String urlText, String appId, String packageName, String version) {
-            if (urlText == null || !urlText.startsWith("https://dahab-play.zozosa03.workers.dev/api/apps/") ||
-                appId == null || appId.isEmpty()) {
+            Uri downloadUri = null;
+            try {
+                if (urlText != null) downloadUri = Uri.parse(urlText);
+            } catch (Exception ignored) { }
+            if (downloadUri == null ||
+                !"https".equalsIgnoreCase(downloadUri.getScheme()) ||
+                !"dahab-play.zozosa03.workers.dev".equalsIgnoreCase(downloadUri.getHost()) ||
+                downloadUri.getPort() != -1 && downloadUri.getPort() != 443 ||
+                downloadUri.getUserInfo() != null ||
+                appId == null || !appId.matches("[0-9a-fA-F-]{36}") ||
+                !("/api/apps/" + appId + "/download").equals(downloadUri.getPath())) {
                 JSONObject error = new JSONObject();
                 try { error.put("appId", appId); error.put("error", "رابط التنزيل غير موثوق"); } catch (Exception ignored) { }
                 sendJs("onDahabNativeDownloadProgress", error);
@@ -389,7 +398,7 @@ public class MainActivity extends Activity {
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setConnectTimeout(20000);
                     connection.setReadTimeout(30000);
-                    connection.setInstanceFollowRedirects(true);
+                    connection.setInstanceFollowRedirects(false);
                     String cookie = CookieManager.getInstance().getCookie(urlText);
                     if (cookie != null) connection.setRequestProperty("Cookie", cookie);
                     connection.setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream");
