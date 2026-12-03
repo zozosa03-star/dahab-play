@@ -1586,7 +1586,7 @@ export default {
           return json({requests:results||[]});
         } catch { return json({error:"database_error",message:"طبّق تحديث قاعدة البيانات 0009."},503); }
       }
-      const developerRequestReview=url.pathname.match(/^\\/api\\/owner\\/developer-requests\\/([0-9a-f-]{36})\\/review$/i);
+      const developerRequestReview=url.pathname.match(/^\/api\/owner\/developer-requests\/([0-9a-f-]{36})\/review$/i);
       if (developerRequestReview && request.method === "POST") {
         let body; try { body=await request.json(); } catch { return json({error:"invalid_json"},400); }
         const status=body?.status, note=cleanText(body?.note,500);
@@ -1621,7 +1621,7 @@ export default {
           return json({payments:results||[]});
         } catch { return json({error:"payment_list_failed",message:"تعذر تحميل دفعات رفع التطبيقات."},503); }
       }
-      const paymentReview=url.pathname.match(/^\\/api\\/owner\\/app-submission-payments\\/([0-9a-f-]{36})\\/review$/i);
+      const paymentReview=url.pathname.match(/^\/api\/owner\/app-submission-payments\/([0-9a-f-]{36})\/review$/i);
       if(paymentReview&&request.method==="POST"){
         let body;try{body=await request.json()}catch{return json({error:"invalid_json"},400)}
         const status=body?.status,note=cleanText(body?.note,500);
