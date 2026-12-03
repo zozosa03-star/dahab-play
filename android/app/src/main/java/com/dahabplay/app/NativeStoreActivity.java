@@ -442,7 +442,7 @@ public class NativeStoreActivity extends Activity {
             activeAdWebView = null;
         }
         adContainer.removeAllViews();
-        adContainer.addView(label(ad.optString("title", "إعلان"), 14, GOLD, true), spacedSmall());
+        // Keep the advertisement edge-to-edge in the available home content.
 
         WebView web = new WebView(this);
         WebSettings settings = web.getSettings();
@@ -463,7 +463,9 @@ public class NativeStoreActivity extends Activity {
             }
         });
         activeAdWebView = web;
-        web.setVerticalScrollBarEnabled(false);\n        web.setHorizontalScrollBarEnabled(false);\n        adContainer.addView(web, new LinearLayout.LayoutParams(-1, -1));
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+        adContainer.addView(web, new LinearLayout.LayoutParams(-1, -1));
         web.loadDataWithBaseURL(BASE + "/", html, "text/html", "UTF-8", null);
     }
 
