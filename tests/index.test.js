@@ -284,6 +284,29 @@ test("registration creates a regular user and issues an HttpOnly session cookie"
   assert.ok(calls.some(call => /INSERT INTO auth_sessions/.test(call.sql)));
 });
 
+
+test("developer applications require a signed-in user and owner-only review", async () => {
+  const status = await worker.fetch(request("/api/developer/request-status"), { DB: {} });
+  assert.equal(status.status, 401);
+
+  const submit = await worker.fetch(request("/api/developer/request", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
+    body: JSON.stringify({ note: "I want to publish an app" })
+  }), { DB: {} });
+  assert.equal(submit.status, 401);
+
+  const list = await worker.fetch(request("/api/owner/developer-requests"), { DB: {} });
+  assert.equal(list.status, 401);
+
+  const review = await worker.fetch(request("/api/owner/developer-requests/11111111-1111-4111-8111-111111111111/review", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
+    body: JSON.stringify({ status: "approved" })
+  }), { DB: {} });
+  assert.equal(review.status, 401);
+});
+
 test("authentication rejects cross-origin registration", async () => {
   const response = await worker.fetch(request("/api/auth/register", {
     method: "POST",
