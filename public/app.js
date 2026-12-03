@@ -484,6 +484,7 @@ async function openAppDetails(app) {
       }
     } catch {}
   }
+  download.insertAdjacentHTML("beforeend", '<button type="button" class="save-app-btn detail-favorite-btn" data-toggle-favorite>' + (isFavoriteApp(app) ? "إزالة من المفضلة" : "إضافة إلى المفضلة") + '</button>');
   const saved = readLibrary().some(item => (app.id && item.id === app.id) || item.name === app.name);
   download.insertAdjacentHTML("beforeend", '<button type="button" class="save-app-btn detail-save-btn" data-save-selected-app>' + (saved ? 'موجود في مكتبتي' : 'إضافة إلى مكتبتي') + '</button>');
   const form = document.querySelector("#app-review-form");
@@ -694,6 +695,11 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
       return;
     }
     appDetailDialog?.close();
+  }
+  const favoriteButton = event.target.closest("[data-toggle-favorite]");
+  if (favoriteButton && selectedDetailApp) {
+    const added = toggleFavoriteApp(selectedDetailApp);
+    favoriteButton.textContent = added ? "إزالة من المفضلة" : "إضافة إلى المفضلة";
   }
   const saveButton = event.target.closest("[data-save-selected-app]");
   if (saveButton && selectedDetailApp) {
@@ -1012,6 +1018,23 @@ chatForm?.addEventListener("submit", async event => {
 });
 
 
+const FAVORITES_KEY = "dahab-play-favorites-v1";
+function readFavorites() { try { const value = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } }
+function writeFavorites(items) { try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(items)); } catch {} }
+function isFavoriteApp(app) { return readFavorites().some(item => (app.id && item.id === app.id) || (!app.id && item.name === app.name)); }
+function toggleFavoriteApp(app) {
+  const items = readFavorites();
+  const exists = items.some(item => (app.id && item.id === app.id) || (!app.id && item.name === app.name));
+  const next = exists ? items.filter(item => (app.id ? item.id !== app.id : item.name !== app.name)) : [...items, { id: app.id || "", name: app.name || "تطبيق", category: app.category || "أدوات", version: app.version || "", developer: app.developer || "", icon_url: app.icon_url || "", download_url: app.download_url || "", source_url: app.source_url || "", source_kind: app.source_kind || "", saved_at: new Date().toISOString() }];
+  writeFavorites(next); renderFavorites(); return !exists;
+}
+function renderFavorites() {
+  const root = document.querySelector("#favorites-apps"); const count = document.querySelector("#favorites-count"); const items = readFavorites();
+  if (count) count.textContent = items.length + " تطبيق"; if (!root) return;
+  root.innerHTML = items.length ? items.map(item => '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">' + escapeHtml(item.category || "أدوات") + (item.version ? " · الإصدار " + escapeHtml(item.version) : "") + '</p><button type="button" class="remove-saved-btn" data-favorite-remove="' + escapeHtml(item.id || "") + '" data-favorite-name="' + escapeHtml(item.name) + '">إزالة من المفضلة</button></article>').join("") : '<article class="empty">لم تضف تطبيقات إلى المفضلة بعد. افتح تفاصيل أي تطبيق واضغط «إضافة إلى المفضلة».</article>';
+}
+document.addEventListener("click", event => { const remove = event.target.closest("[data-favorite-remove]"); if (!remove) return; const id = remove.dataset.favoriteRemove || ""; const name = remove.dataset.favoriteName || ""; writeFavorites(readFavorites().filter(item => id ? item.id !== id : item.name !== name)); renderFavorites(); });
+renderFavorites();
 const LIBRARY_KEY = "dahab-play-library-v1";
 const LIBRARY_OWNER_KEY = "dahab-play-library-owner-v1";
 let accountLibraryUid = "";
@@ -1182,6 +1205,7 @@ function setStoreView(view) {
     home: document.querySelector("#home-panel"),
     catalog: document.querySelector("#catalog-panel"),
     library: document.querySelector("#library-panel"),
+    favorites: document.querySelector("#favorites-panel"),
     updates: document.querySelector("#updates-panel"),
     points: document.querySelector("#points-panel"),
     settings: document.querySelector("#settings-panel")
@@ -1196,6 +1220,7 @@ document.querySelectorAll(".view-button[data-view]").forEach(button => {
     const view = button.dataset.view;
     setStoreView(view);
     if (view === "library" || view === "updates") renderLibrary();
+    if (view === "favorites") renderFavorites();
     if (view === "points") loadPoints();
     if (view === "settings") loadAccountSettings();
     closeStoreMenu();
