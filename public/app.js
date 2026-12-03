@@ -420,7 +420,8 @@ async function openAppDetails(app) {
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
-  const isDirectApk = app.direct_apk === true && typeof app.download_url === "string";
+  const directDownloadUrl = typeof app.download_url === "string" && app.download_url ? app.download_url : (app.source_kind === "official_direct" ? app.source_url : "");
+  const isDirectApk = (app.direct_apk === true || app.source_kind === "official_direct") && typeof directDownloadUrl === "string" && /^https:\/\//i.test(directDownloadUrl);
   let externalSource = "";
   try {
     const parsedSource = new URL(app.source_url || "");
@@ -442,8 +443,10 @@ async function openAppDetails(app) {
   if (isDirectApk) {
     const directNote = app.wallet_kind === "syriatel"
       ? "هذا رابط التنزيل المعتمد لتطبيق «أقرب إليك» من سيريتل؛ خدمة سيريتل كاش تعمل ضمن التطبيق وليست تطبيقاً مستقلاً."
-      : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
-    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a></div><p class="link-note">' + escapeHtml(directNote) + '</p>';
+      : app.source_kind === "official_direct"
+        ? "هذا رابط تنزيل مباشر من خوادم الشركة الناشرة. دهب بلاي لا يستضيف الملف ولا يعيد توزيعه؛ بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android."
+        : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(directDownloadUrl) + '" target="_self" rel="noopener noreferrer">تنزيل مباشر من خوادم الشركة</a></div><p class="link-note">' + escapeHtml(directNote) + '</p>';
   } else if (hasInternalApk) {
     const nativeReady = Boolean(window.DahabNative);
     actionMarkup = '<div class="detail-actions">' +
