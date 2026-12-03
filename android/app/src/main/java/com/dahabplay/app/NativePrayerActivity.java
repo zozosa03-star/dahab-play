@@ -50,8 +50,9 @@ public class NativePrayerActivity extends Activity {
     private JSONObject currentTimings;
 
     @Override protected void onCreate(Bundle state) {
-        super.onCreate(state);
         isDarkMode = getSharedPreferences("dahab_native", MODE_PRIVATE).getBoolean("dark_mode", true);
+        setTheme(isDarkMode ? R.style.AppThemeDark : R.style.AppTheme);
+        super.onCreate(state);
         applyPalette();
         updateSystemBars();
         buildUi();
