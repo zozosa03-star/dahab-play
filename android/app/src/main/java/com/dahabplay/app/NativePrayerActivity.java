@@ -61,17 +61,17 @@ public class NativePrayerActivity extends Activity {
 
     private void applyPalette() {
         if (isDarkMode) {
-            GOLD = 0xFFDAB14E;
-            BG = 0xFF11100E;
-            PANEL = 0xFF1F1C17;
-            TEXT = 0xFFF7F2E5;
-            MUTED = 0xFFAEA48F;
+            GOLD = 0xFFD6AD55;
+            BG = 0xFF073D32;
+            PANEL = 0xFF0B3029;
+            TEXT = 0xFFF5F4EF;
+            MUTED = 0xFFBECFC7;
         } else {
-            GOLD = 0xFF9D6F18;
-            BG = 0xFFF7F5EF;
+            GOLD = 0xFF8C681F;
+            BG = 0xFFF5F4EF;
             PANEL = 0xFFFFFFFF;
-            TEXT = 0xFF27231C;
-            MUTED = 0xFF6F6758;
+            TEXT = 0xFF073D32;
+            MUTED = 0xFF5B7067;
         }
     }
 
