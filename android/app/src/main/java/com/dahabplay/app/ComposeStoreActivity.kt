@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
@@ -64,7 +65,7 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadAds = { fetchAds() },
                     loadCatalog = { category, query -> fetchCatalog(category, query) },
                     loadAccountSection = { section -> fetchAccountSection(section) },
-                    onAuthenticate = { email, password, displayName, create -> authenticate(email, password, displayName, create) },
+                    onAuthenticate = { email, password, displayName, create, developer -> authenticate(email, password, displayName, create, developer) },
                     onLogout = { logout() },
                     onDownload = { path -> enqueueVerifiedDownload(path) },
                     onOpenLegacy = { startActivity(android.content.Intent(this, NativeStoreActivity::class.java)) }
@@ -110,10 +111,10 @@ class ComposeStoreActivity : ComponentActivity() {
         if (user.isNull("uid")) null else AuthUser(user.optString("uid"), user.optString("display_name", "حسابي"), user.optString("role", "user"))
     } catch (_: Exception) { null }
 
-    private suspend fun authenticate(email: String, password: String, displayName: String, create: Boolean): String? {
+    private suspend fun authenticate(email: String, password: String, displayName: String, create: Boolean, developer: Boolean): String? {
         return try {
             val payload = JSONObject().put("email", email.trim()).put("password", password)
-            if (create) payload.put("display_name", displayName.trim()).put("account_type", "user")
+            if (create) payload.put("display_name", displayName.trim()).put("account_type", if (developer) "developer" else "user")
             val result = apiRequest(if (create) "api/auth/register" else "api/auth/login", "POST", payload)
             val user = result.optJSONObject("user") ?: return "لم يرجع الخادم بيانات الحساب."
             authUser = AuthUser(user.optString("uid"), user.optString("display_name", "حسابي"), user.optString("role", "user"))
@@ -287,7 +288,7 @@ private fun StoreRoot(
     loadAds: suspend () -> List<AdCard>,
     loadCatalog: suspend (String, String) -> List<StoreApp>,
     loadAccountSection: suspend (String) -> String,
-    onAuthenticate: suspend (String, String, String, Boolean) -> String?,
+    onAuthenticate: suspend (String, String, String, Boolean, Boolean) -> String?,
     onLogout: suspend () -> String?,
     onDownload: (String) -> Unit,
     onOpenLegacy: () -> Unit
@@ -295,6 +296,7 @@ private fun StoreRoot(
     var selected by remember { mutableStateOf("رئيسية") }
     var authDialog by remember { mutableStateOf(false) }
     var authCreate by remember { mutableStateOf(false) }
+    var developerAccount by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
@@ -575,9 +577,15 @@ private fun StoreRoot(
             title = { Text(if (authCreate) "إنشاء حساب" else "تسجيل الدخول", color = Emerald) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (authCreate) OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("الاسم") }, singleLine = true)
+                    if (authCreate) {
+                        OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("الاسم") }, singleLine = true)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = developerAccount, onCheckedChange = { developerAccount = it })
+                            Text("إنشاء حساب مطوّر (مجاني)", color = Ink, fontSize = 13.sp)
+                        }
+                    }
                     OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("البريد الإلكتروني") }, singleLine = true)
-                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("كلمة المرور") }, singleLine = true)
+                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                     authError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                     TextButton(onClick = { authCreate = !authCreate; authError = null }) {
                         Text(if (authCreate) "لدي حساب — تسجيل الدخول" else "إنشاء حساب جديد")
@@ -590,7 +598,7 @@ private fun StoreRoot(
                         authBusy = true
                         authError = if (email.isBlank() || password.length < 8 || (authCreate && displayName.trim().length < 2)) {
                             "أدخل بريداً صحيحاً وكلمة مرور من 8 خانات على الأقل، والاسم عند إنشاء الحساب."
-                        } else onAuthenticate(email, password, displayName, authCreate)
+                        } else onAuthenticate(email, password, displayName, authCreate, developerAccount)
                         authBusy = false
                         if (authError == null) { authDialog = false; selected = "رئيسية" }
                     }
