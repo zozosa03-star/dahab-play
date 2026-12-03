@@ -371,6 +371,7 @@ public class NativeStoreActivity extends Activity {
         if (bottomAdBanner != null) bottomAdBanner.setVisibility(View.VISIBLE);
         if (cachedAds != null && cachedAds.length() > 0) {
             JSONObject activeAd = cachedAds.optJSONObject(0);
+            if (activeAd != null && bottomAdBanner != null) bottomAdBanner.setText("✦ " + activeAd.optString("title", "إعلان دهب بلاي") + " ✦");
             String html = activeAd == null ? "" : activeAd.optString("html_code", "");
             if (!html.trim().isEmpty()) {
                 WebView creative = new WebView(this);
@@ -407,6 +408,8 @@ public class NativeStoreActivity extends Activity {
                     || creativeHtml.trim().toLowerCase(java.util.Locale.ROOT).startsWith("<html")
                     ? creativeHtml
                     : "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:#073D32;color:#F5F4EF'>" + creativeHtml + "</body></html>";
+                String brandStyle = "<style>:root{--bg-color:#073D32;--card-bg:#0C2B25;--text-color:#F5F4EF;--border-color:#D6AD55;--ticker-bg:#D6AD55;--ticker-text:#073D32;--badge-bg:#073D32;--badge-text:#D6AD55;--banner-bg:linear-gradient(90deg,#073D32,#145B49);--banner-border:#D6AD55}body{background:#073D32;color:#F5F4EF}</style>";
+                if (document.contains("</head>")) document = document.replace("</head>", brandStyle + "</head>");
                 creative.loadDataWithBaseURL(BASE + "/", document, "text/html", "UTF-8", null);
                 LinearLayout.LayoutParams creativeParams = new LinearLayout.LayoutParams(-1, dp(720));
                 creativeParams.setMargins(0, dp(8), 0, dp(12));
