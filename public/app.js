@@ -292,8 +292,8 @@ let selectedDetailApp = null;
 let nativeDownloadActive = "";
 const nativeDownloadApps = new Map();
 function dahabVersionCompare(a, b) {
-  const left = String(a || "").match(/\\d+/g)?.map(Number) || [];
-  const right = String(b || "").match(/\\d+/g)?.map(Number) || [];
+  const left = String(a || "").match(/\d+/g)?.map(Number) || [];
+  const right = String(b || "").match(/\d+/g)?.map(Number) || [];
   for (let i = 0; i < Math.max(left.length, right.length); i++) {
     const x = left[i] || 0, y = right[i] || 0;
     if (x !== y) return x > y ? 1 : -1;
