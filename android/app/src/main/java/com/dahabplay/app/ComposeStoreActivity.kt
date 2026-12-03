@@ -65,6 +65,9 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadAds = { fetchAds() },
                     loadCatalog = { category, query -> fetchCatalog(category, query) },
                     loadAccountSection = { section -> fetchAccountSection(section) },
+                    loadOwnerAds = { fetchOwnerAds() },
+                    onSaveOwnerAd = { id, title, html, enabled -> saveOwnerAd(id, title, html, enabled) },
+                    onDeleteOwnerAd = { id -> deleteOwnerAd(id) },
                     onAuthenticate = { email, password, displayName, create, developer -> authenticate(email, password, displayName, create, developer) },
                     onLogout = { logout() },
                     onDownload = { path -> enqueueVerifiedDownload(path) },
@@ -137,6 +140,28 @@ class ComposeStoreActivity : ComponentActivity() {
         authUser = null
         null
     } catch (e: Exception) { e.message ?: "تعذر تسجيل الخروج." }
+
+    private suspend fun fetchOwnerAds(): List<ManagedAd> = try {
+        val array = apiRequest("api/owner/ads/manage").optJSONArray("ads") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val ad = array.optJSONObject(i) ?: continue
+                add(ManagedAd(ad.optString("id"), ad.optString("title"), ad.optString("html_code"), ad.optInt("enabled") == 1))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun saveOwnerAd(id: String, title: String, html: String, enabled: Boolean): String? = try {
+        val payload = JSONObject().put("title", title).put("html_code", html).put("enabled", enabled)
+        if (id.isNotBlank()) payload.put("id", id)
+        apiRequest("api/owner/ads/manage", "POST", payload)
+        null
+    } catch (e: Exception) { e.message ?: "تعذر حفظ الإعلان." }
+
+    private suspend fun deleteOwnerAd(id: String): String? = try {
+        apiRequest("api/owner/ads/manage/" + id, "DELETE")
+        null
+    } catch (e: Exception) { e.message ?: "تعذر حذف الإعلان." }
 
     private suspend fun fetchAccountSection(section: String): String = try {
         when (section) {
@@ -277,6 +302,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
 }
 
 private data class AdCard(val title: String, val htmlCode: String)
+private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean)
 private data class StoreApp(
     val id: String,
     val name: String,
@@ -296,6 +322,9 @@ private fun StoreRoot(
     loadAds: suspend () -> List<AdCard>,
     loadCatalog: suspend (String, String) -> List<StoreApp>,
     loadAccountSection: suspend (String) -> String,
+    loadOwnerAds: suspend () -> List<ManagedAd>,
+    onSaveOwnerAd: suspend (String, String, String, Boolean) -> String?,
+    onDeleteOwnerAd: suspend (String) -> String?,
     onAuthenticate: suspend (String, String, String, Boolean, Boolean) -> String?,
     onLogout: suspend () -> String?,
     onDownload: (String) -> Unit,
@@ -319,6 +348,12 @@ private fun StoreRoot(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var ads by remember { mutableStateOf<List<AdCard>>(emptyList()) }
     var loadingAds by remember { mutableStateOf(true) }
+    var managedAds by remember { mutableStateOf<List<ManagedAd>>(emptyList()) }
+    var editingAdId by remember { mutableStateOf("") }
+    var editingAdTitle by remember { mutableStateOf("") }
+    var editingAdHtml by remember { mutableStateOf("") }
+    var editingAdEnabled by remember { mutableStateOf(true) }
+    var adActionError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -330,6 +365,10 @@ private fun StoreRoot(
             loadingApps = true
             apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
             loadingApps = false
+        } else if (selected == "إدارة الإعلانات" && user?.role == "owner") {
+            sectionBusy = true
+            managedAds = loadOwnerAds()
+            sectionBusy = false
         } else if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "إدارة تطبيقاتي", "لوحة المالك")) {
             sectionBusy = true
             sectionText = if (selected == "إعدادات") "إعدادات التطبيق والحساب" else loadAccountSection(selected)
@@ -353,7 +392,10 @@ private fun StoreRoot(
                     add("طلب مطور")
                     add("إعدادات")
                     if (user?.role == "developer") add("إدارة تطبيقاتي")
-                    if (user?.role == "owner") add("لوحة المالك")
+                    if (user?.role == "owner") {
+                        add("لوحة المالك")
+                        add("إدارة الإعلانات")
+                    }
                     if (user != null) add("تسجيل الخروج")
                 }
                 drawerItems.forEach { item ->
@@ -367,6 +409,7 @@ private fun StoreRoot(
                                     "حسابي" -> { if (user == null) authDialog = true else { selected = "حسابي"; sectionText = "الاسم: ${user.displayName}\nنوع الحساب: ${user.role}" } }
                                     "تسجيل الخروج" -> { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" }
                                     "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "لوحة المالك قيد النقل إلى Compose. لا يمكن فتحها إلا لحساب المالك." else "وظائف المطوّر قيد النقل إلى Compose." }
+                                    "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
                                     else -> selected = item
                                 }
                             }
@@ -444,13 +487,61 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك")) {
+                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
                         if (selected == "حسابي" && user == null) {
                             Text("سجّل الدخول أو أنشئ حساباً للوصول إلى حسابك.", color = Ink)
                             Button(onClick = { authDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الدخول") }
+                        } else if (selected == "إدارة الإعلانات") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("إضافة إعلان أو تعديل إعلان موجود. المحتوى يُحفظ في الخادم ويظهر وفق إعدادات النشر.", color = Ink)
+                                OutlinedTextField(value = editingAdTitle, onValueChange = { editingAdTitle = it }, label = { Text("عنوان الإعلان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("كود HTML للإعلان") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = editingAdEnabled, onCheckedChange = { editingAdEnabled = it })
+                                    Text("نشر الإعلان", color = Ink)
+                                }
+                                adActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                Button(onClick = {
+                                    scope.launch {
+                                        sectionBusy = true
+                                        adActionError = if (editingAdTitle.trim().length < 2 || editingAdHtml.trim().length < 20) "أدخل عنواناً وكود HTML صالحاً." else onSaveOwnerAd(editingAdId, editingAdTitle.trim(), editingAdHtml, editingAdEnabled)
+                                        if (adActionError == null) {
+                                            managedAds = loadOwnerAds()
+                                            editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true
+                                        }
+                                        sectionBusy = false
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (editingAdId.isBlank()) "حفظ الإعلان" else "حفظ التعديلات") }
+                                OutlinedButton(onClick = { editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }, modifier = Modifier.fillMaxWidth()) { Text("إعلان جديد") }
+                                HorizontalDivider()
+                                Text("الإعلانات المحفوظة", color = Emerald, fontWeight = FontWeight.Bold)
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (managedAds.isEmpty()) Text("لا توجد إعلانات محفوظة.", color = Ink.copy(alpha = .65f))
+                                managedAds.forEach { ad ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(if (ad.enabled) "منشور" else "مسودة", color = if (ad.enabled) Emerald else Ink.copy(alpha = .6f))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(onClick = { editingAdId = ad.id; editingAdTitle = ad.title; editingAdHtml = ad.htmlCode; editingAdEnabled = ad.enabled; adActionError = null }, modifier = Modifier.weight(1f)) { Text("تعديل") }
+                                                TextButton(onClick = {
+                                                    scope.launch {
+                                                        sectionBusy = true
+                                                        adActionError = onDeleteOwnerAd(ad.id)
+                                                        if (adActionError == null) managedAds = loadOwnerAds()
+                                                        sectionBusy = false
+                                                    }
+                                                }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         } else if (selected == "طلب مطور") {
                             Text("إنشاء حساب المطوّر مجاني. حالياً يتيح الخادم اختيار نوع الحساب عند التسجيل الجديد، ولا يوجد مسار آمن لتحويل حساب قائم مباشرةً.", color = Ink)
                             if (user == null) {
