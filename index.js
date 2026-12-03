@@ -1419,6 +1419,35 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/developer/request-status" && request.method === "GET") {
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً." }, 401);
+      if (user.role === "developer" || user.role === "owner") return json({ status: "approved" });
+      try {
+        const requestRow = await env.DB.prepare("SELECT status,review_note,created_at FROM developer_requests WHERE uid=? LIMIT 1").bind(user.uid).first();
+        return json({ status: requestRow?.status || "none", review_note: requestRow?.review_note || "", created_at: requestRow?.created_at || null });
+      } catch { return json({ error: "developer_requests_unavailable", message: "نظام طلبات المطورين غير مهيأ. يلزم تطبيق تحديث قاعدة البيانات 0011." }, 503); }
+    }
+
+    if (url.pathname === "/api/developer/request" && request.method === "POST") {
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً." }, 401);
+      if (user.role === "developer" || user.role === "owner") return json({ error: "already_developer", message: "حسابك لديه صلاحية مطور بالفعل." }, 409);
+      let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const note = cleanText(body?.note, 300);
+      try {
+        const existing = await env.DB.prepare("SELECT status FROM developer_requests WHERE uid=? LIMIT 1").bind(user.uid).first();
+        if (existing?.status === "pending") return json({ error: "request_pending", message: "لديك طلب مطور قيد المراجعة بالفعل." }, 409);
+        if (existing?.status === "approved") return json({ error: "request_already_approved", message: "تمت الموافقة على طلبك بالفعل." }, 409);
+        const id = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO developer_requests (id,uid,note,status) VALUES (?,?,?,'pending') ON CONFLICT(uid) DO UPDATE SET note=excluded.note,status='pending',created_at=CURRENT_TIMESTAMP,reviewed_by=NULL,reviewed_at=NULL,review_note=NULL WHERE developer_requests.status='rejected'")
+          .bind(id, user.uid, note).run();
+        return json({ ok: true, status: "pending", message: "تم إرسال طلب المطور مجاناً، وسيُراجع من إدارة دهب بلاي." }, 201);
+      } catch { return json({ error: "developer_request_failed", message: "تعذر إرسال الطلب حالياً. تأكد من تحديث قاعدة البيانات 0011." }, 503); }
+    }
+
     if (url.pathname === "/api/developer/payment-info" && request.method === "GET") {
       const user = await currentUser(request, env);
       if (!user || user.role !== "developer") return json({ error: "unauthorized" }, 401);
@@ -1584,6 +1613,35 @@ export default {
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
 
+
+      if (url.pathname === "/api/owner/developer-requests" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare("SELECT r.id,r.uid,r.note,r.status,r.created_at,r.review_note,u.display_name,a.email FROM developer_requests r JOIN users u ON u.uid=r.uid LEFT JOIN auth_accounts a ON a.uid=r.uid ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 200").all();
+          return json({ requests: results || [] });
+        } catch { return json({ error: "developer_requests_unavailable", message: "تأكد من تطبيق تحديث قاعدة البيانات 0011." }, 503); }
+      }
+      const developerRequestReview = url.pathname.match(/^\\/api\\/owner\\/developer-requests\\/([0-9a-f-]{36})\\/review$/i);
+      if (developerRequestReview && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const status = body?.status;
+        const note = cleanText(body?.note, 300);
+        if (!["approved", "rejected"].includes(status)) return json({ error: "invalid_status", message: "اختر قبول أو رفض." }, 400);
+        try {
+          const requestRow = await env.DB.prepare("SELECT id,uid,status FROM developer_requests WHERE id=? LIMIT 1").bind(developerRequestReview[1]).first();
+          if (!requestRow) return json({ error: "developer_request_not_found" }, 404);
+          if (requestRow.status !== "pending") return json({ error: "developer_request_already_reviewed", message: "تمت مراجعة هذا الطلب مسبقاً." }, 409);
+          if (status === "approved") {
+            await env.DB.batch([
+              env.DB.prepare("UPDATE developer_requests SET status='approved',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,review_note=? WHERE id=? AND status='pending'").bind(uid, note, requestRow.id),
+              env.DB.prepare("UPDATE users SET role='developer' WHERE uid=? AND role='user' AND EXISTS (SELECT 1 FROM developer_requests WHERE id=? AND status='approved')").bind(requestRow.uid, requestRow.id)
+            ]);
+          } else {
+            await env.DB.prepare("UPDATE developer_requests SET status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,review_note=? WHERE id=? AND status='pending'").bind(uid, note, requestRow.id).run();
+          }
+          try { await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, "developer_request_" + status, "developer_request", requestRow.id, JSON.stringify({ uid: requestRow.uid })).run(); } catch {}
+          return json({ ok: true, status, message: status === "approved" ? "تمت الموافقة وتفعيل صلاحية المطور." : "تم رفض طلب المطور." });
+        } catch { return json({ error: "developer_request_review_failed", message: "تعذرت مراجعة الطلب حالياً." }, 503); }
+      }
       if (url.pathname === "/api/owner/developer-payments" && request.method === "GET") {
         try {
           const { results } = await env.DB.prepare("SELECT r.id,r.uid,r.amount_usd,r.transaction_code,r.status,r.submitted_at,a.email,u.display_name FROM developer_payment_requests r JOIN users u ON u.uid=r.uid LEFT JOIN auth_accounts a ON a.uid=r.uid ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.submitted_at DESC LIMIT 200").all();
