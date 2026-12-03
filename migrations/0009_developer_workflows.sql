@@ -38,7 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_payment_requests_payer ON payment_requests(payer_
 
 CREATE TABLE IF NOT EXISTS user_admin_messages (
   id TEXT PRIMARY KEY,
-  uid TEXT NOT NULL,
+  uid TEXT,
   sender_uid TEXT,
   sender_role TEXT NOT NULL CHECK(sender_role IN ('user','owner')),
   body TEXT NOT NULL,
