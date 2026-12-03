@@ -1395,6 +1395,14 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/developer/app-fee" && request.method === "GET") {
+      if (!env.DB) return json({ fee: { amount_minor: 0, currency: "SYP" } });
+      try {
+        const fee = await env.DB.prepare("SELECT amount_minor,currency FROM commission_settings WHERE fee_key='app_submission'").first();
+        return json({ fee: fee || { amount_minor: 0, currency: "SYP" } }, 200, { "cache-control": "no-store" });
+      } catch { return json({ error: "fee_unavailable", message: "تعذر تحميل رسم رفع التطبيق." }, 503); }
+    }
+
     // A regular signed-in user may request developer access for free.
     if (url.pathname === "/api/developer/request" && (request.method === "GET" || request.method === "POST")) {
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
