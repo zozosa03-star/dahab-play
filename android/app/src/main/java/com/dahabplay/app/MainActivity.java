@@ -18,7 +18,6 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -33,10 +32,17 @@ import android.os.Handler;
 import android.os.Looper;
 import android.webkit.URLUtil;
 import androidx.core.content.FileProvider;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.Collections;
 
 
 public class MainActivity extends Activity {
@@ -70,8 +76,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if ("https".equalsIgnoreCase(uri.getScheme()) &&
-                    "dahab-play.zozosa03.workers.dev".equalsIgnoreCase(uri.getHost())) return false;
+                if (isTrustedStoreOrigin(uri)) return false;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 } catch (ActivityNotFoundException ignored) { }
@@ -98,6 +103,11 @@ public class MainActivity extends Activity {
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                Uri requestingOrigin = Uri.parse(origin == null ? "" : origin);
+                if (!isTrustedStoreOrigin(requestingOrigin)) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
                 if (Build.VERSION.SDK_INT < 23 ||
                     activityHasLocationPermission(Manifest.permission.ACCESS_FINE_LOCATION) ||
                     activityHasLocationPermission(Manifest.permission.ACCESS_COARSE_LOCATION)) {
@@ -117,13 +127,37 @@ public class MainActivity extends Activity {
                     .show();
             }
         });
-        webView.addJavascriptInterface(new DahabBridge(this), "DahabNative");
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            DahabBridge nativeBridge = new DahabBridge(this);
+            WebViewCompat.addWebMessageListener(webView, "DahabNativeTransport",
+                Collections.singleton("https://dahab-play.zozosa03.workers.dev"),
+                (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
+                    if (!isMainFrame || !isTrustedStoreOrigin(sourceOrigin)) return;
+                    nativeBridge.handleMessage(message.getData(), replyProxy);
+                });
+        }
         setContentView(webView);
+        if (Build.VERSION.SDK_INT >= 35) {
+            ViewCompat.setOnApplyWindowInsetsListener(webView, (view, windowInsets) -> {
+                androidx.core.graphics.Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return windowInsets;
+            });
+            ViewCompat.requestApplyInsets(webView);
+        }
         if (state == null || webView.restoreState(state) == null) {
             webView.loadUrl("https://dahab-play.zozosa03.workers.dev/");
         }
         requestNotificationPermission();
         requestExactAlarmPermissionIfNeeded();
+    }
+
+    private static boolean isTrustedStoreOrigin(Uri origin) {
+        return origin != null &&
+            "https".equalsIgnoreCase(origin.getScheme()) &&
+            "dahab-play.zozosa03.workers.dev".equalsIgnoreCase(origin.getHost()) &&
+            (origin.getPort() == -1 || origin.getPort() == 443) &&
+            origin.getUserInfo() == null;
     }
 
     private boolean activityHasLocationPermission(String permission) {
@@ -241,6 +275,64 @@ public class MainActivity extends Activity {
             this.context = activity.getApplicationContext();
         }
 
+        void handleMessage(String rawMessage, JavaScriptReplyProxy replyProxy) {
+            try {
+                JSONObject message = new JSONObject(rawMessage);
+                String method = message.optString("method", "");
+                org.json.JSONArray args = message.optJSONArray("args");
+                if (args == null) args = new org.json.JSONArray();
+                switch (method) {
+                    case "getAppStatus":
+                        getAppStatus(args.optString(0), args.optString(1), args.optString(2));
+                        break;
+                    case "startApkDownload":
+                        startApkDownload(args.optString(0), args.optString(1), args.optString(2), args.optString(3));
+                        break;
+                    case "installDownloadedApk":
+                        installDownloadedApk(args.optString(0), args.optString(1), args.optString(2));
+                        break;
+                    case "openInstalledApp":
+                        openInstalledApp(args.optString(0));
+                        break;
+                    case "uninstallApp":
+                        uninstallApp(args.optString(0));
+                        break;
+                    case "pickAdhanAudio":
+                        pickAdhanAudio();
+                        break;
+                    case "hasAdhanAudio":
+                        JSONObject response = new JSONObject();
+                        response.put("method", "hasAdhanAudio");
+                        response.put("result", hasAdhanAudio());
+                        replyProxy.postMessage(response.toString());
+                        break;
+                    case "previewAdhan":
+                        previewAdhan();
+                        break;
+                    case "clearAdhanAudio":
+                        clearAdhanAudio();
+                        break;
+                    case "openDateTimeSettings":
+                        openDateTimeSettings();
+                        break;
+                    case "setAdhanEnabled":
+                        setAdhanEnabled(args.optBoolean(0, false));
+                        break;
+                    case "schedulePrayerAlarms":
+                        schedulePrayerAlarms(args.optString(0));
+                        break;
+                    case "requestPrayerPermissions":
+                        requestPrayerPermissions();
+                        break;
+                    case "openAlarmPermissionSettings":
+                        openAlarmPermissionSettings();
+                        break;
+                    default:
+                        break;
+                }
+            } catch (Exception ignored) { }
+        }
+
         private void sendJs(String function, JSONObject payload) {
             if (activity.webView == null) return;
             String json = payload == null ? "{}" : payload.toString();
@@ -295,7 +387,6 @@ public class MainActivity extends Activity {
             return target;
         }
 
-        @JavascriptInterface
         public void getAppStatus(String appId, String packageName, String version) {
             JSONObject result = new JSONObject();
             try {
@@ -341,10 +432,18 @@ public class MainActivity extends Activity {
             sendJs("onDahabAppStatus", result);
         }
 
-        @JavascriptInterface
         public void startApkDownload(String urlText, String appId, String packageName, String version) {
-            if (urlText == null || !urlText.startsWith("https://dahab-play.zozosa03.workers.dev/api/apps/") ||
-                appId == null || appId.isEmpty()) {
+            Uri downloadUri = null;
+            try {
+                if (urlText != null) downloadUri = Uri.parse(urlText);
+            } catch (Exception ignored) { }
+            if (downloadUri == null ||
+                !"https".equalsIgnoreCase(downloadUri.getScheme()) ||
+                !"dahab-play.zozosa03.workers.dev".equalsIgnoreCase(downloadUri.getHost()) ||
+                downloadUri.getPort() != -1 && downloadUri.getPort() != 443 ||
+                downloadUri.getUserInfo() != null ||
+                appId == null || !appId.matches("[0-9a-fA-F-]{36}") ||
+                !("/api/apps/" + appId + "/download").equals(downloadUri.getPath())) {
                 JSONObject error = new JSONObject();
                 try { error.put("appId", appId); error.put("error", "رابط التنزيل غير موثوق"); } catch (Exception ignored) { }
                 sendJs("onDahabNativeDownloadProgress", error);
@@ -379,7 +478,7 @@ public class MainActivity extends Activity {
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setConnectTimeout(20000);
                     connection.setReadTimeout(30000);
-                    connection.setInstanceFollowRedirects(true);
+                    connection.setInstanceFollowRedirects(false);
                     String cookie = CookieManager.getInstance().getCookie(urlText);
                     if (cookie != null) connection.setRequestProperty("Cookie", cookie);
                     connection.setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream");
@@ -429,7 +528,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
         public void installDownloadedApk(String appId, String packageName, String version) {
             activity.runOnUiThread(() -> {
                 try {
@@ -454,7 +552,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
         public void openInstalledApp(String packageName) {
             activity.runOnUiThread(() -> {
                 try {
@@ -464,7 +561,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
         public void uninstallApp(String packageName) {
             activity.runOnUiThread(() -> {
                 try {
@@ -474,7 +570,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
         public void pickAdhanAudio() {
             activity.runOnUiThread(() -> {
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -484,13 +579,11 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
         public boolean hasAdhanAudio() {
             File audio = new File(context.getFilesDir(), "adhan_audio");
             return audio.isFile() && audio.length() > 0;
         }
 
-        @JavascriptInterface
         public void previewAdhan() {
             activity.runOnUiThread(() -> {
                 if (!hasAdhanAudio()) {
@@ -511,7 +604,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
         public void clearAdhanAudio() {
             File audio = new File(context.getFilesDir(), "adhan_audio");
             boolean deleted = !audio.exists() || audio.delete();
@@ -520,7 +612,6 @@ public class MainActivity extends Activity {
                 null));
         }
 
-        @JavascriptInterface
         public void openDateTimeSettings() {
             activity.runOnUiThread(() -> {
                 try {
@@ -532,11 +623,9 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
         public void setAdhanEnabled(boolean enabled) {
             context.getSharedPreferences(PrayerScheduler.PREFS, Context.MODE_PRIVATE).edit().putBoolean("adhan_enabled", enabled).apply();
         }
-        @JavascriptInterface
         public void schedulePrayerAlarms(String json) {
             try {
                 JSONObject data = new JSONObject(json);
@@ -544,7 +633,6 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) { }
         }
 
-        @JavascriptInterface
         public void requestPrayerPermissions() {
             activity.runOnUiThread(() -> {
                 activity.requestNotificationPermission();
@@ -552,7 +640,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
         public void openAlarmPermissionSettings() {
             activity.runOnUiThread(activity::requestExactAlarmPermissionIfNeeded);
         }

@@ -186,6 +186,65 @@ test("reward points are recorded only after the complete APK body is consumed an
   assert.equal(rewardBatches, 1);
 });
 
+test("base download points are awarded after a complete APK transfer and only once per APK version", async () => {
+  const appId = "33333333-3333-4333-8333-333333333333";
+  const token = "download-points-session";
+  const awarded = new Set();
+  let awardAttempts = 0;
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => {
+              if (sql.includes("SELECT id,name,object_key FROM apps")) {
+                return { id: appId, name: "Download App", object_key: "apps/download-v1.apk" };
+              }
+              if (sql.includes("FROM auth_sessions s JOIN users u")) {
+                return { uid: "user-download-1", display_name: "Test", role: "user", status: "active" };
+              }
+              return null;
+            },
+            run: async () => {
+              if (sql.includes("INSERT OR IGNORE INTO points_ledger") && sql.includes("'app_download'")) {
+                awardAttempts++;
+                const key = values[1] + ":" + values[2];
+                if (awarded.has(key)) return { meta: { changes: 0 } };
+                awarded.add(key);
+                return { meta: { changes: 1 } };
+              }
+              return { meta: { changes: 1 } };
+            }
+          };
+        }
+      };
+    }
+  };
+  const APP_FILES = {
+    get: async () => ({
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+          controller.close();
+        }
+      })
+    })
+  };
+  const options = { headers: { cookie: "dahab_session=" + token } };
+  const first = await worker.fetch(request("/api/apps/" + appId + "/download", options), { DB, APP_FILES });
+  assert.equal(first.status, 200);
+  assert.equal(awardAttempts, 0);
+  await first.arrayBuffer();
+  assert.equal(awardAttempts, 1);
+  assert.equal(awarded.size, 1);
+
+  const second = await worker.fetch(request("/api/apps/" + appId + "/download", options), { DB, APP_FILES });
+  assert.equal(second.status, 200);
+  await second.arrayBuffer();
+  assert.equal(awardAttempts, 2);
+  assert.equal(awarded.size, 1);
+});
+
 test("owner can list apps awaiting review", async () => {
   const DB = {
     prepare(sql) {

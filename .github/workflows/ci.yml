@@ -1,9 +1,9 @@
 name: verify
 on:
   push:
-    branches: [main]
+    branches: [main, feature/facebook-lite-legacy-phones]
   pull_request:
-    branches: [main]
+    branches: [main, feature/home-ads-only-categories]
 permissions:
   contents: read
 jobs:

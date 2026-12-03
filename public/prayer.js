@@ -324,7 +324,10 @@
   clockFormat = ["auto", "12", "24"].includes(settings.clockFormat) ? settings.clockFormat : "auto";
   if (clockFormatSelect) clockFormatSelect.value = clockFormat;
   if (voiceSelect) voiceSelect.value = settings.voice === "notification" ? "notification" : "file";
-  if (typeof window.DahabNative?.hasAdhanAudio === "function" && window.DahabNative.hasAdhanAudio()) setAudioStatus("يوجد ملف أذان محفوظ داخل التطبيق على هذا الهاتف.");
+  window.onNativeAdhanAudioStatus = hasAudio => {
+    if (hasAudio) setAudioStatus("يوجد ملف أذان محفوظ داخل التطبيق على هذا الهاتف.");
+  };
+  if (typeof window.DahabNative?.hasAdhanAudio === "function") window.DahabNative.hasAdhanAudio();
   const nativeAndroid = typeof window.DahabNative?.schedulePrayerAlarms === "function";
   notificationToggle.checked = !!settings.notifications && (nativeAndroid || (("Notification" in window) && Notification.permission === "granted"));
   adhanToggle.checked = !!settings.adhanEnabled;
