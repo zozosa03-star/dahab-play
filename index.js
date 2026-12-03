@@ -80,6 +80,8 @@ async function authRoute(request, env, url) {
         "SELECT u.uid,u.display_name,u.role,u.status FROM auth_sessions s JOIN users u ON u.uid=s.uid WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND u.status='active' LIMIT 1"
       ).bind(tokenHash).first();
       if (!user) return json({ user: null }, 200, { "cache-control": "no-store" });
+      // Authenticated presence heartbeat, refreshed whenever the app checks its session.
+      try { await env.DB.prepare("INSERT INTO user_presence (uid,last_seen_at) VALUES (?,CURRENT_TIMESTAMP) ON CONFLICT(uid) DO UPDATE SET last_seen_at=CURRENT_TIMESTAMP").bind(user.uid).run(); } catch {}
       // Sliding 90-day session: renew only after validating the existing session.
       await env.DB.prepare("UPDATE auth_sessions SET expires_at=datetime('now', '+90 days') WHERE token_hash=?")
         .bind(tokenHash).run();
@@ -1751,6 +1753,8 @@ export default {
           count("SELECT COUNT(*) AS total FROM users"),
           count("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'")
         ]);
+        let onlineUsers = 0;
+        try { onlineUsers = Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM user_presence WHERE last_seen_at>=datetime('now','-2 minutes')").first())?.total || 0); } catch {}
         let visitors = { total_visits: 0, today_visitors: 0, week_visitors: 0, unique_visitors: 0, active_now: 0, tracking_ready: false };
         try {
           const [totals, today, week, unique, active] = await Promise.all([
@@ -1767,7 +1771,7 @@ export default {
         if (ads === null) warnings.push("ad_inquiries");
         if (users === null) warnings.push("users");
         if (updates === null) warnings.push("app_updates");
-        return json({ stats: { apps:apps||0, pending_apps:pending||0, pending_updates:updates||0, pending_ads:ads||0, users:users||0, ...visitors }, warnings });
+        return json({ stats: { apps:apps||0, pending_apps:pending||0, pending_updates:updates||0, pending_ads:ads||0, users:users||0, online_users:onlineUsers, ...visitors }, warnings });
       }
 
       if (url.pathname === "/api/owner/apps/2113-catalog" && request.method === "GET") {
