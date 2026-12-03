@@ -63,7 +63,7 @@ class ComposeStoreActivity : ComponentActivity() {
         setContent {
             DahabComposeTheme {
                 DahabStoreRoot(
-                    onOpenLegacyStore = { startActivity(Intent(this, NativeStoreActivity::class.java)) },
+                    onOpenLegacyStore = { appId -> startActivity(Intent(this, NativeStoreActivity::class.java).putExtra("open_app_id", appId)) },
                     onOpenPrayer = { startActivity(Intent(this, NativePrayerActivity::class.java)) }
                 )
             }
@@ -102,7 +102,7 @@ private val LocalDahabDarkSetter = androidx.compose.runtime.staticCompositionLoc
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DahabStoreRoot(
-    onOpenLegacyStore: () -> Unit,
+    onOpenLegacyStore: (String) -> Unit,
     onOpenPrayer: () -> Unit
 ) {
     val dark = LocalDahabDark.current
@@ -186,7 +186,7 @@ private fun DahabStoreRoot(
                 label = "store-page"
             ) { detail ->
                 if (detail != null) {
-                    AppDetailPanel(detail, onBack = { selectedApp = null }, onInstall = onOpenLegacyStore)
+                    AppDetailPanel(detail, onBack = { selectedApp = null }, onInstall = { onOpenLegacyStore(detail.id) })
                 } else {
                     val filtered = apps.filter {
                         val sectionMatch = section == "الرئيسية" || when (section) {
