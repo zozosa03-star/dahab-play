@@ -323,8 +323,9 @@ VALUES (1, 0, 100, 500, 1000);
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_points_ledger_reward_reference
 ON points_ledger(reference_id)
-WHERE reason='reward_offer' AND reference_id IS NOT NULL;\n\n-- Owner-approved developer enrollment. Public signup remains regular-user only.
-PRAGMA foreign_keys = ON;
+WHERE reason='reward_offer' AND reference_id IS NOT NULL;
+
+-- Owner-approved developer enrollment. Public signup remains regular-user only.
 
 CREATE TABLE IF NOT EXISTS developer_requests (
   id TEXT PRIMARY KEY,
@@ -339,4 +340,3 @@ CREATE TABLE IF NOT EXISTS developer_requests (
   FOREIGN KEY(reviewed_by) REFERENCES users(uid)
 );
 CREATE INDEX IF NOT EXISTS idx_developer_requests_status ON developer_requests(status, created_at);
-\n
