@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111111"><title>لوحة المستخدم | دهب بلاي</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+.account-wrap{max-width:850px;margin:24px auto;padding:16px}.account-card{background:#fff;color:#202124;border:1px solid #e5e7eb;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 4px 18px #17203308}.account-card h1,.account-card h2{color:#946812}.account-form{display:grid;gap:12px}.account-form label{display:grid;gap:6px}.account-form input,.account-form textarea,.account-form select{padding:12px;border:1px solid #d8dde3;border-radius:10px;font:inherit}.account-form button,.action{background:#946812;color:white;border:0;border-radius:10px;padding:11px 16px;font:inherit;cursor:pointer}.muted{color:#687078;font-size:13px;line-height:1.8}.message{border-bottom:1px solid #eceff2;padding:12px 0;white-space:pre-wrap}.status{min-height:24px;color:#805a10}.row-actions{display:flex;gap:8px;flex-wrap:wrap}.row-actions button{margin-top:8px}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="/">✦ دهب بلاي</a><strong>لوحة المستخدم</strong></header>
+<main class="account-wrap">
+<section class="account-card"><h1>مرحباً بك في دهب بلاي</h1><p class="muted">من هنا يمكنك مراسلة الإدارة ومتابعة الردود وطلب حساب مطور مجاناً. إنشاء حساب المطور مجاني، والرسوم تكون فقط عند رفع التطبيق إذا حدد المالك رسماً.</p></section>
+<section class="account-card" id="auth-card"><h2>تسجيل الدخول أو إنشاء حساب</h2><form id="auth-form" class="account-form"><label>الاسم عند إنشاء حساب<input name="display_name" minlength="2" maxlength="80" placeholder="اسمك"></label><label>البريد الإلكتروني<input name="email" type="email" required maxlength="254"></label><label>كلمة المرور<input name="password" type="password" required minlength="8" maxlength="128"></label><div class="row-actions"><button class="action" type="submit" id="auth-submit">دخول</button><button type="button" id="toggle-register">إنشاء حساب مجاني</button></div></form><p class="muted" id="auth-status"></p></section>
+<section class="account-card" id="account-panel" hidden><div class="row-actions" style="justify-content:space-between"><h2 id="welcome"></h2><button id="logout">تسجيل الخروج</button></div>
+<section id="developer-request" hidden><h3>طلب حساب مطور — مجاني</h3><p class="muted">لا توجد رسوم على إنشاء الحساب أو تقديم الطلب. بعد موافقة الإدارة تتفعل صلاحية المطور.</p><form id="developer-form" class="account-form"><label>نبذة عنك أو تطبيقاتك<textarea name="note" maxlength="1000" rows="3"></textarea></label><button class="action" type="submit">طلب حساب مطور مجاناً</button></form><p class="muted" id="developer-status"></p><p><a href="/developer.html">بوابة رفع التطبيقات</a></p></section>
+<section><h3>مراسلة الإدارة</h3><form id="message-form" class="account-form"><label>رسالتك<textarea name="message" required minlength="2" maxlength="3000" rows="4" placeholder="اكتب رسالتك للإدارة..."></textarea></label><button class="action" type="submit">إرسال الرسالة</button></form><div class="row-actions"><button type="button" id="refresh-messages">تحديث الرسائل</button></div><div id="messages"></div></section>
+</section>
+<p class="status" id="page-status" role="status" aria-live="polite"></p>
+</main>
+<script>
+const $=s=>document.querySelector(s);let user=null,registerMode=false;
+async function api(path,options={}){const r=await fetch(path,{credentials:"same-origin",...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذر تنفيذ الطلب");return d}
+$("#toggle-register").addEventListener("click",()=>{registerMode=!registerMode;$("#auth-form").elements.display_name.required=registerMode;$("#auth-submit").textContent=registerMode?"إنشاء الحساب":"دخول";$("#toggle-register").textContent=registerMode?"لدي حساب — تسجيل الدخول":"إنشاء حساب مجاني";});
+$("#auth-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=Object.fromEntries(new FormData(f));$("#auth-submit").disabled=true;try{const d=await api(registerMode?"/api/auth/register":"/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});user=d.user;await refresh();$("#auth-status").textContent="تم تسجيل الدخول."}catch(err){$("#auth-status").textContent=err.message}finally{$("#auth-submit").disabled=false}});
+async function refresh(){try{const d=await api("/api/auth/session");user=d.user;if(!user){$("#auth-card").hidden=false;$("#account-panel").hidden=true;return}$("#auth-card").hidden=true;$("#account-panel").hidden=false;$("#welcome").textContent="أهلاً "+user.display_name;$("#developer-request").hidden=user.role!=="user";if(user.role==="user")await loadDeveloperRequest();await loadMessages()}catch(e){$("#page-status").textContent=e.message}}
+async function loadDeveloperRequest(){try{const d=await api("/api/developer/request");const box=$("#developer-status"),b=$("#developer-form button");if(d.request){box.textContent="حالة طلبك: "+({pending:"قيد المراجعة",approved:"تمت الموافقة",rejected:"مرفوض"}[d.request.status]||d.request.status);b.disabled=d.request.status==="pending"||d.request.status==="approved"}else{box.textContent="لم ترسل طلباً بعد.";b.disabled=false}}catch(e){$("#developer-status").textContent=e.message}}
+$("#developer-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{const d=await api("/api/developer/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({note:e.currentTarget.elements.note.value})});$("#developer-status").textContent=d.message;await loadDeveloperRequest()}catch(err){$("#developer-status").textContent=err.message;b.disabled=false}});
+async function loadMessages(){try{const d=await api("/api/account/admin-messages");const items=d.messages||[];$("#messages").innerHTML=items.length?items.map(x=>'<article class="message"><small class="muted">'+(x.sender_role==="owner"?"الإدارة":"أنت")+' · '+x.created_at+(x.audience==="broadcast"?" · رسالة عامة":"")+'</small><div></div></article>').join(""):"لا توجد رسائل بعد.";const nodes=$("#messages").querySelectorAll(".message div");items.forEach((x,i)=>nodes[i].textContent=x.body)}catch(e){$("#messages").textContent=e.message}}
+$("#refresh-messages").addEventListener("click",loadMessages);
+$("#message-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector("button");b.disabled=true;try{const d=await api("/api/account/admin-messages",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:f.elements.message.value})});$("#page-status").textContent=d.message;f.reset();await loadMessages()}catch(err){$("#page-status").textContent=err.message}finally{b.disabled=false}});
+$("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{user=null;await refresh()}});
+refresh();
+</script>
+</body></html>
