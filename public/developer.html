@@ -139,6 +139,7 @@ async function loadDeveloperApps(){
   select.replaceChildren();apps.filter(a=>a.status==="approved").forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — الإصدار "+(a.version||"؟");select.append(o)});
   list.innerHTML=apps.length?apps.map(a=>'<article class="dev-app"><strong>'+String(a.name).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</strong><br><small>الإصدار: '+String(a.version||"—")+' · الحالة: '+String(a.status)+'</small></article>').join(""):"لم ترفع أي تطبيق بعد.";
   document.querySelector("#update-submit").disabled=!select.options.length;
+  await loadDeveloperPaymentHistory();
  }catch(e){statusEl.textContent=e.message}
 }
 
