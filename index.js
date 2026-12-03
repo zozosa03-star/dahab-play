@@ -1538,9 +1538,13 @@ export default {
 
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
+      const placement = cleanText(url.searchParams.get("placement"), 32) || "home";
+      if (!["home","games","apps","app_details","between_items","top","bottom"].includes(placement)) return json({ error: "invalid_placement" }, 400);
       try {
-        const { results } = await env.DB.prepare("SELECT id,title,html_code FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 10").all();
-        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=60" });
+        const { results } = await env.DB.prepare(
+          "SELECT id,title,description,ad_type,placement,media_url,target_url,target_app_id,html_code FROM ads WHERE enabled=1 AND placement=? AND (html_code IS NOT NULL OR media_url IS NOT NULL OR target_app_id IS NOT NULL) AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY priority DESC,created_at DESC LIMIT 20"
+        ).bind(placement).all();
+        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=30" });
       } catch { return json({ ads: [] }); }
     }
 
@@ -1549,6 +1553,68 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/rights" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare("SELECT * FROM rights_records ORDER BY created_at DESC LIMIT 200").all();
+          return json({ records: results || [] });
+        } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0012 أولاً." }, 500); }
+      }
+      if (url.pathname === "/api/owner/rights" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const id = cleanText(body?.id, 64) || crypto.randomUUID();
+        const title = cleanText(body?.title, 160), holder = cleanText(body?.rights_holder, 160);
+        const type = cleanText(body?.rights_type, 24), description = cleanText(body?.description, 3000);
+        const referenceUrl = cleanText(body?.reference_url, 2000), documentUrl = cleanText(body?.document_url, 2000);
+        const status = cleanText(body?.status, 16) || "active";
+        const startsAt = cleanText(body?.starts_at, 40) || null, endsAt = cleanText(body?.ends_at, 40) || null;
+        if (title.length < 2 || holder.length < 2 || !["store","brand","software","game","media","other"].includes(type) ||
+            !["active","expired","revoked"].includes(status) ||
+            (referenceUrl && !/^https:\/\//i.test(referenceUrl)) || (documentUrl && !/^https:\/\//i.test(documentUrl))) return json({ error: "invalid_fields" }, 400);
+        try {
+          await env.DB.prepare("INSERT INTO rights_records (id,title,rights_holder,rights_type,description,reference_url,document_url,status,starts_at,ends_at,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,rights_holder=excluded.rights_holder,rights_type=excluded.rights_type,description=excluded.description,reference_url=excluded.reference_url,document_url=excluded.document_url,status=excluded.status,starts_at=excluded.starts_at,ends_at=excluded.ends_at,updated_at=CURRENT_TIMESTAMP").bind(id,title,holder,type,description,referenceUrl||null,documentUrl||null,status,startsAt,endsAt,uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"rights_record_saved","rights_record",id,JSON.stringify({type,status})).run();
+          return json({ ok: true, id });
+        } catch { return json({ error: "rights_save_failed" }, 500); }
+      }
+      if (url.pathname === "/api/owner/licenses" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare("SELECT id,app_id,license_name,licensee,scope,status,starts_at,ends_at,document_url,notes,created_at FROM app_licenses ORDER BY created_at DESC LIMIT 200").all();
+          return json({ licenses: results || [] });
+        } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0012 أولاً." }, 500); }
+      }
+      if (url.pathname === "/api/owner/licenses" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const id = cleanText(body?.id, 64) || crypto.randomUUID();
+        const appId = cleanText(body?.app_id, 64), name = cleanText(body?.license_name, 160);
+        const licenseKey = cleanText(body?.license_key, 500), licensee = cleanText(body?.licensee, 160);
+        const scope = cleanText(body?.scope, 2000), status = cleanText(body?.status, 16) || "pending";
+        const startsAt = cleanText(body?.starts_at, 40) || null, endsAt = cleanText(body?.ends_at, 40) || null;
+        const documentUrl = cleanText(body?.document_url, 2000), notes = cleanText(body?.notes, 3000);
+        if (name.length < 2 || licensee.length < 2 || !["pending","active","expired","revoked"].includes(status) ||
+            (appId && !/^[0-9a-f-]{36}$/i.test(appId)) || (documentUrl && !/^https:\/\//i.test(documentUrl))) return json({ error: "invalid_fields" }, 400);
+        try {
+          await env.DB.prepare("INSERT INTO app_licenses (id,app_id,license_name,license_key,licensee,scope,status,starts_at,ends_at,document_url,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET app_id=excluded.app_id,license_name=excluded.license_name,license_key=excluded.license_key,licensee=excluded.licensee,scope=excluded.scope,status=excluded.status,starts_at=excluded.starts_at,ends_at=excluded.ends_at,document_url=excluded.document_url,notes=excluded.notes,updated_at=CURRENT_TIMESTAMP").bind(id,appId||null,name,licenseKey||null,licensee,scope,status,startsAt,endsAt,documentUrl||null,notes,uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"app_license_saved","app_license",id,JSON.stringify({appId,status})).run();
+          return json({ ok: true, id });
+        } catch { return json({ error: "license_save_failed" }, 500); }
+      }
+      if (url.pathname === "/api/owner/permissions" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare("SELECT role,feature,enabled,updated_at FROM role_feature_permissions ORDER BY role,feature").all();
+          return json({ permissions: results || [] });
+        } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0012 أولاً." }, 500); }
+      }
+      if (url.pathname === "/api/owner/permissions" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const role = cleanText(body?.role, 16), feature = cleanText(body?.feature, 64), enabled = body?.enabled === true ? 1 : body?.enabled === false ? 0 : -1;
+        if (!["user","developer"].includes(role) || !/^[a-z][a-z0-9_]{1,63}$/.test(feature) || enabled < 0) return json({ error: "invalid_fields" }, 400);
+        try {
+          await env.DB.prepare("INSERT INTO role_feature_permissions (role,feature,enabled,updated_by) VALUES (?,?,?,?) ON CONFLICT(role,feature) DO UPDATE SET enabled=excluded.enabled,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(role,feature,enabled,uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"role_permission_changed","role_feature_permission",role+":"+feature,JSON.stringify({enabled})).run();
+          return json({ ok: true });
+        } catch { return json({ error: "permission_save_failed" }, 500); }
+      }
 
       if (url.pathname === "/api/owner/reward-offers" && request.method === "GET") {
         try {
@@ -1888,22 +1954,43 @@ export default {
 
       if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT id,title,html_code,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
+          const { results } = await env.DB.prepare("SELECT id,title,description,ad_type,placement,media_url,target_url,target_app_id,html_code,priority,enabled,created_at,starts_at,ends_at FROM ads ORDER BY priority DESC,created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
-        } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
+        } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0012 أولاً." }, 500); }
       }
       if (url.pathname === "/api/owner/ads/manage" && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         const id = cleanText(body?.id, 64) || crypto.randomUUID();
         const title = cleanText(body?.title, 120);
+        const description = cleanText(body?.description, 1000);
+        const adType = cleanText(body?.ad_type, 16) || "html";
+        const placement = cleanText(body?.placement, 32) || "home";
         const html = typeof body?.html_code === "string" ? body.html_code.trim() : "";
+        const mediaUrl = cleanText(body?.media_url, 2000);
+        const targetUrl = cleanText(body?.target_url, 2000);
+        const targetAppId = cleanText(body?.target_app_id, 64);
+        const startsAt = cleanText(body?.starts_at, 40) || null;
+        const endsAt = cleanText(body?.ends_at, 40) || null;
+        const priority = Math.max(-1000, Math.min(1000, Number.parseInt(body?.priority, 10) || 0));
         const enabled = body?.enabled === true ? 1 : 0;
-        if (title.length < 2 || html.length < 20 || html.length > 60000) return json({ error: "invalid_fields", message: "اكتب عنواناً والصق كود HTML بين 20 و60000 حرف." }, 400);
+        const allowedTypes = ["video","image","banner","app","html"];
+        const allowedPlacements = ["home","games","apps","app_details","between_items","top","bottom"];
+        const secureUrl = value => !value || /^https:\/\//i.test(value);
+        const hasCreative = adType === "html" ? html.length >= 20 && html.length <= 60000 :
+          adType === "app" ? !!targetAppId || !!targetUrl : !!mediaUrl;
+        if (title.length < 2 || !allowedTypes.includes(adType) || !allowedPlacements.includes(placement) ||
+            !hasCreative || !secureUrl(mediaUrl) || !secureUrl(targetUrl) ||
+            (targetAppId && !/^[0-9a-f-]{36}$/i.test(targetAppId)) ||
+            (startsAt && endsAt && startsAt >= endsAt)) {
+          return json({ error: "invalid_fields", message: "تحقق من نوع الإعلان ومكانه والمحتوى وروابط HTTPS وفترة العرض." }, 400);
+        }
         try {
-          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled) VALUES (?,?,?, ?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,enabled).run();
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled})).run();
+          await env.DB.prepare(
+            "INSERT INTO ads (id,title,description,html_code,enabled,ad_type,placement,media_url,target_url,target_app_id,priority,starts_at,ends_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled,ad_type=excluded.ad_type,placement=excluded.placement,media_url=excluded.media_url,target_url=excluded.target_url,target_app_id=excluded.target_app_id,priority=excluded.priority,starts_at=excluded.starts_at,ends_at=excluded.ends_at"
+          ).bind(id,title,description,html || null,enabled,adType,placement,mediaUrl || null,targetUrl || null,targetAppId || null,priority,startsAt,endsAt).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled,adType,placement,priority})).run();
           return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);
-        } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
+        } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0012." }, 500); }
       }
       const managedAdPrefix = "/api/owner/ads/manage/";
       const managedAdId = url.pathname.startsWith(managedAdPrefix) ? url.pathname.slice(managedAdPrefix.length) : "";
