@@ -80,6 +80,8 @@ async function authRoute(request, env, url) {
         "SELECT u.uid,u.display_name,u.role,u.status FROM auth_sessions s JOIN users u ON u.uid=s.uid WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND u.status='active' LIMIT 1"
       ).bind(tokenHash).first();
       if (!user) return json({ user: null }, 200, { "cache-control": "no-store" });
+      // Authenticated presence heartbeat, refreshed whenever the app checks its session.
+      try { await env.DB.prepare("INSERT INTO user_presence (uid,last_seen_at) VALUES (?,CURRENT_TIMESTAMP) ON CONFLICT(uid) DO UPDATE SET last_seen_at=CURRENT_TIMESTAMP").bind(user.uid).run(); } catch {}
       // Sliding 90-day session: renew only after validating the existing session.
       await env.DB.prepare("UPDATE auth_sessions SET expires_at=datetime('now', '+90 days') WHERE token_hash=?")
         .bind(tokenHash).run();
@@ -210,7 +212,8 @@ async function authRoute(request, env, url) {
       uid = crypto.randomUUID();
       const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
       const hash = await passwordHash(password, salt);
-      const requestedRole = body?.account_type === "developer" ? "developer" : "user";
+      // Public registration always creates a regular user. Developer access is owner-approved only.
+      const requestedRole = "user";
       await env.DB.prepare("INSERT INTO users (uid,display_name,role,status) VALUES (?,?,?,'active')").bind(uid, displayName, requestedRole).run();
       try {
         await env.DB.prepare("INSERT INTO auth_accounts (uid,email,password_hash,salt) VALUES (?,?,?,?)").bind(uid, email, hash, salt).run();
@@ -805,6 +808,7 @@ async function uploadDeveloperApp(request, env) {
   }
 
   const name = cleanText(form.get("name"), 80);
+  const paymentReference = cleanText(form.get("payment_reference"), 120);
   const description = cleanText(form.get("description"), 1000);
   const category = cleanText(form.get("category"), 40) || "أخرى";
   const version = cleanText(form.get("version"), 40);
@@ -830,14 +834,28 @@ async function uploadDeveloperApp(request, env) {
 
   const id = crypto.randomUUID();
   const objectKey = `apps/${id}.apk`;
+  const fee = await env.DB.prepare("SELECT amount_minor,currency FROM commission_settings WHERE fee_key='app_submission'").first();
+  const amountMinor = Math.max(0, Number(fee?.amount_minor || 0));
+  let paymentId = null;
+  if (amountMinor > 0 && paymentReference.length < 4) {
+    return json({ error: "payment_reference_required", message: "يجب دفع رسم رفع التطبيق عبر شام كاش وإدخال رقم العملية قبل إرسال التطبيق." }, 400);
+  }
   try {
     await storage.put(objectKey, bytes, {
       httpMetadata: { contentType: "application/vnd.android.package-archive" },
       customMetadata: { appId: id, developerUid: uid }
     });
-    await env.DB.prepare(
-      "INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,status) VALUES (?,?,?,?,?,?,?,?, 'pending_review')"
-    ).bind(id, uid, name, description, category, version, packageName, objectKey).run();
+    const appInsert = env.DB.prepare(
+      "INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,status) VALUES (?,?,?,?,?,?,?,?,?)"
+    ).bind(id, uid, name, description, category, version, packageName, objectKey, amountMinor > 0 ? "draft" : "pending_review");
+    if (amountMinor > 0) {
+      paymentId = crypto.randomUUID();
+      const paymentInsert = env.DB.prepare("INSERT INTO payment_requests (id,payer_uid,purpose,target_id,amount_minor,currency,provider,provider_reference,status) VALUES (?,?,'app_submission',?,?,?,'sham_cash',?,'pending')")
+        .bind(paymentId,uid,id,amountMinor,fee?.currency||"SYP",paymentReference);
+      await env.DB.batch([appInsert,paymentInsert]);
+    } else {
+      await appInsert.run();
+    }
   } catch {
     try { await storage.delete(objectKey); } catch {}
     return json({ error: "upload_failed", message: "ما قدرنا نحفظ التطبيق. جرّب مرة ثانية لاحقاً." }, 500);
@@ -845,8 +863,9 @@ async function uploadDeveloperApp(request, env) {
 
   return json({
     ok: true,
-    app: { id, name, status: "pending_review" },
-    message: "وصل التطبيق للمراجعة. لن يظهر للتحميل قبل موافقة الإدارة."
+    app: { id, name, status: amountMinor > 0 ? "awaiting_payment" : "pending_review" },
+    payment: paymentId ? { id: paymentId, amount_minor: amountMinor, currency: fee?.currency || "SYP", status: "pending" } : null,
+    message: amountMinor > 0 ? "تم استلام التطبيق وإثبات الدفع المبدئي. سيظهر للمراجعة بعد تأكيد المالك لتحويل شام كاش." : "وصل التطبيق للمراجعة. لن يظهر للتحميل قبل موافقة الإدارة."
   }, 201);
 }
 
@@ -1378,6 +1397,62 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/developer/app-fee" && request.method === "GET") {
+      if (!env.DB) return json({ fee: { amount_minor: 0, currency: "SYP" } });
+      try {
+        const fee = await env.DB.prepare("SELECT amount_minor,currency FROM commission_settings WHERE fee_key='app_submission'").first();
+        return json({ fee: fee || { amount_minor: 0, currency: "SYP" } }, 200, { "cache-control": "no-store" });
+      } catch { return json({ error: "fee_unavailable", message: "تعذر تحميل رسم رفع التطبيق." }, 503); }
+    }
+
+    // A regular signed-in user may request developer access for free.
+    if (url.pathname === "/api/developer/request" && (request.method === "GET" || request.method === "POST")) {
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً." }, 401);
+      if (request.method === "GET") {
+        try {
+          const row = await env.DB.prepare("SELECT id,status,note,created_at,review_note,reviewed_at FROM developer_requests WHERE uid=? LIMIT 1").bind(user.uid).first();
+          return json({ request: row || null, role: user.role });
+        } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0009 أولاً." }, 503); }
+      }
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      if (user.role === "developer") return json({ error: "already_developer", message: "حساب المطور مفعّل بالفعل." }, 409);
+      if (user.role !== "user") return json({ error: "not_allowed" }, 403);
+      let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const note = cleanText(body?.note, 1000);
+      try {
+        const existing = await env.DB.prepare("SELECT id,status FROM developer_requests WHERE uid=? LIMIT 1").bind(user.uid).first();
+        if (existing?.status === "pending") return json({ error: "request_pending", message: "طلبك قيد المراجعة بالفعل." }, 409);
+        const id = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO developer_requests (id,uid,note,status) VALUES (?,?,?,'pending') ON CONFLICT(uid) DO UPDATE SET id=excluded.id,note=excluded.note,status='pending',created_at=CURRENT_TIMESTAMP,reviewed_by=NULL,reviewed_at=NULL,review_note=NULL").bind(id,user.uid,note).run();
+        return json({ ok: true, message: "تم إرسال طلب حساب المطور مجاناً. لا توجد رسوم لإنشاء الحساب.", status: "pending" }, 201);
+      } catch { return json({ error: "request_failed", message: "تعذر حفظ طلب المطور. تأكد من تطبيق تحديث قاعدة البيانات 0009." }, 503); }
+    }
+
+    if (url.pathname === "/api/account/admin-messages" && (request.method === "GET" || request.method === "POST")) {
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لمراسلة الإدارة." }, 401);
+      if (request.method === "GET") {
+        try {
+          // A broadcast is read separately by each recipient; never mark it globally read.
+          await env.DB.prepare("INSERT OR IGNORE INTO user_message_reads (message_id,uid) SELECT id,? FROM user_admin_messages WHERE audience='broadcast' OR (uid=? AND sender_role='owner')").bind(user.uid,user.uid).run();
+          await env.DB.prepare("UPDATE user_admin_messages SET read_at=CURRENT_TIMESTAMP WHERE uid=? AND audience='private' AND sender_role='owner' AND read_at IS NULL").bind(user.uid).run();
+          const { results } = await env.DB.prepare("SELECT m.id,m.sender_role,m.body,m.audience,m.read_at,m.created_at,EXISTS(SELECT 1 FROM user_message_reads r WHERE r.message_id=m.id AND r.uid=?) AS read_by_user FROM user_admin_messages m WHERE m.audience='broadcast' OR m.uid=? ORDER BY m.created_at DESC LIMIT 100").bind(user.uid,user.uid).all();
+          return json({ messages: results || [] }, 200, { "cache-control": "no-store" });
+        } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0009 أولاً." }, 503); }
+      }
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const message = cleanText(body?.message, 3000);
+      if (message.length < 2) return json({ error: "invalid_message", message: "اكتب رسالتك أولاً." }, 400);
+      try {
+        await env.DB.prepare("INSERT INTO user_admin_messages (id,uid,sender_uid,sender_role,body,audience) VALUES (?,?,?,'user',?,'private')").bind(crypto.randomUUID(),user.uid,user.uid,message).run();
+        return json({ ok: true, message: "تم إرسال رسالتك إلى الإدارة." }, 201);
+      } catch { return json({ error: "message_failed", message: "تعذر إرسال الرسالة." }, 503); }
+    }
+
     if (url.pathname === "/api/developer/apps" && request.method === "POST") {
       return uploadDeveloperApp(request, env);
     }
@@ -1505,6 +1580,88 @@ export default {
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
 
+      if (url.pathname === "/api/owner/developer-requests" && request.method === "GET") {
+        try {
+          const status = cleanText(url.searchParams.get("status"),16) || "pending";
+          if (!["all","pending","approved","rejected"].includes(status)) return json({error:"invalid_status"},400);
+          const {results}=await env.DB.prepare("SELECT r.id,r.uid,r.note,r.status,r.created_at,u.display_name,a.email FROM developer_requests r JOIN users u ON u.uid=r.uid LEFT JOIN auth_accounts a ON a.uid=u.uid WHERE (?='all' OR r.status=?) ORDER BY r.created_at DESC LIMIT 200").bind(status,status).all();
+          return json({requests:results||[]});
+        } catch { return json({error:"database_error",message:"طبّق تحديث قاعدة البيانات 0009."},503); }
+      }
+      const developerRequestReview=url.pathname.match(/^\/api\/owner\/developer-requests\/([0-9a-f-]{36})\/review$/i);
+      if (developerRequestReview && request.method === "POST") {
+        let body; try { body=await request.json(); } catch { return json({error:"invalid_json"},400); }
+        const status=body?.status, note=cleanText(body?.note,500);
+        if (!["approved","rejected"].includes(status)) return json({error:"invalid_status"},400);
+        try {
+          const row=await env.DB.prepare("SELECT uid FROM developer_requests WHERE id=? AND status='pending'").bind(developerRequestReview[1]).first();
+          if(!row) return json({error:"not_pending",message:"الطلب غير موجود أو تمت مراجعته."},404);
+          await env.DB.prepare("UPDATE developer_requests SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,review_note=? WHERE id=? AND status='pending'").bind(status,uid,note,developerRequestReview[1]).run();
+          if(status==="approved") await env.DB.prepare("UPDATE users SET role='developer' WHERE uid=? AND role='user'").bind(row.uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"developer_request_"+status,"developer_request",developerRequestReview[1],JSON.stringify({uid:row.uid,note})).run();
+          return json({ok:true,message:status==="approved"?"تم تفعيل حساب المطور مجاناً.":"تم رفض طلب حساب المطور."});
+        } catch { return json({error:"developer_review_failed",message:"تعذرت مراجعة طلب المطور."},503); }
+      }
+
+      if (url.pathname === "/api/owner/app-submission-fee" && (request.method === "GET" || request.method === "POST")) {
+        try {
+          if(request.method==="GET"){
+            const fee=await env.DB.prepare("SELECT amount_minor,currency FROM commission_settings WHERE fee_key='app_submission'").first();
+            return json({fee:fee||{amount_minor:0,currency:"SYP"}});
+          }
+          let body; try { body=await request.json(); } catch { return json({error:"invalid_json"},400); }
+          const amount=Number(body?.amount_minor);
+          if(!Number.isSafeInteger(amount)||amount<0||amount>100000000) return json({error:"invalid_amount",message:"أدخل رسماً صحيحاً."},400);
+          await env.DB.prepare("INSERT INTO commission_settings (fee_key,amount_minor,currency,updated_by,updated_at) VALUES ('app_submission',?,'SYP',?,CURRENT_TIMESTAMP) ON CONFLICT(fee_key) DO UPDATE SET amount_minor=excluded.amount_minor,currency='SYP',updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(amount,uid).run();
+          return json({ok:true,amount_minor:amount,message:"تم حفظ رسم رفع التطبيق."});
+        } catch { return json({error:"fee_settings_failed",message:"تعذر حفظ رسم رفع التطبيق."},503); }
+      }
+
+      if (url.pathname === "/api/owner/app-submission-payments" && request.method === "GET") {
+        try {
+          const {results}=await env.DB.prepare("SELECT p.id,p.payer_uid,p.target_id,p.amount_minor,p.currency,p.provider_reference,p.status,p.submitted_at,u.display_name,a.name AS app_name,a.package_name FROM payment_requests p JOIN users u ON u.uid=p.payer_uid LEFT JOIN apps a ON a.id=p.target_id WHERE p.purpose='app_submission' ORDER BY p.submitted_at DESC LIMIT 200").all();
+          return json({payments:results||[]});
+        } catch { return json({error:"payment_list_failed",message:"تعذر تحميل دفعات رفع التطبيقات."},503); }
+      }
+      const paymentReview=url.pathname.match(/^\/api\/owner\/app-submission-payments\/([0-9a-f-]{36})\/review$/i);
+      if(paymentReview&&request.method==="POST"){
+        let body;try{body=await request.json()}catch{return json({error:"invalid_json"},400)}
+        const status=body?.status,note=cleanText(body?.note,500);
+        if(!["verified","rejected"].includes(status))return json({error:"invalid_status"},400);
+        try{
+          const payment=await env.DB.prepare("SELECT id,target_id,payer_uid,status FROM payment_requests WHERE id=? AND purpose='app_submission'").bind(paymentReview[1]).first();
+          if(!payment||payment.status!=="pending")return json({error:"not_pending",message:"طلب الدفع غير موجود أو تمت مراجعته."},404);
+          await env.DB.prepare("UPDATE payment_requests SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,review_note=? WHERE id=? AND status='pending'").bind(status,uid,note,payment.id).run();
+          if(payment.target_id) await env.DB.prepare("UPDATE apps SET status=? WHERE id=? AND developer_uid=? AND status='draft'").bind(status==="verified"?"pending_review":"rejected",payment.target_id,payment.payer_uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"app_payment_"+status,"payment",payment.id,JSON.stringify({target_id:payment.target_id})).run();
+          return json({ok:true,message:status==="verified"?"تم تأكيد الدفع وإرسال التطبيق إلى قائمة مراجعة النشر.":"تم رفض إثبات الدفع ورفض طلب رفع التطبيق."});
+        }catch{return json({error:"payment_review_failed"},503)}
+      }
+
+      if (url.pathname === "/api/owner/user-messages" && request.method === "GET") {
+        try {
+          // Private user-to-owner messages have one recipient; broadcasts do not.
+          await env.DB.prepare("UPDATE user_admin_messages SET read_at=CURRENT_TIMESTAMP WHERE sender_role='user' AND audience='private' AND read_at IS NULL").run();
+          const {results}=await env.DB.prepare("SELECT m.id,m.uid,m.sender_role,m.body,m.audience,m.read_at,m.created_at,u.display_name,a.email,(SELECT COUNT(*) FROM user_message_reads r WHERE r.message_id=m.id) AS read_count FROM user_admin_messages m LEFT JOIN users u ON u.uid=m.uid LEFT JOIN auth_accounts a ON a.uid=m.uid ORDER BY m.created_at DESC LIMIT 300").all();
+          return json({messages:results||[]});
+        }catch{return json({error:"message_list_failed"},503)}
+      }
+      if (url.pathname === "/api/owner/user-messages" && request.method === "POST") {
+        let body;try{body=await request.json()}catch{return json({error:"invalid_json"},400)}
+        const message=cleanText(body?.message,3000),target=cleanText(body?.uid,64),broadcast=body?.audience==="broadcast";
+        if(message.length<2||(!broadcast&&!target))return json({error:"invalid_message",message:"أدخل الرسالة وحدد المستخدم أو اختر رسالة عامة."},400);
+        try{
+          if(broadcast){
+            await env.DB.prepare("INSERT INTO user_admin_messages (id,uid,sender_uid,sender_role,body,audience) VALUES (?,NULL,?,'owner',?,'broadcast')").bind(crypto.randomUUID(),uid,message).run();
+          }else{
+            const exists=await env.DB.prepare("SELECT uid FROM users WHERE uid=? AND status='active'").bind(target).first();
+            if(!exists)return json({error:"user_not_found"},404);
+            await env.DB.prepare("INSERT INTO user_admin_messages (id,uid,sender_uid,sender_role,body,audience) VALUES (?,?,?,'owner',?,'private')").bind(crypto.randomUUID(),target,uid,message).run();
+          }
+          return json({ok:true,message:broadcast?"تم إرسال الرسالة العامة لجميع المستخدمين.":"تم إرسال الرسالة الخاصة للمستخدم."},201);
+        }catch{return json({error:"message_send_failed"},503)}
+      }
+
       if (url.pathname === "/api/owner/automation" && request.method === "GET") {
         try {
           await ensureAutomationTables(env);
@@ -1603,13 +1760,17 @@ export default {
           try { return Number((await env.DB.prepare(sql).first())?.total || 0); }
           catch { return null; }
         };
-        const [apps, pending, ads, users, updates] = await Promise.all([
+        const [apps, pending, ads, users, updates, developerRequests, appPayments] = await Promise.all([
           count("SELECT COUNT(*) AS total FROM apps"),
           count("SELECT COUNT(*) AS total FROM apps WHERE status='pending_review'"),
           count("SELECT COUNT(*) AS total FROM ad_inquiries WHERE status='pending'"),
           count("SELECT COUNT(*) AS total FROM users"),
-          count("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'")
+          count("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'"),
+          count("SELECT COUNT(*) AS total FROM developer_requests WHERE status='pending'"),
+          count("SELECT COUNT(*) AS total FROM payment_requests WHERE purpose='app_submission' AND status='pending'")
         ]);
+        let onlineUsers = 0;
+        try { onlineUsers = Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM user_presence WHERE last_seen_at>=datetime('now','-2 minutes')").first())?.total || 0); } catch {}
         let visitors = { total_visits: 0, today_visitors: 0, week_visitors: 0, unique_visitors: 0, active_now: 0, tracking_ready: false };
         try {
           const [totals, today, week, unique, active] = await Promise.all([
@@ -1626,7 +1787,9 @@ export default {
         if (ads === null) warnings.push("ad_inquiries");
         if (users === null) warnings.push("users");
         if (updates === null) warnings.push("app_updates");
-        return json({ stats: { apps:apps||0, pending_apps:pending||0, pending_updates:updates||0, pending_ads:ads||0, users:users||0, ...visitors }, warnings });
+        if (developerRequests === null) warnings.push("developer_requests");
+        if (appPayments === null) warnings.push("payment_requests");
+        return json({ stats: { apps:apps||0, pending_apps:pending||0, pending_updates:updates||0, pending_ads:ads||0, pending_developer_requests:developerRequests||0, pending_app_payments:appPayments||0, users:users||0, online_users:onlineUsers, ...visitors }, warnings });
       }
 
       if (url.pathname === "/api/owner/apps/2113-catalog" && request.method === "GET") {
