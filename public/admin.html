@@ -242,5 +242,6 @@ $("#owner-ad-form").addEventListener("submit",async e=>{e.preventDefault();const
 $("#my-ads-list").addEventListener("click",async e=>{const edit=e.target.closest("[data-my-ad-edit]"),del=e.target.closest("[data-my-ad-delete]"),toggle=e.target.closest("[data-my-ad-toggle]");try{if(edit){const d=await api("/api/owner/ads/manage");const a=(d.ads||[]).find(x=>x.id===edit.dataset.myAdEdit);if(!a)return;const f=$("#owner-ad-form");f.hidden=false;f.elements.id.value=a.id;f.elements.title.value=a.title;f.elements.html_code.value=a.html_code;f.elements.enabled.checked=!!a.enabled;return}if(del){if(!confirm("حذف الإعلان نهائياً؟"))return;await api("/api/owner/ads/manage/"+del.dataset.myAdDelete,{method:"DELETE"})}if(toggle){const d=await api("/api/owner/ads/manage");const a=(d.ads||[]).find(x=>x.id===toggle.dataset.myAdToggle);if(!a)return;await api("/api/owner/ads/manage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:a.id,title:a.title,html_code:a.html_code,enabled:toggle.dataset.enabled==="1"})})}await loadMyAds();await loadOverview()}catch(err){msg(err.message)}});
 
 checkSession();
+setInterval(()=>{if(!tools.hidden)loadOverview();},30000);
 </script>
 </body></html>
