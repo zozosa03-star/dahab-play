@@ -35,11 +35,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class NativePrayerActivity extends Activity {
-    private static final int GOLD = 0xFFDAB14E;
-    private static final int BG = 0xFF11100E;
-    private static final int PANEL = 0xFF1F1C17;
-    private static final int TEXT = 0xFFF7F2E5;
-    private static final int MUTED = 0xFFAEA48F;
+    private int GOLD, BG, PANEL, TEXT, MUTED;
+    private static final int PRIMARY_TEXT = 0xFF201B11;
+    private boolean isDarkMode = true;
     private static final int REQUEST_AUDIO = 8110;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private LinearLayout content;
@@ -53,13 +51,33 @@ public class NativePrayerActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        isDarkMode = getSharedPreferences("dahab_native", MODE_PRIVATE).getBoolean("dark_mode", true);
+        applyPalette();
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         buildUi();
         loadSaved();
     }
 
+    private void applyPalette() {
+        if (isDarkMode) {
+            GOLD = 0xFFDAB14E;
+            BG = 0xFF11100E;
+            PANEL = 0xFF1F1C17;
+            TEXT = 0xFFF7F2E5;
+            MUTED = 0xFFAEA48F;
+        } else {
+            GOLD = 0xFF9D6F18;
+            BG = 0xFFF7F5EF;
+            PANEL = 0xFFFFFFFF;
+            TEXT = 0xFF27231C;
+            MUTED = 0xFF6F6758;
+        }
+    }
+
     private void buildUi() {
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
         ScrollView scroll = new ScrollView(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -271,7 +289,7 @@ public class NativePrayerActivity extends Activity {
     private void styleCheck(CheckBox c) { c.setTextColor(TEXT); c.setButtonTintList(android.content.res.ColorStateList.valueOf(0xFFDAB14E)); }
     private EditText field(String hint) { EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setTextColor(TEXT);e.setHintTextColor(MUTED);e.setPadding(dp(12),0,dp(12),0);e.setBackgroundColor(PANEL);return e; }
     private TextView text(String value,int size,int color,boolean bold) { TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,1);return t; }
-    private Button button(String value,boolean primary,View.OnClickListener click) { Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextColor(primary?BG:TEXT);b.setBackgroundColor(primary?GOLD:PANEL);b.setOnClickListener(click);return b; }
+    private Button button(String value,boolean primary,View.OnClickListener click) { Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextColor(primary?PRIMARY_TEXT:TEXT);b.setBackgroundColor(primary?GOLD:PANEL);b.setOnClickListener(click);return b; }
     private LinearLayout.LayoutParams space() { LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(10),0,dp(5));return p; }
     private LinearLayout.LayoutParams spaceSmall() { LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(2));return p; }
     private int dp(int v) { return (int)(v*getResources().getDisplayMetrics().density+0.5f); }
