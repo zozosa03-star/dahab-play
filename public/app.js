@@ -1315,6 +1315,34 @@ document.querySelector("#advertise-payment-form")?.addEventListener("submit",asy
     status.textContent=data.message;form.elements.provider_reference.disabled=true;button.hidden=true;
   }catch(error){status.textContent=error.message;button.disabled=false}
 });
+async function loadAdvertiserPaymentHistory(){
+  const box=document.querySelector("#advertise-payment-history-list");
+  if(!box)return;
+  box.textContent="جارٍ تحميل سجل المدفوعات...";
+  try{
+    const response=await fetch("/api/payments/sham-cash/requests",{credentials:"same-origin",cache:"no-store"});
+    const data=await response.json();
+    if(response.status===401){box.textContent="سجّل الدخول أولاً لعرض سجل مدفوعاتك.";return;}
+    if(!response.ok)throw new Error(data.message||"تعذر تحميل سجل المدفوعات.");
+    const requests=Array.isArray(data.requests)?data.requests:[];
+    box.replaceChildren();
+    if(!requests.length){box.textContent="لا توجد طلبات دفع سابقة.";return;}
+    for(const item of requests){
+      const card=document.createElement("article");card.className="item";
+      const title=document.createElement("strong");title.textContent=item.purpose==="ad_campaign"?"طلب إعلان":"رفع تطبيق";
+      const meta=document.createElement("p");meta.className="note";
+      const statusLabels={pending:"بانتظار تحقق الإدارة",verified:"تم تأكيد الدفع",rejected:"مرفوض"};
+      meta.textContent="المبلغ: "+String(item.amount_minor??"—")+" "+String(item.currency||"SYP")+" · الحالة: "+(statusLabels[item.status]||String(item.status||"غير معروف"))+" · رقم الحوالة: "+String(item.provider_reference||"—")+" · التاريخ: "+String(item.submitted_at||"—");
+      card.append(title,meta);
+      if(item.review_note){const note=document.createElement("p");note.className="note";note.textContent="ملاحظة الإدارة: "+String(item.review_note);card.append(note);}
+      box.append(card);
+    }
+  }catch(error){box.textContent=error.message||"تعذر تحميل سجل المدفوعات.";}
+}
+document.querySelector("#advertise-payment-history-refresh")?.addEventListener("click",loadAdvertiserPaymentHistory);
+document.querySelector("#advertise-open")?.addEventListener("click",loadAdvertiserPaymentHistory);
+document.querySelector("#advertise-open-bottom")?.addEventListener("click",loadAdvertiserPaymentHistory);
+
 advertiseForm?.addEventListener("submit", async event => {
   event.preventDefault();
   const file = advertiseFile?.files?.[0];
