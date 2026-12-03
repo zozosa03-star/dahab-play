@@ -69,6 +69,7 @@ public class NativeStoreActivity extends Activity {
     private String adminUpdateStatus = "pending_review";
     private static final int REQUEST_UPDATE_APK = 7001;
     private String pendingUpdateAppId = "";
+    private String pendingOpenAppId = "";
     private String pendingUpdateVersion = "";
     private LinearLayout root;
     private LinearLayout body;
@@ -90,6 +91,7 @@ public class NativeStoreActivity extends Activity {
         applyPalette();
         updateSystemBars();
         sessionCookie = getSharedPreferences("dahab_native", MODE_PRIVATE).getString("session", "");
+        pendingOpenAppId = getIntent().getStringExtra("open_app_id");
         buildShell();
         checkSession();
     }
@@ -234,6 +236,17 @@ public class NativeStoreActivity extends Activity {
                 request("GET", "/api/apps", null, (apps, appError) -> {
                     setBusy(false);
                     if (appError == null) cachedApps = apps.optJSONArray("apps") == null ? new JSONArray() : apps.optJSONArray("apps");
+                    if (appError == null && pendingOpenAppId != null && !pendingOpenAppId.isEmpty()) {
+                        String requestedId = pendingOpenAppId;
+                        pendingOpenAppId = "";
+                        for (int i = 0; i < cachedApps.length(); i++) {
+                            JSONObject candidate = cachedApps.optJSONObject(i);
+                            if (candidate != null && requestedId.equals(candidate.optString("id", ""))) {
+                                showAppDetails(candidate);
+                                return;
+                            }
+                        }
+                    }
                     renderHome();
                 });
                 return;
