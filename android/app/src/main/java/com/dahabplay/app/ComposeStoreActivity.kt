@@ -70,6 +70,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadOwnerPendingUpdates = { fetchOwnerPendingUpdates() },
                     onReviewOwnerUpdate = { id, approve -> reviewOwnerUpdate(id, approve) },
                     loadOwnerMessages = { fetchOwnerMessages() },
+                    loadOwnerUsers = { fetchOwnerUsers() },
+                    onSetOwnerUserStatus = { uid, active -> setOwnerUserStatus(uid, active) },
                     loadAccountMessages = { fetchAccountMessages() },
                     loadDeveloperApps = { fetchDeveloperApps() },
                     onUploadDeveloperPackage = { uri, name, description, category, version, packageName, updateId -> uploadDeveloperPackage(uri, name, description, category, version, packageName, updateId) },
@@ -201,6 +203,21 @@ class ComposeStoreActivity : ComponentActivity() {
             if (status >= 400) result.optString("message", "فشل رفع التطبيق.") else result.optString("message", "تم إرسال التطبيق للمراجعة.")
         } catch (e: Exception) { e.message ?: "تعذر رفع ملف APK." }
     }
+
+    private suspend fun fetchOwnerUsers(): List<OwnerUser> = try {
+        val array = apiRequest("api/owner/users").optJSONArray("users") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val u = array.optJSONObject(i) ?: continue
+                add(OwnerUser(u.optString("uid"), u.optString("display_name"), u.optString("email"), u.optString("role"), u.optString("status")))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun setOwnerUserStatus(uid: String, active: Boolean): String? = try {
+        apiRequest("api/owner/users/" + uid + "/status", "POST", JSONObject().put("status", if (active) "active" else "suspended"))
+        null
+    } catch (e: Exception) { e.message ?: "تعذر تحديث حالة الحساب." }
 
     private suspend fun fetchOwnerMessages(): List<SupportMessage> = try {
         val array = apiRequest("api/owner/messages?status=all").optJSONArray("messages") ?: JSONArray()
@@ -424,6 +441,7 @@ private data class OwnerPendingApp(val id: String, val name: String, val descrip
 private data class OwnerPendingUpdate(val id: String, val appId: String, val appName: String, val version: String, val currentVersion: String)
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
 private data class DeveloperApp(val id: String, val name: String, val version: String, val status: String)
+private data class OwnerUser(val uid: String, val displayName: String, val email: String, val role: String, val status: String)
 private data class StoreApp(
     val id: String,
     val name: String,
@@ -448,6 +466,8 @@ private fun StoreRoot(
     loadOwnerPendingUpdates: suspend () -> List<OwnerPendingUpdate>,
     onReviewOwnerUpdate: suspend (String, Boolean) -> String?,
     loadOwnerMessages: suspend () -> List<SupportMessage>,
+    loadOwnerUsers: suspend () -> List<OwnerUser>,
+    onSetOwnerUserStatus: suspend (String, Boolean) -> String?,
     loadAccountMessages: suspend () -> List<SupportMessage>,
     loadDeveloperApps: suspend () -> List<DeveloperApp>,
     onUploadDeveloperPackage: suspend (Uri, String, String, String, String, String, String) -> String?,
@@ -482,6 +502,8 @@ private fun StoreRoot(
     var pendingOwnerApps by remember { mutableStateOf<List<OwnerPendingApp>>(emptyList()) }
     var pendingOwnerUpdates by remember { mutableStateOf<List<OwnerPendingUpdate>>(emptyList()) }
     var ownerMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
+    var ownerUsers by remember { mutableStateOf<List<OwnerUser>>(emptyList()) }
+    var ownerUsersError by remember { mutableStateOf<String?>(null) }
     var accountMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var developerApps by remember { mutableStateOf<List<DeveloperApp>>(emptyList()) }
     var developerAppName by remember { mutableStateOf("") }
@@ -520,6 +542,10 @@ private fun StoreRoot(
             sectionText = loadAccountSection("لوحة المالك")
             pendingOwnerApps = loadOwnerPendingApps()
             pendingOwnerUpdates = loadOwnerPendingUpdates()
+            sectionBusy = false
+        } else if (selected == "إدارة المستخدمين" && user?.role == "owner") {
+            sectionBusy = true
+            ownerUsers = loadOwnerUsers()
             sectionBusy = false
         } else if (selected == "رسائل الإدارة" && user?.role == "owner") {
             sectionBusy = true
@@ -564,6 +590,7 @@ private fun StoreRoot(
                     if (user?.role == "owner") {
                         add("لوحة المالك")
                         add("رسائل الإدارة")
+                        add("إدارة المستخدمين")
                         add("إدارة الإعلانات")
                     }
                     if (user != null) add("تسجيل الخروج")
@@ -580,6 +607,7 @@ private fun StoreRoot(
                                     "تسجيل الخروج" -> { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" }
                                     "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "وظائف المطوّر قيد النقل إلى Compose." }
                                     "رسائلي", "رسائل الإدارة" -> { selected = item; messageActionError = null }
+                                    "إدارة المستخدمين" -> { selected = item; ownerUsersError = null }
                                     "إدارة تطبيقاتي" -> { selected = item; developerUploadMessage = null; updateTargetAppId = "" }
                                     "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
                                     else -> selected = item
@@ -659,7 +687,7 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
+                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -782,6 +810,37 @@ private fun StoreRoot(
                                         }
                                     }
                                 }
+                            }
+                        } else if (selected == "إدارة المستخدمين") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("إدارة حسابات المستخدمين والمطوّرين. حساب المالك محمي ولا يمكن إيقافه من هنا.", color = Ink)
+                                ownerUsersError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (ownerUsers.isEmpty()) Text("لا توجد حسابات للعرض.", color = Ink.copy(alpha = .65f))
+                                ownerUsers.forEach { account ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(account.displayName, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(account.email, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            Text("النوع: ${account.role} • الحالة: " + if (account.status == "active") "نشط" else "موقوف", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                            if (account.role != "owner") {
+                                                OutlinedButton(onClick = {
+                                                    scope.launch {
+                                                        sectionBusy = true
+                                                        ownerUsersError = onSetOwnerUserStatus(account.uid, account.status != "active")
+                                                        if (ownerUsersError == null) ownerUsers = loadOwnerUsers()
+                                                        sectionBusy = false
+                                                    }
+                                                }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) {
+                                                    Text(if (account.status == "active") "إيقاف الحساب" else "إعادة تفعيل الحساب")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerUsers = loadOwnerUsers(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الحسابات") }
                             }
                         } else if (selected == "رسائلي" || selected == "رسائل الإدارة") {
                             val isOwnerInbox = selected == "رسائل الإدارة" && user?.role == "owner"
