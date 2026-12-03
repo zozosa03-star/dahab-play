@@ -72,6 +72,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadOwnerMessages = { fetchOwnerMessages() },
                     loadOwnerUsers = { fetchOwnerUsers() },
                     loadOwnerSessions = { fetchOwnerSessions() },
+                    loadOwnerAutomation = { fetchOwnerAutomation() },
+                    onSetOwnerAutomation = { enabled -> setOwnerAutomation(enabled) },
                     onRevokeOtherSessions = { revokeOtherOwnerSessions() },
                     loadOwnerAdRequests = { fetchOwnerAdRequests() },
                     onReviewOwnerAdRequest = { id, approve -> reviewOwnerAdRequest(id, approve) },
@@ -241,6 +243,27 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/owner/ads/" + id + "/review", "POST", JSONObject().put("status", if (approve) "approved" else "rejected"))
         null
     } catch (e: Exception) { e.message ?: "تعذرت مراجعة طلب الإعلان." }
+
+    private suspend fun fetchOwnerAutomation(): OwnerAutomation = try {
+        val root = apiRequest("api/owner/automation")
+        val settings = root.optJSONObject("settings") ?: JSONObject()
+        val metrics = root.optJSONObject("metrics") ?: JSONObject()
+        OwnerAutomation(
+            settings.optInt("enabled") == 1,
+            settings.optInt("batch_size", 5),
+            settings.optString("last_run_at"),
+            settings.optString("last_status"),
+            settings.optString("last_summary"),
+            metrics.optInt("total_runs"),
+            metrics.optInt("imported_total"),
+            metrics.optInt("skipped_total"),
+            metrics.optInt("failed_total")
+        )
+    } catch (_: Exception) { OwnerAutomation(false, 5, "", "", "", 0, 0, 0, 0) }
+
+    private suspend fun setOwnerAutomation(enabled: Boolean): String? = try {
+        apiRequest("api/owner/automation", "POST", JSONObject().put("action", "toggle").put("enabled", enabled)).optString("message", "تم تحديث إعداد السحب التلقائي.")
+    } catch (e: Exception) { e.message ?: "تعذر تحديث إعداد السحب التلقائي." }
 
     private suspend fun fetchOwnerSessions(): List<OwnerSession> = try {
         val array = apiRequest("api/owner/security").optJSONArray("sessions") ?: JSONArray()
@@ -505,6 +528,7 @@ private data class SupportMessage(val id: String, val senderName: String, val se
 private data class DeveloperApp(val id: String, val name: String, val version: String, val status: String)
 private data class OwnerUser(val uid: String, val displayName: String, val email: String, val role: String, val status: String)
 private data class OwnerSession(val id: String, val createdAt: String, val expiresAt: String, val isCurrent: Boolean)
+private data class OwnerAutomation(val enabled: Boolean, val batchSize: Int, val lastRunAt: String, val lastStatus: String, val lastSummary: String, val totalRuns: Int, val imported: Int, val skipped: Int, val failed: Int)
 private data class OwnerAdRequest(val id: String, val advertiser: String, val contact: String, val title: String, val description: String, val targetUrl: String, val adType: String)
 private data class StoreApp(
     val id: String,
@@ -532,6 +556,8 @@ private fun StoreRoot(
     loadOwnerMessages: suspend () -> List<SupportMessage>,
     loadOwnerUsers: suspend () -> List<OwnerUser>,
     loadOwnerSessions: suspend () -> List<OwnerSession>,
+    loadOwnerAutomation: suspend () -> OwnerAutomation,
+    onSetOwnerAutomation: suspend (Boolean) -> String?,
     onRevokeOtherSessions: suspend () -> String?,
     loadOwnerAdRequests: suspend () -> List<OwnerAdRequest>,
     onReviewOwnerAdRequest: suspend (String, Boolean) -> String?,
@@ -573,6 +599,8 @@ private fun StoreRoot(
     var ownerMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var ownerUsers by remember { mutableStateOf<List<OwnerUser>>(emptyList()) }
     var ownerSessions by remember { mutableStateOf<List<OwnerSession>>(emptyList()) }
+    var ownerAutomation by remember { mutableStateOf(OwnerAutomation(false, 5, "", "", "", 0, 0, 0, 0)) }
+    var ownerAutomationMessage by remember { mutableStateOf<String?>(null) }
     var ownerSecurityMessage by remember { mutableStateOf<String?>(null) }
     var ownerAdRequests by remember { mutableStateOf<List<OwnerAdRequest>>(emptyList()) }
     var ownerAdRequestError by remember { mutableStateOf<String?>(null) }
@@ -621,6 +649,11 @@ private fun StoreRoot(
             sectionText = loadAccountSection("لوحة المالك")
             pendingOwnerApps = loadOwnerPendingApps()
             pendingOwnerUpdates = loadOwnerPendingUpdates()
+            sectionBusy = false
+        } else if (selected == "الأتمتة" && user?.role == "owner") {
+            sectionBusy = true
+            ownerAutomation = loadOwnerAutomation()
+            ownerAutomationMessage = null
             sectionBusy = false
         } else if (selected == "الأمان" && user?.role == "owner") {
             sectionBusy = true
@@ -680,6 +713,7 @@ private fun StoreRoot(
                         add("رسائل الإدارة")
                         add("إدارة المستخدمين")
                         add("الأمان")
+                        add("الأتمتة")
                         add("طلبات الإعلانات")
                         add("إدارة الإعلانات")
                     }
@@ -699,6 +733,7 @@ private fun StoreRoot(
                                     "رسائلي", "رسائل الإدارة" -> { selected = item; messageActionError = null }
                                     "إدارة المستخدمين" -> { selected = item; ownerUsersError = null }
                                     "الأمان" -> { selected = item; ownerSecurityMessage = null }
+                                    "الأتمتة" -> { selected = item; ownerAutomationMessage = null }
                                     "طلبات الإعلانات" -> { selected = item; ownerAdRequestError = null }
                                     "إدارة تطبيقاتي" -> { selected = item; developerUploadMessage = null; updateTargetAppId = "" }
                                     "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
@@ -779,7 +814,7 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "طلبات الإعلانات", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
+                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "طلبات الإعلانات", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -902,6 +937,33 @@ private fun StoreRoot(
                                         }
                                     }
                                 }
+                            }
+                        } else if (selected == "الأتمتة") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("السحب التلقائي لكتالوج 2113", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("يعمل وفق إعداد الخادم كل 5 دقائق وبحد أقصى ${ownerAutomation.batchSize} تطبيقات في الدورة، مع تجاوز العناصر الموجودة مسبقاً.", color = Ink.copy(alpha = .75f), fontSize = 12.sp)
+                                ownerAutomationMessage?.let { Text(it, color = Emerald) }
+                                Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(if (ownerAutomation.enabled) "السحب التلقائي مفعّل" else "السحب التلقائي متوقف", color = if (ownerAutomation.enabled) Emerald else Ink, fontWeight = FontWeight.Bold)
+                                        Text("آخر تشغيل: ${ownerAutomation.lastRunAt.ifBlank { "لم يسجل تشغيل بعد" }}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                        if (ownerAutomation.lastSummary.isNotBlank()) Text(ownerAutomation.lastSummary, color = Ink, fontSize = 13.sp)
+                                        Text("إجمالي الدورات: ${ownerAutomation.totalRuns} • تمت إضافتها: ${ownerAutomation.imported} • تم تجاوزها: ${ownerAutomation.skipped} • أخطاء: ${ownerAutomation.failed}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                    }
+                                }
+                                Button(onClick = {
+                                    scope.launch {
+                                        sectionBusy = true
+                                        ownerAutomationMessage = onSetOwnerAutomation(!ownerAutomation.enabled)
+                                        ownerAutomation = loadOwnerAutomation()
+                                        sectionBusy = false
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) {
+                                    Text(if (ownerAutomation.enabled) "إيقاف السحب التلقائي" else "تشغيل السحب التلقائي")
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerAutomation = loadOwnerAutomation(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث بيانات الأتمتة") }
                             }
                         } else if (selected == "الأمان") {
                             if (user?.role != "owner") {
