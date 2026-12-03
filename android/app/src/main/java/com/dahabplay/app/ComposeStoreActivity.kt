@@ -75,6 +75,7 @@ class ComposeStoreActivity : ComponentActivity() {
                     onReviewOwnerAdRequest = { id, approve -> reviewOwnerAdRequest(id, approve) },
                     onSetOwnerUserStatus = { uid, active -> setOwnerUserStatus(uid, active) },
                     loadAccountMessages = { fetchAccountMessages() },
+                    onSubmitSupportMessage = { name, email, kind, subject, message -> submitSupportMessage(name, email, kind, subject, message) },
                     loadDeveloperApps = { fetchDeveloperApps() },
                     onUploadDeveloperPackage = { uri, name, description, category, version, packageName, updateId -> uploadDeveloperPackage(uri, name, description, category, version, packageName, updateId) },
                     onReplyOwnerMessage = { id, reply -> replyOwnerMessage(id, reply) },
@@ -263,6 +264,16 @@ class ComposeStoreActivity : ComponentActivity() {
             }
         }
     } catch (_: Exception) { emptyList() }
+
+    private suspend fun submitSupportMessage(name: String, email: String, kind: String, subject: String, message: String): String? = try {
+        val payload = JSONObject()
+            .put("name", name.trim())
+            .put("email", email.trim())
+            .put("kind", kind)
+            .put("subject", subject.trim())
+            .put("message", message.trim())
+        apiRequest("api/contact/messages", "POST", payload).optString("message", "وصلت رسالتك للإدارة.")
+    } catch (e: Exception) { e.message ?: "تعذر إرسال الرسالة." }
 
     private suspend fun fetchAccountMessages(): List<SupportMessage> = try {
         val array = apiRequest("api/account/messages").optJSONArray("messages") ?: JSONArray()
@@ -507,6 +518,7 @@ private fun StoreRoot(
     onReviewOwnerAdRequest: suspend (String, Boolean) -> String?,
     onSetOwnerUserStatus: suspend (String, Boolean) -> String?,
     loadAccountMessages: suspend () -> List<SupportMessage>,
+    onSubmitSupportMessage: suspend (String, String, String, String, String) -> String?,
     loadDeveloperApps: suspend () -> List<DeveloperApp>,
     onUploadDeveloperPackage: suspend (Uri, String, String, String, String, String, String) -> String?,
     onReplyOwnerMessage: suspend (String, String) -> String?,
@@ -545,6 +557,12 @@ private fun StoreRoot(
     var ownerAdRequestError by remember { mutableStateOf<String?>(null) }
     var ownerUsersError by remember { mutableStateOf<String?>(null) }
     var accountMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
+    var supportName by remember { mutableStateOf("") }
+    var supportEmail by remember { mutableStateOf("") }
+    var supportKind by remember { mutableStateOf("inquiry") }
+    var supportSubject by remember { mutableStateOf("") }
+    var supportBody by remember { mutableStateOf("") }
+    var supportResult by remember { mutableStateOf<String?>(null) }
     var developerApps by remember { mutableStateOf<List<DeveloperApp>>(emptyList()) }
     var developerAppName by remember { mutableStateOf("") }
     var developerDescription by remember { mutableStateOf("") }
@@ -932,6 +950,26 @@ private fun StoreRoot(
                             val messages = if (isOwnerInbox) ownerMessages else accountMessages
                             Text(if (isOwnerInbox) "رسائل المستخدمين الواردة" else "رسائلي مع الإدارة", color = Emerald, fontWeight = FontWeight.Bold)
                             messageActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            if (!isOwnerInbox) {
+                                Text("إرسال رسالة جديدة للإدارة", color = Emerald, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(value = supportName, onValueChange = { supportName = it }, label = { Text("الاسم") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = supportEmail, onValueChange = { supportEmail = it }, label = { Text("البريد الإلكتروني") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = supportKind, onValueChange = { supportKind = it }, label = { Text("النوع: inquiry أو complaint أو app_report أو ad_report أو copyright") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = supportSubject, onValueChange = { supportSubject = it }, label = { Text("عنوان الرسالة") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = supportBody, onValueChange = { supportBody = it }, label = { Text("تفاصيل الرسالة") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                                supportResult?.let { Text(it, color = if (it.startsWith("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                                Button(onClick = {
+                                    scope.launch {
+                                        sectionBusy = true
+                                        supportResult = if (supportName.trim().length < 2 || supportSubject.trim().length < 3 || supportBody.trim().length < 10) "أكمل الاسم والعنوان والتفاصيل (10 أحرف على الأقل)." else onSubmitSupportMessage(supportName, supportEmail, supportKind, supportSubject, supportBody)
+                                        if (supportResult?.startsWith("وصلت") == true) {
+                                            supportSubject = ""; supportBody = ""
+                                            if (user != null) accountMessages = loadAccountMessages()
+                                        }
+                                        sectionBusy = false
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("إرسال إلى الإدارة") }
+                            }
                             if (sectionBusy) CircularProgressIndicator(color = Gold)
                             if (messages.isEmpty()) Text("لا توجد رسائل حالياً.", color = Ink.copy(alpha = .65f))
                             messages.forEach { msg ->
