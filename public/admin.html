@@ -23,7 +23,7 @@
 <div id="stats" class="stats"></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <nav class="tabs" aria-label="أقسام الإدارة">
-<button class="active" data-tab="apps">التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button>
+<button class="active" data-tab="apps">التطبيقات</button><button data-tab="payments">الدفع وشام كاش</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button>
 </nav>
 <section class="view panel" id="view-apps"><div class="topline"><h2>إدارة التطبيقات</h2><select id="app-filter" style="max-width:220px"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المنشورة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option><option value="all">كل التطبيقات</option></select></div><div id="apps-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-upload" hidden>
@@ -47,6 +47,24 @@
 </div><button class="primary" type="submit" id="owner-update-submit">رفع التحديث للمراجعة</button></form>
 </section>
 <section class="view panel" id="view-updates" hidden><div class="topline"><h2>تحديثات التطبيقات</h2><button id="refresh-updates">تحديث القائمة</button></div><div id="updates-list">جارٍ التحميل...</div></section>
+<section class="view panel" id="view-payments" hidden>
+<h2>إعدادات الدفع — شام كاش</h2>
+<p class="note">هذا القسم خاص بحساب المالك فقط. ارفع صورة باركود الاستلام ليظهر للزبائن في صفحة الدفع. لا ترفع صورة غير مؤكدة أو رمزاً نصياً على أنه QR.</p>
+<form id="sham-barcode-form" enctype="multipart/form-data">
+<label class="field">صورة باركود شام كاش (PNG أو JPG أو WebP، حتى 5 ميغابايت)<input type="file" name="barcode" id="sham-barcode-file" accept="image/png,image/jpeg,image/webp" required></label>
+<div class="actions"><button class="primary" type="submit" id="sham-barcode-save">حفظ الباركود</button><button type="button" id="sham-barcode-refresh">تحديث المعاينة</button><button type="button" class="danger" id="sham-barcode-delete">حذف الباركود</button></div>
+</form>
+<p id="sham-barcode-status" class="note" role="status" aria-live="polite">جارٍ التحقق من إعداد الباركود...</p>
+<div id="sham-barcode-preview" class="item" hidden><strong>معاينة باركود الاستلام</strong><img id="sham-barcode-image" alt="باركود شام كاش" style="display:block;max-width:280px;width:100%;height:auto;margin:12px auto;background:#fff;padding:12px;border-radius:12px"></div>
+<hr><h2>رسوم الخدمات</h2><p class="note">تُحفظ القيم بوحدة العملة الصغرى (SYP). لا يتم اعتماد أي حوالة تلقائياً.</p>
+<form id="payment-fees-form"><div class="form-grid">
+<label class="field">رسوم رفع التطبيق<input name="app_submission" type="number" min="0" step="1" required></label>
+<label class="field">رسوم الإعلان<input name="ad_campaign" type="number" min="0" step="1" required></label>
+</div><button class="primary" type="submit">حفظ الرسوم</button></form><p id="payment-fees-status" class="note" role="status"></p>
+<hr><div class="topline"><h2>طلبات الدفع والتحويلات</h2><button type="button" id="refresh-payment-requests">تحديث الطلبات</button></div>
+<label class="field">حالة الطلبات<select id="payment-request-filter"><option value="pending">بانتظار التحقق</option><option value="verified">مؤكدة</option><option value="rejected">مرفوضة</option><option value="all">الكل</option></select></label>
+<div id="payment-requests-list">جارٍ تحميل طلبات الدفع...</div>
+</section>
 <section class="view panel" id="view-ads" hidden><h2>طلبات الإعلانات</h2><div id="ads-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-my-ads" hidden><div class="topline"><h2>إعلاناتي</h2><button id="new-owner-ad" type="button">إنشاء إعلان جديد</button></div><p class="note">الصق كود HTML للإعلان. يُعرض داخل البنر بعد تنقية العناصر والروابط المسموح بها؛ لا تضع كلمات مرور أو مفاتيح سرية داخل الكود. الحد الأقصى 60,000 حرف.</p><form id="owner-ad-form" hidden><input type="hidden" name="id"><label class="field">عنوان الإعلان<input name="title" required minlength="2" maxlength="120"></label><label class="field">كود HTML<textarea name="html_code" required minlength="20" maxlength="60000" rows="12" spellcheck="false" placeholder="الصق كود HTML هنا"></textarea></label><label class="field">رابط فيديو MP4 (HTTPS)<input name="video_url" type="url" inputmode="url" placeholder="https://example.com/ad.mp4"></label><div class="actions"><button id="insert-video-ad" type="button">إضافة الفيديو إلى الإعلان</button></div><label class="field"><input name="enabled" type="checkbox" checked> نشر الإعلان فور الحفظ</label><div class="actions"><button class="primary" type="submit">حفظ الإعلان</button><button id="preview-owner-ad" type="button">معاينة</button><button id="cancel-owner-ad" type="button">إلغاء</button></div></form><div id="owner-ad-preview" class="panel" hidden></div><div id="my-ads-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-users" hidden><h2>حسابات المستخدمين والمطورين</h2><div id="users-list">جارٍ التحميل...</div></section>
@@ -162,7 +180,70 @@ async function loadOwnerUpdateTargets(){try{const d=await api("/api/owner/apps?s
 $("#owner-update-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=$("#owner-update-submit"),file=f.elements.apk.files[0];if(!file||file.size>100*1024*1024){msg("اختر APK لا يتجاوز 100 ميغابايت.");return}if(!f.elements.app_id.value){msg("لا يوجد تطبيق منشور لتحديثه.");return}b.disabled=true;msg("جارٍ رفع التحديث...");try{const d=await api("/api/owner/apps/"+encodeURIComponent(f.elements.app_id.value)+"/updates",{method:"POST",body:new FormData(f)});msg(d.message||"تم إرسال التحديث للمراجعة.");f.reset();await loadUpdates();await loadOverview()}catch(err){msg(err.message)}finally{b.disabled=false}});
 async function loadUpdates(){const box=$("#updates-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/updates?status=pending_review");const a=d.updates||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.app_name)+'</strong><div class="meta">الإصدار الحالي: '+esc(x.current_version)+' · الإصدار الجديد: '+esc(x.version)+'<br>معرّف المطوّر: '+esc(x.developer_uid)+' · '+esc(x.created_at)+'</div><div class="actions"><button class="primary" data-kind="update-review" data-id="'+esc(x.id)+'" data-status="approved">اعتماد التحديث</button><button class="danger" data-kind="update-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button></div></article>').join(""):"لا توجد تحديثات بانتظار المراجعة."}catch(e){box.textContent=e.message}}
 $("#refresh-updates").addEventListener("click",loadUpdates);
-async function loadAds(){const box=$("#ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads?status=pending");const a=d.inquiries||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.description)+'</p><div class="meta">النوع: '+esc(({image:"صورة",video:"فيديو",banner_file:"بنر ملف",banner_code:"بنر كود"}[x.ad_type]||"غير محدد"))+'<br>المعلن: '+esc(x.advertiser)+' · التواصل: '+esc(x.contact)+'<br>الرابط: '+esc(x.target_url||"غير محدد")+' · '+esc(x.created_at)+(x.file_name?'<br>الملف: '+esc(x.file_name)+' · '+Math.ceil(Number(x.file_size||0)/1024)+' KB':'')+'</div>'+(x.file_name?'<p><a href="/api/owner/ads/'+encodeURIComponent(x.id)+'/file" target="_blank" rel="noopener">معاينة الملف المرفوع</a></p>':'')+(x.html_code?'<details><summary>عرض كود البنر (للمراجعة)</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left">'+esc(x.html_code)+'</pre></details>':'')+'<div class="actions"><button class="primary" data-kind="ad-review" data-id="'+esc(x.id)+'" data-status="approved">قبول مبدئي</button><button class="danger" data-kind="ad-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button></div></article>').join(""):"لا توجد طلبات إعلانات جديدة."}catch(e){box.textContent=e.message}}
+async function loadShamBarcode(){
+ const status=$("#sham-barcode-status"),preview=$("#sham-barcode-preview"),image=$("#sham-barcode-image");
+ status.textContent="جارٍ تحميل حالة باركود شام كاش...";
+ try{
+  const d=await api("/api/owner/payments/sham-cash/barcode");
+  if(d.configured){image.src=d.image_url+"?v="+Date.now();preview.hidden=false;status.textContent="يوجد باركود محفوظ ويظهر للعرض في مسار الدفع."}
+  else{image.removeAttribute("src");preview.hidden=true;status.textContent="لم يتم رفع باركود بعد. ارفعه من هذه اللوحة فقط."}
+ }catch(e){preview.hidden=true;status.textContent=e.message}
+}
+$("#sham-barcode-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=$("#sham-barcode-save");if(!$("#sham-barcode-file").files.length){msg("اختر صورة الباركود أولاً.");return}
+ button.disabled=true;$("#sham-barcode-status").textContent="جارٍ رفع الصورة والتحقق منها...";
+ try{const d=await api("/api/owner/payments/sham-cash/barcode",{method:"POST",body:new FormData(form)});msg(d.message);form.reset();await loadShamBarcode()}
+ catch(err){$("#sham-barcode-status").textContent=err.message;msg(err.message)}
+ finally{button.disabled=false}
+});
+$("#sham-barcode-refresh").addEventListener("click",loadShamBarcode);
+$("#sham-barcode-delete").addEventListener("click",async()=>{
+ if(!confirm("حذف باركود شام كاش من صفحة الدفع؟"))return;
+ try{const d=await api("/api/owner/payments/sham-cash/barcode",{method:"DELETE"});msg(d.message);await loadShamBarcode()}
+ catch(e){msg(e.message)}
+});
+async function loadPaymentFees(){
+ const status=$("#payment-fees-status"),form=$("#payment-fees-form");
+ try{
+  const d=await api("/api/owner/payments/fees");
+  const fees=Object.fromEntries((d.fees||[]).map(x=>[x.fee_key,x.amount_minor]));
+  form.elements.app_submission.value=fees.app_submission??0;
+  form.elements.ad_campaign.value=fees.ad_campaign??0;
+  status.textContent="تم تحميل الرسوم الحالية.";
+ }catch(e){status.textContent=e.message}
+}
+$("#payment-fees-form").addEventListener("submit",async e=>{
+ e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');b.disabled=true;
+ $("#payment-fees-status").textContent="جارٍ حفظ الرسوم معاً...";
+ try{
+  await api("/api/owner/payments/fees",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({fees:[
+   {fee_key:"app_submission",amount_minor:Number(f.elements.app_submission.value)},
+   {fee_key:"ad_campaign",amount_minor:Number(f.elements.ad_campaign.value)}
+  ]})});
+  $("#payment-fees-status").textContent="تم حفظ الرسوم معاً بنجاح.";
+ }catch(err){$("#payment-fees-status").textContent=err.message}
+ finally{b.disabled=false}
+});
+async function loadPaymentRequests(){
+ const box=$("#payment-requests-list"),filter=$("#payment-request-filter").value;box.textContent="جارٍ تحميل طلبات الدفع...";
+ try{
+  const d=await api("/api/owner/payments/requests?status="+encodeURIComponent(filter)),a=d.requests||[];
+  box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.target_name||"طلب بدون اسم")+'</strong><div class="meta">النوع: '+(x.purpose==="app_submission"?"رفع تطبيق":"إعلان")+' · المبلغ: '+esc(x.amount_minor)+' '+esc(x.currency)+'<br>صاحب الطلب: '+esc(x.display_name||"غير معروف")+' · '+esc(x.email||"")+'<br>رقم حوالة شام كاش: <b>'+esc(x.provider_reference)+'</b><br>الحالة: '+esc(x.status)+' · '+esc(x.submitted_at)+(x.review_note?'<br>ملاحظة: '+esc(x.review_note):"")+'</div>'+(x.status==="pending"?'<div class="actions"><button class="primary" data-payment-review="'+esc(x.id)+'" data-status="verified">تأكيد بعد التحقق</button><button class="danger" data-payment-review="'+esc(x.id)+'" data-status="rejected">رفض الحوالة</button></div>':"")+'</article>').join(""):"لا توجد طلبات دفع في هذه الحالة.";
+ }catch(e){box.textContent=e.message}
+}
+$("#refresh-payment-requests").addEventListener("click",loadPaymentRequests);
+$("#payment-request-filter").addEventListener("change",loadPaymentRequests);
+$("#payment-requests-list").addEventListener("click",async e=>{
+ const b=e.target.closest("[data-payment-review]");if(!b)return;
+ const action=b.dataset.status==="verified"?"تأكيد أن الحوالة وصلت فعلاً؟":"رفض طلب الحوالة؟";
+ if(!confirm(action))return;
+ b.disabled=true;
+ try{
+  const d=await api("/api/owner/payments/requests/"+encodeURIComponent(b.dataset.paymentReview)+"/review",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});
+  msg(d.message);await loadPaymentRequests();
+ }catch(err){msg(err.message);b.disabled=false}
+});
+async function loadAds(){const box=$("#ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads?status=pending");const a=d.inquiries||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.description)+'</p><div class="meta">النوع: '+esc(({image:"صورة",video:"فيديو",banner_file:"بنر ملف",banner_code:"بنر كود"}[x.ad_type]||"غير محدد"))+'<br>المعلن: '+esc(x.advertiser)+' · التواصل: '+esc(x.contact)+'<br>الرابط: '+esc(x.target_url||"غير محدد")+' · '+esc(x.created_at)+(x.file_name?'<br>الملف: '+esc(x.file_name)+' · '+Math.ceil(Number(x.file_size||0)/1024)+' KB':'')+'</div>'+(x.file_name?'<p><a href="/api/owner/ads/'+encodeURIComponent(x.id)+'/file" target="_blank" rel="noopener">معاينة الملف المرفوع</a></p>':'')+(x.html_code?'<details><summary>عرض كود البنر (للمراجعة)</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left">'+esc(x.html_code)+'</pre></details>':'')+'<p class="note">بعد التأكد من الدفع ومراجعة المحتوى، انشر الإعلان ليظهر ضمن دورة الإعلانات.</p><div class="actions"><button class="primary" data-kind="ad-publish" data-id="'+esc(x.id)+'">تأكيد الدفع ونشر الإعلان</button><button class="danger" data-kind="ad-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض الطلب</button></div></article>').join(""):"لا توجد طلبات إعلانات جديدة."}catch(e){box.textContent=e.message}}
 async function loadUsers(){const box=$("#users-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/users");const a=d.users||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.display_name||"بدون اسم")+'</strong><div class="meta">'+esc(x.email||"لا يوجد بريد")+' · الدور: '+esc(x.role)+' · الحالة: '+esc(x.status)+'<br>UID: '+esc(x.uid)+'</div><div class="actions">'+(x.role!=="owner"?(x.status==="active"?'<button class="danger" data-kind="user-status" data-id="'+esc(x.uid)+'" data-status="suspended">إيقاف الحساب</button>':'<button class="primary" data-kind="user-status" data-id="'+esc(x.uid)+'" data-status="active">تفعيل الحساب</button>'):"حساب مالك")+'</div></article>').join(""):"لا يوجد مستخدمون."}catch(e){box.textContent=e.message}}
 async function loadSecurity(){
  const sessionsBox=$("#security-sessions"),eventsBox=$("#security-events");
@@ -220,8 +301,8 @@ $("#automation-run").addEventListener("click",async e=>{
  try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"run"})});msg(d.summary||d.message||"انتهت العملية.");await loadAutomation();await loadOverview();await loadApps()}
  catch(err){msg(err.message);await loadAutomation()}finally{b.disabled=false}
 });
-document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
-tools.addEventListener("click",async e=>{const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");try{const path=b.dataset.kind==="app-review"?"/api/owner/apps/"+b.dataset.id+"/review":b.dataset.kind==="app-status"?"/api/owner/apps/"+b.dataset.id+"/status":b.dataset.kind==="update-review"?"/api/owner/updates/"+b.dataset.id+"/review":b.dataset.kind==="ad-review"?"/api/owner/ads/"+b.dataset.id+"/review":"/api/owner/users/"+b.dataset.id+"/status";const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});msg(d.message||"تم.");await loadOverview();await loadApps();if(b.dataset.kind==="update-review")await loadUpdates();if(b.dataset.kind==="ad-review")await loadAds();if(b.dataset.kind==="user-status")await loadUsers()}catch(err){msg(err.message);b.disabled=false}});
+document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="payments"){await loadShamBarcode();await loadPaymentFees();await loadPaymentRequests();}if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
+tools.addEventListener("click",async e=>{const b=e.target.closest("button[data-kind]");if(!b)return;let durationDays=7;if(b.dataset.kind==="ad-publish"){const raw=prompt("مدة الإعلان بالأيام (من 1 إلى 365):","7");if(raw===null)return;durationDays=Number(raw);if(!Number.isInteger(durationDays)||durationDays<1||durationDays>365){msg("أدخل مدة صحيحة بين يوم و365 يوماً.");return}}b.disabled=true;msg("جارٍ تنفيذ العملية...");try{const publish=b.dataset.kind==="ad-publish";const path=publish?"/api/owner/ads/"+b.dataset.id+"/publish":b.dataset.kind==="app-review"?"/api/owner/apps/"+b.dataset.id+"/review":b.dataset.kind==="app-status"?"/api/owner/apps/"+b.dataset.id+"/status":b.dataset.kind==="update-review"?"/api/owner/updates/"+b.dataset.id+"/review":b.dataset.kind==="ad-review"?"/api/owner/ads/"+b.dataset.id+"/review":"/api/owner/users/"+b.dataset.id+"/status";const payload=publish?{duration_days:durationDays}:{status:b.dataset.status};const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});msg(d.message||"تم.");await loadOverview();await loadApps();if(b.dataset.kind==="update-review")await loadUpdates();if(b.dataset.kind==="ad-review"||publish)await loadAds()}catch(err){msg(err.message);b.disabled=false}});
 
 async function loadMyAds(){const box=$("#my-ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads/manage");const a=d.ads||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><div class="meta">'+(x.enabled?'منشور':'مسودة')+' · '+esc(x.created_at)+'</div><div class="actions"><button data-my-ad-edit="'+esc(x.id)+'">تعديل</button><button data-my-ad-toggle="'+esc(x.id)+'" data-enabled="'+(x.enabled?0:1)+'">'+(x.enabled?'إيقاف':'نشر')+'</button><button class="danger" data-my-ad-delete="'+esc(x.id)+'">حذف</button></div></article>').join(""):"لا توجد إعلانات بعد. أنشئ أول إعلان من الزر أعلاه."}catch(e){box.textContent=e.message}}
 $("#new-owner-ad").addEventListener("click",()=>{const f=$("#owner-ad-form");f.reset();f.elements.id.value="";f.hidden=false;$("#owner-ad-preview").hidden=true});

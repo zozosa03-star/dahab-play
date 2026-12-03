@@ -1305,6 +1305,44 @@ updateAdvertiseCreativeFields();
 document.querySelector("#advertise-open")?.addEventListener("click", () => advertiseDialog?.showModal());
 document.querySelector("#advertise-open-bottom")?.addEventListener("click", () => advertiseDialog?.showModal());
 document.querySelector("#advertise-cancel")?.addEventListener("click", () => advertiseDialog?.close());
+document.querySelector("#advertise-payment-form")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=document.querySelector("#advertise-payment-submit"),status=document.querySelector("#advertise-payment-status");
+  button.disabled=true;status.textContent="جارٍ إرسال رقم الحوالة...";
+  try{
+    const response=await fetch("/api/payments/sham-cash/requests",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({purpose:"ad_campaign",target_id:form.dataset.targetId,provider_reference:form.elements.provider_reference.value.trim()})});
+    const data=await response.json();if(!response.ok)throw new Error(data.message||"تعذر إرسال رقم الحوالة.");
+    status.textContent=data.message;form.elements.provider_reference.disabled=true;button.hidden=true;await loadAdvertiserPaymentHistory();
+  }catch(error){status.textContent=error.message;button.disabled=false}
+});
+async function loadAdvertiserPaymentHistory(){
+  const box=document.querySelector("#advertise-payment-history-list");
+  if(!box)return;
+  box.textContent="جارٍ تحميل سجل المدفوعات...";
+  try{
+    const response=await fetch("/api/payments/sham-cash/requests",{credentials:"same-origin",cache:"no-store"});
+    const data=await response.json();
+    if(response.status===401){box.textContent="سجّل الدخول أولاً لعرض سجل مدفوعاتك.";return;}
+    if(!response.ok)throw new Error(data.message||"تعذر تحميل سجل المدفوعات.");
+    const requests=Array.isArray(data.requests)?data.requests:[];
+    box.replaceChildren();
+    if(!requests.length){box.textContent="لا توجد طلبات دفع سابقة.";return;}
+    for(const item of requests){
+      const card=document.createElement("article");card.className="item";
+      const title=document.createElement("strong");title.textContent=item.purpose==="ad_campaign"?"طلب إعلان":"رفع تطبيق";
+      const meta=document.createElement("p");meta.className="note";
+      const statusLabels={pending:"بانتظار تحقق الإدارة",verified:"تم تأكيد الدفع",rejected:"مرفوض"};
+      meta.textContent="المبلغ: "+String(item.amount_minor??"—")+" "+String(item.currency||"SYP")+" · الحالة: "+(statusLabels[item.status]||String(item.status||"غير معروف"))+" · رقم الحوالة: "+String(item.provider_reference||"—")+" · التاريخ: "+String(item.submitted_at||"—");
+      card.append(title,meta);
+      if(item.review_note){const note=document.createElement("p");note.className="note";note.textContent="ملاحظة الإدارة: "+String(item.review_note);card.append(note);}
+      box.append(card);
+    }
+  }catch(error){box.textContent=error.message||"تعذر تحميل سجل المدفوعات.";}
+}
+document.querySelector("#advertise-payment-history-refresh")?.addEventListener("click",loadAdvertiserPaymentHistory);
+document.querySelector("#advertise-open")?.addEventListener("click",loadAdvertiserPaymentHistory);
+document.querySelector("#advertise-open-bottom")?.addEventListener("click",loadAdvertiserPaymentHistory);
+
 advertiseForm?.addEventListener("submit", async event => {
   event.preventDefault();
   const file = advertiseFile?.files?.[0];
@@ -1323,6 +1361,15 @@ advertiseForm?.addEventListener("submit", async event => {
     advertiseMessage.textContent = data.message;
     advertiseForm.reset();
     updateAdvertiseCreativeFields();
+    const paymentPanel=document.querySelector("#advertise-payment-panel");
+    if(data.payment?.required){
+      advertiseForm.hidden=true;
+      paymentPanel.hidden=false;
+      document.querySelector("#advertise-payment-amount").textContent="المبلغ المطلوب: "+data.payment.amount_minor+" "+data.payment.currency;
+      document.querySelector("#advertise-payment-barcode").src=data.payment.barcode_url;
+      document.querySelector("#advertise-payment-form").dataset.targetId=data.id;
+      document.querySelector("#advertise-payment-status").textContent="حوّل المبلغ ثم أدخل رقم الحوالة.";
+    }
   } catch (error) {
     advertiseMessage.textContent = error.message || "صار خطأ. جرّب مرة ثانية.";
   } finally {
@@ -1387,34 +1434,98 @@ advertiseForm?.addEventListener("submit", async event => {
     for(const child of node.childNodes)el.append(cleanNode(child));
     return el;
   }
-  async function load(){
+  let ads=[];
+  let currentAdId="";
+  let rotationTimer=0;
+  let refreshTimer=0;
+  let isLoading=false;
+  const rotationMs=10000;
+  const refreshMs=60000;
+  const lastAdStorageKey="dahab-play-last-banner-ad";
+  function readLastAdId(){
+    try{return localStorage.getItem(lastAdStorageKey)||"";}catch{return "";}
+  }
+  function rememberAd(id){
+    currentAdId=id||"";
+    try{if(id)localStorage.setItem(lastAdStorageKey,id);}catch{}
+  }
+  function eligibleAds(){
+    const now=Date.now();
+    return ads.filter(ad=>{
+      if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return false;
+      if(ad.ends_at){const end=Date.parse(String(ad.ends_at).replace(" ","T")+"Z");if(Number.isFinite(end)&&end<=now)return false;}
+      if(ad.starts_at){const start=Date.parse(String(ad.starts_at).replace(" ","T")+"Z");if(Number.isFinite(start)&&start>now)return false;}
+      return true;
+    });
+  }
+  function renderAd(ad){
+    if(!ad)return false;
+    const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
+    const fragment=document.createDocumentFragment();
+    // HTML parsers may move <style> blocks into <head>; collect them explicitly
+    // so safe, scoped animations are retained with the banner content.
+    for(const styleNode of parsed.querySelectorAll("style")){
+      const safe=safeStyleSheet(styleNode.textContent||"");
+      if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
+    }
+    for(const child of parsed.body.childNodes){
+      if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
+      fragment.append(cleanNode(child));
+    }
+    if(!fragment.childNodes.length)return false;
+    root.replaceChildren(fragment);
+    root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
+    root.dataset.adId=String(ad.id||"");
+    root.querySelectorAll("video").forEach(video=>{
+      const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
+      const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
+      video.play().catch(()=>{});
+    });
+    rememberAd(String(ad.id||""));
+    return true;
+  }
+  function showNextAd(){
+    const available=eligibleAds();
+    if(!available.length){
+      root.replaceChildren();
+      root.removeAttribute("data-ad-id");
+      root.setAttribute("aria-label","لا توجد إعلانات نشطة حالياً");
+      return;
+    }
+    const previous=currentAdId||readLastAdId();
+    let index=available.findIndex(ad=>String(ad.id)===previous);
+    if(index<0){
+      // First visit: start at a random position. Later visits continue after
+      // the last ad shown on this device instead of repeating the same ad.
+      index=Math.floor(Math.random()*available.length)-1;
+    }
+    for(let offset=1;offset<=available.length;offset++){
+      const candidate=available[(index+offset)%available.length];
+      if(String(candidate.id)!==previous&&renderAd(candidate))return;
+    }
+    renderAd(available[0]);
+  }
+  async function load(advance=true){
+    if(isLoading)return;
+    isLoading=true;
     try{
-      const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});
+      const response=await fetch("/api/ads",{credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"}});
       if(!response.ok)return;
-      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads[0]:null;
-      if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
-      const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
-      const fragment=document.createDocumentFragment();
-      // HTML parsers may move <style> blocks into <head>; collect them explicitly
-      // so safe, scoped animations are retained with the banner content.
-      for(const styleNode of parsed.querySelectorAll("style")){
-        const safe=safeStyleSheet(styleNode.textContent||"");
-        if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
-      }
-      for(const child of parsed.body.childNodes){
-        if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
-        fragment.append(cleanNode(child));
-      }
-      if(!fragment.childNodes.length)return;
-      root.replaceChildren(fragment);root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
-      root.querySelectorAll("video").forEach(video=>{
-        const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
-        const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
-        video.play().catch(()=>{});
-      });
+      const data=await response.json();
+      ads=Array.isArray(data.ads)?data.ads:[];
+      const currentStillAvailable=eligibleAds().some(ad=>String(ad.id)===currentAdId);
+      if(advance||!currentStillAvailable)showNextAd();
     }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
+    finally{isLoading=false;}
+  }
+  function startRotation(){
+    if(rotationTimer)clearInterval(rotationTimer);
+    if(refreshTimer)clearInterval(refreshTimer);
+    rotationTimer=setInterval(showNextAd,rotationMs);
+    refreshTimer=setInterval(()=>load(false),refreshMs);
   }
   load();
+  startRotation();
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
 })();
 

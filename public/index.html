@@ -35,6 +35,21 @@
     <button id="advertise-submit" type="submit">إرسال الطلب للمراجعة</button>
     <button id="advertise-cancel" type="button">إغلاق</button>
   </form>
+  <section id="advertise-payment-panel" class="auth-form" hidden>
+    <h2>دفع رسوم الإعلان — شام كاش</h2>
+    <p id="advertise-payment-amount" class="note"></p>
+    <img id="advertise-payment-barcode" alt="باركود استلام شام كاش" style="display:block;max-width:240px;width:100%;height:auto;margin:12px auto;background:#fff;padding:10px;border-radius:12px">
+    <form id="advertise-payment-form">
+      <label>رقم الحوالة / مرجع العملية <input name="provider_reference" required minlength="5" maxlength="80" autocomplete="off"></label>
+      <p class="note">إرسال الرقم لا يعني تأكيد الدفع. ستتحقق الإدارة من وصول الحوالة قبل نشر الإعلان.</p>
+      <p id="advertise-payment-status" role="status" aria-live="polite"></p>
+      <button id="advertise-payment-submit" type="submit">إرسال رقم الحوالة للتحقق</button>
+    </form>
+  </section>
+  <section id="advertise-payment-history" class="auth-form">
+    <div class="topline"><h2>سجل مدفوعاتك</h2><button id="advertise-payment-history-refresh" type="button">تحديث السجل</button></div>
+    <div id="advertise-payment-history-list" class="note" aria-live="polite">افتح السجل لعرض طلبات الدفع السابقة.</div>
+  </section>
 </dialog>
 <main>
 <dialog id="welcome-announcement" class="welcome-announcement" aria-labelledby="welcome-announcement-title">

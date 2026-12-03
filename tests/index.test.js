@@ -209,9 +209,10 @@ test("owner approval checks Tigris object and records the decision", async () =>
   const DB = {
     prepare(sql) {
       return {
+        first: async () => null,
         bind(...values) {
           return {
-            first: async () => ({ id: values[0], name: "Reviewed App", object_key: "apps/test.apk", status: "pending_review" }),
+            first: async () => sql.includes("FROM apps") ? ({ id: values[0], name: "Reviewed App", object_key: "apps/test.apk", status: "pending_review" }) : null,
             run: async () => { statements.push({ sql, values }); return { success: true }; }
           };
         }
@@ -237,9 +238,9 @@ test("owner approval checks Tigris object and records the decision", async () =>
 
 test("owner cannot approve an app when its APK is missing from Tigris", async () => {
   const DB = {
-    prepare() {
-      return { bind: (...values) => ({
-        first: async () => ({ id: values[0], name: "Missing APK", object_key: "apps/missing.apk", status: "pending_review" }),
+    prepare(sql) {
+      return { first: async () => null, bind: (...values) => ({
+        first: async () => sql.includes("FROM apps") ? ({ id: values[0], name: "Missing APK", object_key: "apps/missing.apk", status: "pending_review" }) : null,
         run: async () => ({ success: true })
       }) };
     }
@@ -257,6 +258,52 @@ test("owner cannot approve an app when its APK is missing from Tigris", async ()
   assert.equal(response.status, 409);
 });
 
+
+test("Sham Cash payment claims require an authenticated account", async () => {
+  const DB = { prepare() { return { bind() { return { first: async () => null }; } }; } };
+  const response = await worker.fetch(request("/api/payments/sham-cash/requests", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
+    body: JSON.stringify({
+      purpose: "app_submission",
+      target_id: "11111111-1111-4111-8111-111111111111",
+      provider_reference: "SC-TEST-12345"
+    })
+  }), { DB });
+  assert.equal(response.status, 401);
+});
+
+test("only the verified owner can manually verify a Sham Cash payment claim", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            run: async () => {
+              statements.push({ sql, values });
+              return { meta: { changes: sql.startsWith("UPDATE payment_requests") ? 1 : 0 } };
+            }
+          };
+        }
+      };
+    }
+  };
+  const paymentId = "33333333-3333-4333-8333-333333333333";
+  const response = await worker.fetch(request("/api/owner/payments/requests/" + paymentId + "/review", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "verified", note: "تم التحقق من التحويل" })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 200);
+  assert.match(statements[0].sql, /WHERE id=\? AND status='pending'/);
+  assert.equal(statements[0].values[0], "verified");
+  assert.match(statements[1].sql, /INSERT INTO audit_log/);
+});
 
 test("registration creates a regular user and issues an HttpOnly session cookie", async () => {
   const calls = [];
@@ -505,4 +552,97 @@ test("owner 2113 importer refuses a mismatched SHA-256 without storing the APK",
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("owner saves both payment fees atomically in one D1 batch", async () => {
+  const batches = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) { return { sql, values }; } };
+    },
+    async batch(statements) { batches.push(statements); return []; }
+  };
+  const response = await worker.fetch(request("/api/owner/payments/fees", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ fees: [
+      { fee_key: "app_submission", amount_minor: 5000000 },
+      { fee_key: "ad_campaign", amount_minor: 4000000 }
+    ] })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 200);
+  assert.equal(batches.length, 1);
+  assert.equal(batches[0].length, 4);
+  assert.match(batches[0][0].sql, /INSERT INTO commission_settings/);
+  assert.deepEqual(batches[0][0].values.slice(0, 2), ["app_submission", 5000000]);
+  assert.match(batches[0][2].sql, /INSERT INTO commission_settings/);
+  assert.deepEqual(batches[0][2].values.slice(0, 2), ["ad_campaign", 4000000]);
+});
+
+test("owner payment fee batch failure does not report a successful partial save", async () => {
+  let batchCalls = 0;
+  const DB = {
+    prepare(sql) { return { bind(...values) { return { sql, values }; } }; },
+    async batch() { batchCalls++; throw new Error("D1 batch failed"); }
+  };
+  const response = await worker.fetch(request("/api/owner/payments/fees", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ fees: [
+      { fee_key: "app_submission", amount_minor: 5000000 },
+      { fee_key: "ad_campaign", amount_minor: 4000000 }
+    ] })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 500);
+  assert.equal(batchCalls, 1);
+  assert.equal((await response.json()).error, "payment_fee_save_failed");
+});
+
+
+test("Sham Cash payment history requires login", async () => {
+  const response = await worker.fetch(request("/api/payments/sham-cash/requests", {
+    headers: { origin: "https://dahab-play.test" }
+  }), { DB: { prepare() { return { bind() { return { first: async () => null }; } }; } } });
+  assert.equal(response.status, 401);
+});
+
+test("Sham Cash payment history is scoped to the authenticated payer", async () => {
+  const token = "payment-history-session-token";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const tokenHash = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+  let historyUid = "";
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => sql.includes("FROM auth_sessions") ? { uid: "payer-1", role: "developer", status: "active" } : null,
+            all: async () => {
+              if (sql.includes("FROM payment_requests WHERE payer_uid=?")) {
+                historyUid = values[0];
+                return { results: [{ id: "payment-1", purpose: "app_submission", status: "pending" }] };
+              }
+              return { results: [] };
+            }
+          };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/payments/sham-cash/requests", {
+    headers: { cookie: "dahab_session=" + token }
+  }), { DB });
+  assert.equal(response.status, 200);
+  assert.equal(historyUid, "payer-1");
+  const body = await response.json();
+  assert.equal(body.requests[0].id, "payment-1");
 });

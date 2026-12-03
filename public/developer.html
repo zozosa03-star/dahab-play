@@ -49,6 +49,17 @@
 <p class="hint">ارفع فقط تطبيقاً تملك حقوق نشره أو لديك إذن بتوزيعه. التحقق من توقيع APK ومحتواه الأمني يحتاج مراجعة إضافية.</p>
 <button type="submit" id="upload-submit">إرسال التطبيق للمراجعة</button>
 </form>
+<section id="developer-payment-panel" hidden class="publish-panel">
+<h3>دفع رسوم رفع التطبيق — شام كاش</h3>
+<p id="developer-payment-amount" class="hint"></p>
+<img id="developer-payment-barcode" alt="باركود شام كاش" style="display:block;max-width:240px;width:100%;height:auto;margin:12px auto;background:#fff;padding:10px;border-radius:12px">
+<form id="developer-payment-form" class="publish-form">
+<label>رقم الحوالة / مرجع العملية <input name="provider_reference" required minlength="5" maxlength="80" autocomplete="off"></label>
+<p class="hint">إرسال الرقم لا يعني تأكيد الدفع. ستتحقق الإدارة من وصول الحوالة قبل اعتماد التطبيق.</p>
+<button type="submit" id="developer-payment-submit">إرسال رقم الحوالة للتحقق</button>
+</form>
+<p id="developer-payment-status" role="status" aria-live="polite"></p>
+</section>
 </section>
 <section class="publish-panel" id="update-panel" hidden>
 <h2>تحديث تطبيق منشور</h2>
@@ -59,7 +70,11 @@
 <label>ملف APK الجديد <input name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required></label>
 <button type="submit" id="update-submit">إرسال التحديث للمراجعة</button>
 </form></section>
-<section class="publish-panel" id="my-apps-panel" hidden><h2>تطبيقاتي</h2><div id="my-apps"></div></section>
+<section class="publish-panel" id="my-apps-panel" hidden>
+<h2>تطبيقاتي</h2><div id="my-apps"></div>
+<hr><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><h2>سجل مدفوعاتي</h2><button type="button" id="developer-payment-history-refresh">تحديث السجل</button></div>
+<div id="developer-payment-history-list" aria-live="polite" class="hint">جارٍ تحميل سجل المدفوعات...</div>
+</section>
 <p id="status" role="status" aria-live="polite"></p>
 </main>
 <script>
@@ -102,6 +117,18 @@ document.querySelector("#upload").addEventListener("submit",async e=>{
   const r=await fetch("/api/developer/apps",{method:"POST",credentials:"same-origin",body:new FormData(form)});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر رفع التطبيق");
   statusEl.textContent=d.message||"تم إرسال التطبيق للمراجعة.";form.reset();await loadDeveloperApps();
+  const feeData=await fetch("/api/payments/fees",{credentials:"same-origin"}).then(r=>r.json());
+  const uploadFee=(feeData.fees||[]).find(x=>x.fee_key==="app_submission");
+  const paymentPanel=document.querySelector("#developer-payment-panel");
+  if(Number(uploadFee?.amount_minor||0)>0){
+    if(feeData.barcode_configured){
+      document.querySelector("#developer-payment-amount").textContent="المبلغ المطلوب: "+uploadFee.amount_minor+" "+(uploadFee.currency||"SYP");
+      document.querySelector("#developer-payment-barcode").src="/api/payments/sham-cash/barcode";
+      document.querySelector("#developer-payment-form").dataset.targetId=d.app.id;
+      document.querySelector("#developer-payment-status").textContent="حوّل المبلغ ثم أدخل رقم الحوالة.";
+      paymentPanel.hidden=false;
+    }else{statusEl.textContent="تم رفع التطبيق، لكن إعداد الدفع غير مكتمل. تواصل مع الإدارة قبل المراجعة.";}
+  }
  }catch(err){statusEl.textContent=err.message;}
  finally{button.disabled=false;}
 });
@@ -112,8 +139,30 @@ async function loadDeveloperApps(){
   select.replaceChildren();apps.filter(a=>a.status==="approved").forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — الإصدار "+(a.version||"؟");select.append(o)});
   list.innerHTML=apps.length?apps.map(a=>'<article class="dev-app"><strong>'+String(a.name).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</strong><br><small>الإصدار: '+String(a.version||"—")+' · الحالة: '+String(a.status)+'</small></article>').join(""):"لم ترفع أي تطبيق بعد.";
   document.querySelector("#update-submit").disabled=!select.options.length;
+  await loadDeveloperPaymentHistory();
  }catch(e){statusEl.textContent=e.message}
 }
+
+async function loadDeveloperPaymentHistory(){
+ const box=document.querySelector("#developer-payment-history-list");if(!box)return;
+ box.textContent="جارٍ تحميل سجل المدفوعات...";
+ try{
+  const r=await fetch("/api/payments/sham-cash/requests",{credentials:"same-origin",cache:"no-store"});const d=await r.json();
+  if(!r.ok)throw Error(d.message||"تعذر تحميل سجل المدفوعات");
+  const requests=Array.isArray(d.requests)?d.requests:[];box.replaceChildren();
+  if(!requests.length){box.textContent="لا توجد طلبات دفع سابقة.";return;}
+  for(const item of requests){
+   const card=document.createElement("article");card.className="dev-app";
+   const title=document.createElement("strong");title.textContent=item.purpose==="app_submission"?"رسوم رفع تطبيق":"رسوم إعلان";
+   const detail=document.createElement("small");detail.textContent="المبلغ: "+String(item.amount_minor??"—")+" "+String(item.currency||"SYP")+" · الحالة: "+({pending:"بانتظار تحقق الإدارة",verified:"تم تأكيد الدفع",rejected:"مرفوض"}[item.status]||String(item.status||"غير معروف"))+" · رقم الحوالة: "+String(item.provider_reference||"—")+" · التاريخ: "+String(item.submitted_at||"—");
+   card.append(title,document.createElement("br"),detail);
+   if(item.review_note){const note=document.createElement("p");note.textContent="ملاحظة الإدارة: "+String(item.review_note);card.append(note);}
+   box.append(card);
+  }
+ }catch(e){box.textContent=e.message}
+}
+document.querySelector("#developer-payment-history-refresh")?.addEventListener("click",loadDeveloperPaymentHistory);
+
 document.querySelector("#update-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget,button=document.querySelector("#update-submit"),file=form.elements.apk.files[0];
  if(!file||file.size>100*1024*1024){statusEl.textContent="اختر ملف APK لا يتجاوز 100 ميغابايت.";return}
@@ -121,6 +170,15 @@ document.querySelector("#update-form").addEventListener("submit",async e=>{
  button.disabled=true;statusEl.textContent="جارٍ رفع التحديث...";
  try{const id=form.elements.app_id.value;const r=await fetch("/api/developer/apps/"+encodeURIComponent(id)+"/updates",{method:"POST",credentials:"same-origin",body:new FormData(form)});const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر رفع التحديث");statusEl.textContent=d.message||"تم إرسال التحديث للمراجعة.";form.reset()}
  catch(err){statusEl.textContent=err.message}finally{button.disabled=false}
+});
+document.querySelector("#developer-payment-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=document.querySelector("#developer-payment-submit"),status=document.querySelector("#developer-payment-status");
+ button.disabled=true;status.textContent="جارٍ إرسال رقم الحوالة...";
+ try{
+  const r=await fetch("/api/payments/sham-cash/requests",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({purpose:"app_submission",target_id:form.dataset.targetId,provider_reference:form.elements.provider_reference.value.trim()})});
+  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر إرسال رقم الحوالة.");
+  status.textContent=d.message;form.elements.provider_reference.disabled=true;button.hidden=true;await loadDeveloperPaymentHistory();
+ }catch(err){status.textContent=err.message;button.disabled=false}
 });
 refreshSession();
 </script>
