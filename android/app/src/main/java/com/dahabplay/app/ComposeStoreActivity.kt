@@ -98,7 +98,7 @@ private val storeSections = listOf("رئيسية", "ألعاب", "تواصل", "
 @Composable
 private fun StoreRoot(loadAds: suspend () -> List<AdCard>, onOpenLegacy: () -> Unit) {
     var selected by remember { mutableStateOf("رئيسية") }
-    var drawerOpen by remember { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
     var ads by remember { mutableStateOf<List<AdCard>>(emptyList()) }
     var loadingAds by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
@@ -109,7 +109,7 @@ private fun StoreRoot(loadAds: suspend () -> List<AdCard>, onOpenLegacy: () -> U
     }
 
     ModalNavigationDrawer(
-        drawerState = rememberDrawerState(if (drawerOpen) DrawerValue.Open else DrawerValue.Closed),
+        drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = Emerald,
@@ -121,7 +121,7 @@ private fun StoreRoot(loadAds: suspend () -> List<AdCard>, onOpenLegacy: () -> U
                     NavigationDrawerItem(
                         label = { Text(item) },
                         selected = false,
-                        onClick = { drawerOpen = false; selected = item },
+                        onClick = { scope.launch { drawerState.close() }; selected = item },
                         colors = NavigationDrawerItemDefaults.colors(
                             unselectedTextColor = Ivory,
                             unselectedIconColor = Gold,
@@ -142,7 +142,7 @@ private fun StoreRoot(loadAds: suspend () -> List<AdCard>, onOpenLegacy: () -> U
                 CenterAlignedTopAppBar(
                     title = { Text("دهب بلاي", color = Gold, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
-                        IconButton(onClick = { drawerOpen = true }) {
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
                             Icon(Icons.Default.Menu, contentDescription = "القائمة", tint = Gold)
                         }
                     },
