@@ -390,6 +390,7 @@ private fun StoreRoot(
             loadingApps = false
         } else if (selected == "لوحة المالك" && user?.role == "owner") {
             sectionBusy = true
+            sectionText = loadAccountSection("لوحة المالك")
             pendingOwnerApps = loadOwnerPendingApps()
             sectionBusy = false
         } else if (selected == "إدارة الإعلانات" && user?.role == "owner") {
@@ -435,7 +436,7 @@ private fun StoreRoot(
                                 when (item) {
                                     "حسابي" -> { if (user == null) authDialog = true else { selected = "حسابي"; sectionText = "الاسم: ${user.displayName}\nنوع الحساب: ${user.role}" } }
                                     "تسجيل الخروج" -> { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" }
-                                    "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "لوحة المالك قيد النقل إلى Compose. لا يمكن فتحها إلا لحساب المالك." else "وظائف المطوّر قيد النقل إلى Compose." }
+                                    "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "وظائف المطوّر قيد النقل إلى Compose." }
                                     "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
                                     else -> selected = item
                                 }
