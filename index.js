@@ -484,7 +484,7 @@ async function run2113Automation(env, force = false) {
     if (appEntries.length) {
       const placeholders = appEntries.map(() => "?").join(",");
       const appCountRow = await db.prepare(
-        "SELECT COUNT(DISTINCT package_name) AS total FROM apps WHERE package_name IN (" + placeholders + ")"
+        "SELECT COUNT(DISTINCT package_name) AS total FROM apps WHERE status='approved' AND package_name IN (" + placeholders + ")"
       ).bind(...appEntries.map(item => item.package)).first();
       appRemaining = Math.max(0, 151 - Number(appCountRow?.total || 0));
     }
