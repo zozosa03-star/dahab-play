@@ -1312,7 +1312,7 @@ document.querySelector("#advertise-payment-form")?.addEventListener("submit",asy
   try{
     const response=await fetch("/api/payments/sham-cash/requests",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({purpose:"ad_campaign",target_id:form.dataset.targetId,provider_reference:form.elements.provider_reference.value.trim()})});
     const data=await response.json();if(!response.ok)throw new Error(data.message||"تعذر إرسال رقم الحوالة.");
-    status.textContent=data.message;form.elements.provider_reference.disabled=true;button.hidden=true;
+    status.textContent=data.message;form.elements.provider_reference.disabled=true;button.hidden=true;await loadAdvertiserPaymentHistory();
   }catch(error){status.textContent=error.message;button.disabled=false}
 });
 async function loadAdvertiserPaymentHistory(){
