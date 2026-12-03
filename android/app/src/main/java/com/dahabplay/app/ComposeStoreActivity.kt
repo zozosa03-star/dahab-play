@@ -83,6 +83,10 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadAccountMessages = { fetchAccountMessages() },
                     onSubmitSupportMessage = { name, email, kind, subject, message -> submitSupportMessage(name, email, kind, subject, message) },
                     loadDeveloperApps = { fetchDeveloperApps() },
+                    loadDeveloperPayment = { fetchDeveloperPayment() },
+                    onSubmitDeveloperPayment = { code -> submitDeveloperPayment(code) },
+                    loadOwnerDeveloperPayments = { fetchOwnerDeveloperPayments() },
+                    onReviewOwnerDeveloperPayment = { id, approved, note -> reviewOwnerDeveloperPayment(id, approved, note) },
                     onUploadDeveloperPackage = { uri, name, description, category, version, packageName, updateId -> uploadDeveloperPackage(uri, name, description, category, version, packageName, updateId) },
                     onReplyOwnerMessage = { id, reply -> replyOwnerMessage(id, reply) },
                     onReviewOwnerApp = { id, approve -> reviewOwnerApp(id, approve) },
@@ -105,6 +109,7 @@ class ComposeStoreActivity : ComponentActivity() {
             readTimeout = 20000
             setRequestProperty("Accept", "application/json")
             if (sessionCookie.isNotBlank()) setRequestProperty("Cookie", sessionCookie)
+            setRequestProperty("Origin", baseUrl.trimEnd('/'))
             if (payload != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -170,6 +175,40 @@ class ComposeStoreActivity : ComponentActivity() {
             }
         }
     } catch (_: Exception) { emptyList() }
+
+
+    private suspend fun fetchDeveloperPayment(): DeveloperPaymentInfo = try {
+        val root = apiRequest("api/developer/payment-info")
+        val payment = root.optJSONObject("payment") ?: JSONObject()
+        val subscription = root.optJSONObject("subscription")
+        val latest = root.optJSONObject("latest_request")
+        DeveloperPaymentInfo(payment.optString("account_identifier"), payment.optInt("amount_usd", 15),
+            subscription != null, latest?.optString("status").orEmpty(),
+            latest?.optString("transaction_code").orEmpty(), latest?.optString("review_note").orEmpty())
+    } catch (e: Exception) { DeveloperPaymentInfo("", 15, false, "error", "", e.message ?: "تعذر تحميل بيانات الدفع.") }
+
+    private suspend fun submitDeveloperPayment(code: String): String? = try {
+        apiRequest("api/developer/payment-request", "POST", JSONObject().put("transaction_code", code.trim()))
+            .optString("message", "تم إرسال طلب الدفع للمراجعة.")
+    } catch (e: Exception) { e.message ?: "تعذر إرسال طلب الدفع." }
+
+    private suspend fun fetchOwnerDeveloperPayments(): List<OwnerDeveloperPayment> = try {
+        val array = apiRequest("api/owner/developer-payments").optJSONArray("requests") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(OwnerDeveloperPayment(item.optString("id"), item.optString("uid"), item.optString("display_name"),
+                    item.optString("email"), item.optInt("amount_usd", 15), item.optString("transaction_code"),
+                    item.optString("status"), item.optString("submitted_at")))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun reviewOwnerDeveloperPayment(id: String, approved: Boolean, note: String): String? = try {
+        apiRequest("api/owner/developer-payments/" + id + "/review", "POST",
+            JSONObject().put("status", if (approved) "approved" else "rejected").put("note", note.trim()))
+            .optString("message", if (approved) "تم تفعيل باقة المطوّر." else "تم رفض طلب الدفع.")
+    } catch (e: Exception) { e.message ?: "تعذرت مراجعة طلب الدفع." }
 
     private suspend fun uploadDeveloperPackage(
         uri: Uri, name: String, description: String, category: String, version: String, packageName: String, updateAppId: String
@@ -551,6 +590,8 @@ private data class OwnerPendingApp(val id: String, val name: String, val descrip
 private data class OwnerPendingUpdate(val id: String, val appId: String, val appName: String, val version: String, val currentVersion: String)
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
 private data class DeveloperApp(val id: String, val name: String, val version: String, val status: String)
+private data class DeveloperPaymentInfo(val accountIdentifier: String, val amountUsd: Int, val active: Boolean, val latestStatus: String, val transactionCode: String, val reviewNote: String)
+private data class OwnerDeveloperPayment(val id: String, val uid: String, val displayName: String, val email: String, val amountUsd: Int, val transactionCode: String, val status: String, val submittedAt: String)
 private data class OwnerUser(val uid: String, val displayName: String, val email: String, val role: String, val status: String)
 private data class OwnerSession(val id: String, val createdAt: String, val expiresAt: String, val isCurrent: Boolean)
 private data class OwnerAutomation(val enabled: Boolean, val batchSize: Int, val lastRunAt: String, val lastStatus: String, val lastSummary: String, val totalRuns: Int, val imported: Int, val skipped: Int, val failed: Int)
@@ -593,6 +634,10 @@ private fun StoreRoot(
     loadAccountMessages: suspend () -> List<SupportMessage>,
     onSubmitSupportMessage: suspend (String, String, String, String, String) -> String?,
     loadDeveloperApps: suspend () -> List<DeveloperApp>,
+    loadDeveloperPayment: suspend () -> DeveloperPaymentInfo,
+    onSubmitDeveloperPayment: suspend (String) -> String?,
+    loadOwnerDeveloperPayments: suspend () -> List<OwnerDeveloperPayment>,
+    onReviewOwnerDeveloperPayment: suspend (String, Boolean, String) -> String?,
     onUploadDeveloperPackage: suspend (Uri, String, String, String, String, String, String) -> String?,
     onReplyOwnerMessage: suspend (String, String) -> String?,
     onReviewOwnerApp: suspend (String, Boolean) -> String?,
@@ -643,6 +688,11 @@ private fun StoreRoot(
     var supportBody by remember { mutableStateOf("") }
     var supportResult by remember { mutableStateOf<String?>(null) }
     var developerApps by remember { mutableStateOf<List<DeveloperApp>>(emptyList()) }
+    var developerPayment by remember { mutableStateOf(DeveloperPaymentInfo("", 15, false, "", "", "")) }
+    var developerPaymentCode by remember { mutableStateOf("") }
+    var developerPaymentMessage by remember { mutableStateOf<String?>(null) }
+    var ownerDeveloperPayments by remember { mutableStateOf<List<OwnerDeveloperPayment>>(emptyList()) }
+    var ownerDeveloperPaymentMessage by remember { mutableStateOf<String?>(null) }
     var developerAppName by remember { mutableStateOf("") }
     var developerDescription by remember { mutableStateOf("") }
     var developerCategory by remember { mutableStateOf("تطبيقات") }
@@ -715,6 +765,16 @@ private fun StoreRoot(
             sectionBusy = true
             developerApps = loadDeveloperApps()
             sectionBusy = false
+        } else if (selected == "مدفوعات المطورين" && user?.role == "owner") {
+            sectionBusy = true
+            ownerDeveloperPayments = loadOwnerDeveloperPayments()
+            ownerDeveloperPaymentMessage = null
+            sectionBusy = false
+        } else if (selected == "طلب مطور" && user?.role == "developer") {
+            sectionBusy = true
+            developerPayment = loadDeveloperPayment()
+            developerPaymentMessage = null
+            sectionBusy = false
         } else if (selected == "إدارة الإعلانات" && user?.role == "owner") {
             sectionBusy = true
             managedAds = loadOwnerAds()
@@ -752,6 +812,7 @@ private fun StoreRoot(
                         add("مستويات النقاط")
                         add("طلبات الإعلانات")
                         add("إدارة الإعلانات")
+                        add("مدفوعات المطورين")
                     }
                     if (user != null) add("تسجيل الخروج")
                 }
@@ -765,7 +826,7 @@ private fun StoreRoot(
                                 when (item) {
                                     "حسابي" -> { if (user == null) authDialog = true else { selected = "حسابي"; sectionText = "الاسم: ${user.displayName}\nنوع الحساب: ${user.role}" } }
                                     "تسجيل الخروج" -> { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" }
-                                    "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "وظائف المطوّر قيد النقل إلى Compose." }
+                                    "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "مدفوعات المطورين" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "إدارة الاشتراكات والمدفوعات." }
                                     "رسائلي", "رسائل الإدارة" -> { selected = item; messageActionError = null }
                                     "إدارة المستخدمين" -> { selected = item; ownerUsersError = null }
                                     "الأمان" -> { selected = item; ownerSecurityMessage = null }
@@ -851,7 +912,7 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
+                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "مدفوعات المطورين")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -923,6 +984,73 @@ private fun StoreRoot(
                                     }
                                 }
                                 OutlinedButton(onClick = { scope.launch { sectionBusy = true; pendingOwnerApps = loadOwnerPendingApps(); pendingOwnerUpdates = loadOwnerPendingUpdates(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الطلبات") }
+                            }
+                        } else if (selected == "مدفوعات المطورين") {
+                            if (user?.role != "owner") Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            else {
+                                Text("طلبات اشتراك المطوّرين — 15 دولاراً مدى الحياة", color = Emerald, fontWeight = FontWeight.Bold)
+                                ownerDeveloperPaymentMessage?.let { Text(it, color = Emerald) }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (ownerDeveloperPayments.isEmpty()) Text("لا توجد طلبات دفع حالياً.", color = Ink.copy(alpha = .65f))
+                                ownerDeveloperPayments.forEach { request ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(request.displayName.ifBlank { "مطوّر" }, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(request.email, color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                            Text("المبلغ: ${request.amountUsd} USD • كود العملية: ${request.transactionCode}", color = Ink)
+                                            Text("الحالة: " + when(request.status) { "pending" -> "بانتظار المراجعة"; "approved" -> "مقبول"; "rejected" -> "مرفوض"; else -> request.status }, color = Ink.copy(alpha = .7f))
+                                            if (request.status == "pending") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick = { scope.launch {
+                                                    sectionBusy = true
+                                                    ownerDeveloperPaymentMessage = onReviewOwnerDeveloperPayment(request.id, true, "")
+                                                    if (ownerDeveloperPaymentMessage?.startsWith("تعذر") != true) ownerDeveloperPayments = loadOwnerDeveloperPayments()
+                                                    sectionBusy = false
+                                                } }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("قبول وتفعيل") }
+                                                OutlinedButton(onClick = { scope.launch {
+                                                    sectionBusy = true
+                                                    ownerDeveloperPaymentMessage = onReviewOwnerDeveloperPayment(request.id, false, "لم يتم التحقق من التحويل.")
+                                                    if (ownerDeveloperPaymentMessage?.startsWith("تعذر") != true) ownerDeveloperPayments = loadOwnerDeveloperPayments()
+                                                    sectionBusy = false
+                                                } }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض") }
+                                            }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerDeveloperPayments = loadOwnerDeveloperPayments(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث طلبات الدفع") }
+                            }
+                        } else if (selected == "طلب مطور") {
+                            if (user == null) {
+                                Text("أنشئ حساب مطوّر أولاً للوصول إلى الباقة.", color = Ink)
+                                Button(onClick = { authCreate = true; developerAccount = true; authError = null; authDialog = true }) { Text("إنشاء حساب مطوّر") }
+                            } else if (user.role != "developer") Text("هذا الحساب ليس حساب مطوّر.", color = MaterialTheme.colorScheme.error)
+                            else {
+                                Text("باقة المطوّر مدى الحياة — ${developerPayment.amountUsd}$ دفعة واحدة. رفع غير محدود وتحديثات مجانية وإعلان أسبوعي.", color = Ink)
+                                if (developerPayment.active) Text("اشتراكك مفعّل مدى الحياة. يمكنك رفع التطبيقات وتحديثها.", color = Emerald, fontWeight = FontWeight.Bold)
+                                else {
+                                    if (developerPayment.accountIdentifier.isBlank()) Text("تعذر تحميل بيانات التحويل. تواصل مع الإدارة.", color = MaterialTheme.colorScheme.error)
+                                    else {
+                                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Text("التحويل عبر شام كاش", color = Emerald, fontWeight = FontWeight.Bold)
+                                                Text("معرّف الحساب: ${developerPayment.accountIdentifier}", color = Ink)
+                                                Text("المبلغ المطلوب: ${developerPayment.amountUsd} USD", color = Ink, fontWeight = FontWeight.Bold)
+                                                Text("حوّل المبلغ ثم أدخل كود العملية.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                            }
+                                        }
+                                        if (developerPayment.latestStatus == "pending") Text("طلبك قيد مراجعة المالك. كود العملية: ${developerPayment.transactionCode}", color = Gold, fontWeight = FontWeight.Bold)
+                                        else {
+                                            if (developerPayment.latestStatus == "rejected") Text("تم رفض الطلب السابق. ${developerPayment.reviewNote}", color = MaterialTheme.colorScheme.error)
+                                            OutlinedTextField(value = developerPaymentCode, onValueChange = { developerPaymentCode = it.take(100) }, label = { Text("كود عملية شام كاش") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                            Button(onClick = { scope.launch {
+                                                sectionBusy = true
+                                                developerPaymentMessage = if (developerPaymentCode.trim().length < 4) "أدخل كود العملية بشكل صحيح." else onSubmitDeveloperPayment(developerPaymentCode)
+                                                if (developerPaymentMessage?.startsWith("تعذر") != true) { developerPaymentCode = ""; developerPayment = loadDeveloperPayment() }
+                                                sectionBusy = false
+                                            } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("إرسال طلب التفعيل") }
+                                        }
+                                    }
+                                }
+                                developerPaymentMessage?.let { Text(it, color = if (it.startsWith("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
                             }
                         } else if (selected == "إدارة تطبيقاتي") {
                             if (user?.role != "developer") {
@@ -1234,7 +1362,7 @@ private fun StoreRoot(
                                 }
                             }
                         } else if (selected == "طلب مطور") {
-                            Text("باقة المطوّر: 15 دولاراً أمريكياً دفعة واحدة مدى الحياة، وتشمل تطبيقات غير محدودة وتحديثات مجانية وإعلاناً أسبوعياً عن تطبيقاتك. يلزم ربط الدفع والتحقق من شام كاش قبل اعتماد التفعيل النهائي.", color = Ink)
+                            Text("باقة المطوّر: 15 دولاراً أمريكياً دفعة واحدة مدى الحياة، وتشمل تطبيقات غير محدودة وتحديثات مجانية وإعلاناً أسبوعياً عن تطبيقاتك. ادخل بعد إنشاء الحساب لإتمام الدفع عبر شام كاش.", color = Ink)
                             if (user == null) {
                                 Button(onClick = { authCreate = true; developerAccount = true; authError = null; authDialog = true }) { Text("طلب حساب مطوّر") }
                             } else if (user.role == "developer") {
