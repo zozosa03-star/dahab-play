@@ -100,6 +100,15 @@ public class MainActivity extends Activity {
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                Uri requestingOrigin = Uri.parse(origin == null ? "" : origin);
+                boolean trustedOrigin = "https".equalsIgnoreCase(requestingOrigin.getScheme()) &&
+                    "dahab-play.zozosa03.workers.dev".equalsIgnoreCase(requestingOrigin.getHost()) &&
+                    (requestingOrigin.getPort() == -1 || requestingOrigin.getPort() == 443) &&
+                    requestingOrigin.getUserInfo() == null;
+                if (!trustedOrigin) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
                 if (Build.VERSION.SDK_INT < 23 ||
                     activityHasLocationPermission(Manifest.permission.ACCESS_FINE_LOCATION) ||
                     activityHasLocationPermission(Manifest.permission.ACCESS_COARSE_LOCATION)) {
