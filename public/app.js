@@ -420,7 +420,7 @@ async function openAppDetails(app) {
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
-  const directDownloadUrl = typeof app.download_url === "string" && app.download_url ? app.download_url : (app.source_kind === "official_direct" ? app.source_url : "");
+  const directDownloadUrl = app.source_kind === "official_direct" ? (app.source_url || "") : (typeof app.download_url === "string" && app.download_url ? app.download_url : "");
   const isDirectApk = (app.direct_apk === true || app.source_kind === "official_direct") && typeof directDownloadUrl === "string" && /^https:\/\//i.test(directDownloadUrl);
   let externalSource = "";
   try {
