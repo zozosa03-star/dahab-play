@@ -353,8 +353,11 @@ public class MainActivity extends Activity {
             try {
                 PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
                 if (archive == null || archive.packageName == null || archive.packageName.isEmpty()) return false;
-                return expectedPackageName == null || expectedPackageName.trim().isEmpty() ||
-                    expectedPackageName.trim().equals(archive.packageName);
+                if (expectedPackageName == null || expectedPackageName.trim().isEmpty()) return false;
+                if (!expectedPackageName.trim().equals(archive.packageName)) return false;
+                // The Android package installer performs the cryptographic signer check at install time.
+                // Here we require an explicit catalog package ID and reject unidentified APK archives.
+                return archive.applicationInfo != null;
             } catch (Exception ignored) {
                 return false;
             }
@@ -484,13 +487,26 @@ public class MainActivity extends Activity {
                     connection.setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream");
                     int code = connection.getResponseCode();
                     if (code < 200 || code >= 300) throw new Exception("فشل الخادم (" + code + ")");
-                    total = connection.getContentLength();
+                    total = connection.getContentLengthLong();
+                    if (total > 100L * 1024L * 1024L) {
+                        throw new Exception("حجم APK يتجاوز الحد المسموح (100 ميغابايت)");
+                    }
+                    String contentType = connection.getContentType();
+                    if (contentType != null &&
+                        !(contentType.toLowerCase(java.util.Locale.ROOT).contains("application/vnd.android.package-archive") ||
+                          contentType.toLowerCase(java.util.Locale.ROOT).contains("application/octet-stream") ||
+                          contentType.toLowerCase(java.util.Locale.ROOT).contains("application/zip"))) {
+                        throw new Exception("نوع الملف الذي أعاده الخادم غير مقبول");
+                    }
                     try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(temp)) {
                         byte[] buffer = new byte[65536];
                         int count;
                         while ((count = in.read(buffer)) != -1) {
-                            out.write(buffer, 0, count);
                             received += count;
+                            if (received > 100L * 1024L * 1024L) {
+                                throw new Exception("حجم APK تجاوز الحد المسموح (100 ميغابايت)");
+                            }
+                            out.write(buffer, 0, count);
                             JSONObject progress = new JSONObject();
                             progress.put("appId", appId);
                             progress.put("received", received);
@@ -500,7 +516,9 @@ public class MainActivity extends Activity {
                         }
                         out.getFD().sync();
                     }
-                    if (received <= 0 || (total > 0 && received != total)) throw new Exception("حجم الملف غير مكتمل");
+                    if (received <= 0 || (total > 0 && received != total)) {
+                        throw new Exception("حجم الملف غير مكتمل؛ أُوقف التثبيت لحماية جهازك");
+                    }
                     if (!isValidDownloadedApk(temp, packageName)) {
                         throw new Exception("الملف الذي وصل ليس APK صالحاً أو أن اسم الحزمة لا يطابق التطبيق؛ لم يتم حفظه للتثبيت.");
                     }
