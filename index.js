@@ -1638,7 +1638,8 @@ export default {
 
       if (url.pathname === "/api/owner/user-messages" && request.method === "GET") {
         try {
-          const {results}=await env.DB.prepare("SELECT m.id,m.uid,m.sender_role,m.body,m.audience,m.created_at,u.display_name,a.email FROM user_admin_messages m LEFT JOIN users u ON u.uid=m.uid LEFT JOIN auth_accounts a ON a.uid=m.uid ORDER BY m.created_at DESC LIMIT 300").all();
+          await env.DB.prepare("UPDATE user_admin_messages SET read_at=CURRENT_TIMESTAMP WHERE sender_role='user' AND read_at IS NULL").run();
+          const {results}=await env.DB.prepare("SELECT m.id,m.uid,m.sender_role,m.body,m.audience,m.read_at,m.created_at,u.display_name,a.email FROM user_admin_messages m LEFT JOIN users u ON u.uid=m.uid LEFT JOIN auth_accounts a ON a.uid=m.uid ORDER BY m.created_at DESC LIMIT 300").all();
           return json({messages:results||[]});
         }catch{return json({error:"message_list_failed"},503)}
       }
