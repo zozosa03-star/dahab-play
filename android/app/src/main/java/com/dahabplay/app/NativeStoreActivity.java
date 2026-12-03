@@ -44,11 +44,10 @@ import java.util.concurrent.Executors;
 
 public class NativeStoreActivity extends Activity {
     private static final String BASE = "https://dahab-play.zozosa03.workers.dev";
-    private static final int BG = Color.rgb(17, 16, 14);
-    private static final int PANEL = Color.rgb(31, 28, 23);
-    private static final int GOLD = Color.rgb(218, 177, 78);
-    private static final int TEXT = Color.rgb(247, 242, 229);
-    private static final int MUTED = Color.rgb(174, 164, 143);
+    private int BG, PANEL, GOLD, TEXT, MUTED, BORDER;
+    private static final int PRIMARY_TEXT = Color.rgb(32, 27, 17);
+    private boolean isDarkMode = true;
+    private String accountDisplayName = "حسابي";
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String sessionCookie = "";
     private String activeCategory = "تواصل";
@@ -71,6 +70,8 @@ public class NativeStoreActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        isDarkMode = getSharedPreferences("dahab_native", MODE_PRIVATE).getBoolean("dark_mode", true);
+        applyPalette();
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         sessionCookie = getSharedPreferences("dahab_native", MODE_PRIVATE).getString("session", "");
@@ -78,7 +79,38 @@ public class NativeStoreActivity extends Activity {
         checkSession();
     }
 
+    private void applyPalette() {
+        if (isDarkMode) {
+            BG = Color.rgb(17, 16, 14);
+            PANEL = Color.rgb(31, 28, 23);
+            GOLD = Color.rgb(218, 177, 78);
+            TEXT = Color.rgb(247, 242, 229);
+            MUTED = Color.rgb(174, 164, 143);
+            BORDER = Color.rgb(65, 57, 42);
+        } else {
+            BG = Color.rgb(247, 245, 239);
+            PANEL = Color.rgb(255, 255, 255);
+            GOLD = Color.rgb(157, 111, 24);
+            TEXT = Color.rgb(39, 35, 28);
+            MUTED = Color.rgb(111, 103, 88);
+            BORDER = Color.rgb(224, 216, 199);
+        }
+    }
+
+    private void setThemeMode(boolean dark) {
+        if (isDarkMode == dark) return;
+        isDarkMode = dark;
+        getSharedPreferences("dahab_native", MODE_PRIVATE).edit().putBoolean("dark_mode", dark).apply();
+        applyPalette();
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        buildShell();
+        renderCurrent();
+    }
+
     private void buildShell() {
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
@@ -90,7 +122,7 @@ public class NativeStoreActivity extends Activity {
         header.setBackgroundColor(PANEL);
         TextView brand = label("✦ دهب بلاي", 22, GOLD, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        accountLabel = label("حسابي", 14, TEXT, true);
+        accountLabel = label(accountDisplayName, 14, TEXT, true);
         accountLabel.setPadding(dp(12), dp(9), dp(12), dp(9));
         accountLabel.setOnClickListener(v -> showAuthDialog());
         header.addView(accountLabel);
@@ -134,8 +166,12 @@ public class NativeStoreActivity extends Activity {
                     String role = user.optString("role", "");
                     isOwner = "owner".equals(role);
                     isDeveloper = "developer".equals(role);
-                    accountLabel.setText(isOwner ? "مالك دهب ✦" : user.optString("display_name", "حسابي"));
-                } else accountLabel.setText("تسجيل الدخول");
+                    accountDisplayName = isOwner ? "مالك دهب ✦" : user.optString("display_name", "حسابي");
+                    accountLabel.setText(accountDisplayName);
+                } else {
+                    accountDisplayName = "تسجيل الدخول";
+                    accountLabel.setText(accountDisplayName);
+                }
             }
             loadCatalog();
         });
@@ -389,6 +425,17 @@ public class NativeStoreActivity extends Activity {
         body.removeAllViews();
         body.addView(label("الإعدادات",22,GOLD,true));
         body.addView(label("إعدادات الحساب والتطبيق",14,MUTED,false), spaced());
+        body.addView(label("المظهر",18,GOLD,true), spaced());
+        body.addView(label("اختر المظهر الذي تفضله، وسيُحفظ اختيارك على هذا الهاتف.",13,MUTED,false), spacedSmall());
+        LinearLayout themeOptions = new LinearLayout(this);
+        themeOptions.setOrientation(LinearLayout.HORIZONTAL);
+        Button darkMode = button(isDarkMode ? "الوضع الليلي ✓" : "الوضع الليلي", isDarkMode);
+        Button lightMode = button(!isDarkMode ? "الوضع النهاري ✓" : "الوضع النهاري", !isDarkMode);
+        darkMode.setOnClickListener(v -> setThemeMode(true));
+        lightMode.setOnClickListener(v -> setThemeMode(false));
+        themeOptions.addView(darkMode, new LinearLayout.LayoutParams(0, dp(48), 1));
+        themeOptions.addView(lightMode, new LinearLayout.LayoutParams(0, dp(48), 1));
+        body.addView(themeOptions, spaced());
         body.addView(actionButton("الحساب / تسجيل الدخول",true, v -> showAuthDialog()), spaced());
         if (isOwner) body.addView(actionButton("إدارة المتجر ومراجعة التطبيقات",true, v -> { activeView="admin"; adminSection="apps"; renderAdmin(); }), spaced());
         if (isDeveloper) body.addView(actionButton("لوحة المطوّر وتطبيقاتي",true, v -> { activeView="developer"; renderDeveloper(); }), spaced());
@@ -1040,7 +1087,8 @@ public class NativeStoreActivity extends Activity {
         request("POST", "/api/auth/logout", new JSONObject(), (data,error) -> {
             sessionCookie="";
             getSharedPreferences("dahab_native",MODE_PRIVATE).edit().remove("session").apply();
-            accountLabel.setText("تسجيل الدخول");
+            accountDisplayName = "تسجيل الدخول";
+            accountLabel.setText(accountDisplayName);
             activeView="home";
             loadCatalog();
         });
@@ -1107,12 +1155,12 @@ public class NativeStoreActivity extends Activity {
     private Button actionButton(String value, boolean primary, View.OnClickListener listener) { Button b=button(value,primary); b.setOnClickListener(listener); return b; }
     private Button button(String value,boolean primary) {
         Button b=new Button(this); b.setText(value); b.setTextSize(13); b.setAllCaps(false);
-        b.setTextColor(primary?BG:TEXT); b.setBackground(round(primary?GOLD:PANEL,12));
+        b.setTextColor(primary?PRIMARY_TEXT:TEXT); b.setBackground(round(primary?GOLD:PANEL,12));
         return b;
     }
     private GradientDrawable round(int color,int radius) {
         GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius));
-        if(color==PANEL)d.setStroke(dp(1),Color.rgb(65,57,42));
+        if(color==PANEL)d.setStroke(dp(1),BORDER);
         return d;
     }
     private LinearLayout.LayoutParams spaced() {
