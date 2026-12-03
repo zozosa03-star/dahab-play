@@ -46,6 +46,7 @@ import java.util.Collections;
 
 
 public class MainActivity extends Activity {
+    private static final long MAX_APK_SIZE_BYTES = 3L * 1024L * 1024L * 1024L;
     private static final int REQUEST_ADHAN_AUDIO = 4102;
     private static final int REQUEST_LOCATION_PERMISSION = 4103;
     private static final int REQUEST_FILE_CHOOSER = 4104;
@@ -515,8 +516,8 @@ public class MainActivity extends Activity {
                     int code = connection.getResponseCode();
                     if (code < 200 || code >= 300) throw new Exception("فشل الخادم (" + code + ")");
                     total = connection.getContentLengthLong();
-                    if (total > 100L * 1024L * 1024L) {
-                        throw new Exception("حجم APK يتجاوز الحد المسموح (100 ميغابايت)");
+                    if (total > MAX_APK_SIZE_BYTES) {
+                        throw new Exception("حجم APK يتجاوز الحد المسموح (3 جيجابايت)");
                     }
                     String contentType = connection.getContentType();
                     if (contentType != null &&
@@ -530,8 +531,8 @@ public class MainActivity extends Activity {
                         int count;
                         while ((count = in.read(buffer)) != -1) {
                             received += count;
-                            if (received > 100L * 1024L * 1024L) {
-                                throw new Exception("حجم APK تجاوز الحد المسموح (100 ميغابايت)");
+                            if (received > MAX_APK_SIZE_BYTES) {
+                                throw new Exception("حجم APK تجاوز الحد المسموح (3 جيجابايت)");
                             }
                             out.write(buffer, 0, count);
                             JSONObject progress = new JSONObject();
