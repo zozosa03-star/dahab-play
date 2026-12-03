@@ -961,7 +961,13 @@ private fun StoreRoot(
                                 Button(onClick = {
                                     scope.launch {
                                         sectionBusy = true
-                                        supportResult = if (supportName.trim().length < 2 || supportSubject.trim().length < 3 || supportBody.trim().length < 10) "أكمل الاسم والعنوان والتفاصيل (10 أحرف على الأقل)." else onSubmitSupportMessage(supportName, supportEmail, supportKind, supportSubject, supportBody)
+                                        supportResult = when {
+                                            supportName.trim().length < 2 -> "أدخل الاسم بشكل صحيح."
+                                            !android.util.Patterns.EMAIL_ADDRESS.matcher(supportEmail.trim()).matches() -> "أدخل بريداً إلكترونياً صحيحاً."
+                                            supportKind !in listOf("inquiry", "complaint", "app_report", "ad_report", "copyright") -> "اختر نوع رسالة صحيحاً."
+                                            supportSubject.trim().length < 3 || supportBody.trim().length < 10 -> "أكمل عنوان الرسالة والتفاصيل (10 أحرف على الأقل)."
+                                            else -> onSubmitSupportMessage(supportName, supportEmail, supportKind, supportSubject, supportBody)
+                                        }
                                         if (supportResult?.startsWith("وصلت") == true) {
                                             supportSubject = ""; supportBody = ""
                                             if (user != null) accountMessages = loadAccountMessages()
