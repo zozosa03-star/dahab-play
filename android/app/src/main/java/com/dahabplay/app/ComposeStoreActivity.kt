@@ -196,7 +196,25 @@ class ComposeStoreActivity : ComponentActivity() {
             .optString("message", "تم إرسال طلب الدفع للمراجعة.")
     } catch (e: Exception) { e.message ?: "تعذر إرسال طلب الدفع." }
 
-    private suspend fun fetchDeveloperRequestStatus(): DeveloperRequestStatus = try {\n        val root = apiRequest("api/developer/request-status")\n        DeveloperRequestStatus(root.optString("status", "none"), root.optString("review_note"), root.optString("created_at"))\n    } catch (e: Exception) { DeveloperRequestStatus("error", e.message ?: "تعذر تحميل حالة الطلب.", "") }\n\n    private suspend fun submitDeveloperRequest(note: String): String? = try {\n        apiRequest("api/developer/request", "POST", JSONObject().put("note", note.trim())).optString("message", "تم إرسال الطلب.")\n    } catch (e: Exception) { e.message ?: "تعذر إرسال الطلب." }\n\n    private suspend fun fetchOwnerDeveloperRequests(): List<DeveloperRequest> = try {\n        val array = apiRequest("api/owner/developer-requests").optJSONArray("requests") ?: JSONArray()\n        buildList { for (i in 0 until array.length()) { val item = array.optJSONObject(i) ?: continue; add(DeveloperRequest(item.optString("id"), item.optString("uid"), item.optString("display_name"), item.optString("email"), item.optString("note"), item.optString("status"), item.optString("created_at"))) } }\n    } catch (_: Exception) { emptyList() }\n\n    private suspend fun reviewDeveloperRequest(id: String, approved: Boolean, note: String): String? = try {\n        apiRequest("api/owner/developer-requests/${URLEncoder.encode(id, \"UTF-8\")}/review", "POST", JSONObject().put("status", if (approved) "approved" else "rejected").put("note", note)).optString("message", "تمت مراجعة الطلب.")\n    } catch (e: Exception) { e.message ?: "تعذرت مراجعة الطلب." }\n\n    private suspend fun fetchOwnerDeveloperPayments(): List<OwnerDeveloperPayment> = try {
+    private suspend fun fetchDeveloperRequestStatus(): DeveloperRequestStatus = try {
+        val root = apiRequest("api/developer/request-status")
+        DeveloperRequestStatus(root.optString("status", "none"), root.optString("review_note"), root.optString("created_at"))
+    } catch (e: Exception) { DeveloperRequestStatus("error", e.message ?: "تعذر تحميل حالة الطلب.", "") }
+
+    private suspend fun submitDeveloperRequest(note: String): String? = try {
+        apiRequest("api/developer/request", "POST", JSONObject().put("note", note.trim())).optString("message", "تم إرسال الطلب.")
+    } catch (e: Exception) { e.message ?: "تعذر إرسال الطلب." }
+
+    private suspend fun fetchOwnerDeveloperRequests(): List<DeveloperRequest> = try {
+        val array = apiRequest("api/owner/developer-requests").optJSONArray("requests") ?: JSONArray()
+        buildList { for (i in 0 until array.length()) { val item = array.optJSONObject(i) ?: continue; add(DeveloperRequest(item.optString("id"), item.optString("uid"), item.optString("display_name"), item.optString("email"), item.optString("note"), item.optString("status"), item.optString("created_at"))) } }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun reviewDeveloperRequest(id: String, approved: Boolean, note: String): String? = try {
+        apiRequest("api/owner/developer-requests/${URLEncoder.encode(id, \"UTF-8\")}/review", "POST", JSONObject().put("status", if (approved) "approved" else "rejected").put("note", note)).optString("message", "تمت مراجعة الطلب.")
+    } catch (e: Exception) { e.message ?: "تعذرت مراجعة الطلب." }
+
+    private suspend fun fetchOwnerDeveloperPayments(): List<OwnerDeveloperPayment> = try {
         val array = apiRequest("api/owner/developer-payments").optJSONArray("requests") ?: JSONArray()
         buildList {
             for (i in 0 until array.length()) {
@@ -662,7 +680,6 @@ private fun StoreRoot(
     var selected by remember { mutableStateOf("رئيسية") }
     var authDialog by remember { mutableStateOf(false) }
     var authCreate by remember { mutableStateOf(false) }
-    var developerAccount by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
@@ -701,7 +718,11 @@ private fun StoreRoot(
     var developerApps by remember { mutableStateOf<List<DeveloperApp>>(emptyList()) }
     var developerPayment by remember { mutableStateOf(DeveloperPaymentInfo("", 15, false, "", "", "")) }
     var developerPaymentCode by remember { mutableStateOf("") }
-    var developerPaymentMessage by remember { mutableStateOf<String?>(null) }\n    var developerRequestStatus by remember { mutableStateOf(DeveloperRequestStatus("none", "", "")) }\n    var developerRequestNote by remember { mutableStateOf("") }\n    var developerRequestMessage by remember { mutableStateOf<String?>(null) }\n    var ownerDeveloperRequests by remember { mutableStateOf<List<DeveloperRequest>>(emptyList()) }\n    var ownerDeveloperRequestMessage by remember { mutableStateOf<String?>(null) }
+    var developerPaymentMessage by remember { mutableStateOf<String?>(null) }
+    var developerRequestStatus by remember { mutableStateOf(DeveloperRequestStatus("none", "", "")) }
+    var developerRequestNote by remember { mutableStateOf("") }
+    var developerRequestMessage by remember { mutableStateOf<String?>(null) }
+    var ownerDeveloperRequests by remember { mutableStateOf<List<DeveloperRequest>>(emptyList()) }\n    var ownerDeveloperRequestMessage by remember { mutableStateOf<String?>(null) }
     var ownerDeveloperPayments by remember { mutableStateOf<List<OwnerDeveloperPayment>>(emptyList()) }
     var ownerDeveloperPaymentMessage by remember { mutableStateOf<String?>(null) }
     var developerAppName by remember { mutableStateOf("") }
@@ -776,7 +797,18 @@ private fun StoreRoot(
             sectionBusy = true
             developerApps = loadDeveloperApps()
             sectionBusy = false
-        } else if (selected == "طلبات المطورين" && user?.role == "owner") {\n            sectionBusy = true\n            ownerDeveloperRequests = loadOwnerDeveloperRequests()\n            ownerDeveloperRequestMessage = null\n            sectionBusy = false\n        } else if (selected == "طلب مطور" && user != null) {\n            sectionBusy = true\n            developerRequestStatus = loadDeveloperRequestStatus()\n            developerRequestMessage = null\n            if (user.role == "developer") developerPayment = loadDeveloperPayment()\n            sectionBusy = false\n        } else if (selected == "مدفوعات المطورين" && user?.role == "owner") {
+        } else if (selected == "طلبات المطورين" && user?.role == "owner") {
+            sectionBusy = true
+            ownerDeveloperRequests = loadOwnerDeveloperRequests()
+            ownerDeveloperRequestMessage = null
+            sectionBusy = false
+        } else if (selected == "طلب مطور" && user != null) {
+            sectionBusy = true
+            developerRequestStatus = loadDeveloperRequestStatus()
+            developerRequestMessage = null
+            if (user.role == "developer") developerPayment = loadDeveloperPayment()
+            sectionBusy = false
+        } else if (selected == "مدفوعات المطورين" && user?.role == "owner") {
             sectionBusy = true
             ownerDeveloperPayments = loadOwnerDeveloperPayments()
             ownerDeveloperPaymentMessage = null
@@ -816,6 +848,7 @@ private fun StoreRoot(
                     if (user?.role == "developer") add("إدارة تطبيقاتي")
                     if (user?.role == "owner") {
                         add("لوحة المالك")
+                        add("طلبات المطورين")
                         add("رسائل الإدارة")
                         add("إدارة المستخدمين")
                         add("الأمان")
@@ -1542,10 +1575,7 @@ private fun StoreRoot(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (authCreate) {
                         OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("الاسم") }, singleLine = true)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            
-                            Text("طلب حساب مطوّر — الباقة 15$ مدى الحياة", color = Ink, fontSize = 13.sp)
-                        }
+                        Text("بعد إنشاء الحساب يمكنك تقديم طلب مطوّر مجاناً، وتتم الموافقة من المالك.", color = Ink, fontSize = 12.sp)
                     }
                     OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("البريد الإلكتروني") }, singleLine = true)
                     OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
