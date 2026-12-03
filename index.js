@@ -1756,12 +1756,14 @@ export default {
           try { return Number((await env.DB.prepare(sql).first())?.total || 0); }
           catch { return null; }
         };
-        const [apps, pending, ads, users, updates] = await Promise.all([
+        const [apps, pending, ads, users, updates, developerRequests, appPayments] = await Promise.all([
           count("SELECT COUNT(*) AS total FROM apps"),
           count("SELECT COUNT(*) AS total FROM apps WHERE status='pending_review'"),
           count("SELECT COUNT(*) AS total FROM ad_inquiries WHERE status='pending'"),
           count("SELECT COUNT(*) AS total FROM users"),
-          count("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'")
+          count("SELECT COUNT(*) AS total FROM app_updates WHERE status='pending_review'"),
+          count("SELECT COUNT(*) AS total FROM developer_requests WHERE status='pending'"),
+          count("SELECT COUNT(*) AS total FROM payment_requests WHERE purpose='app_submission' AND status='pending'")
         ]);
         let onlineUsers = 0;
         try { onlineUsers = Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM user_presence WHERE last_seen_at>=datetime('now','-2 minutes')").first())?.total || 0); } catch {}
@@ -1781,7 +1783,9 @@ export default {
         if (ads === null) warnings.push("ad_inquiries");
         if (users === null) warnings.push("users");
         if (updates === null) warnings.push("app_updates");
-        return json({ stats: { apps:apps||0, pending_apps:pending||0, pending_updates:updates||0, pending_ads:ads||0, users:users||0, online_users:onlineUsers, ...visitors }, warnings });
+        if (developerRequests === null) warnings.push("developer_requests");
+        if (appPayments === null) warnings.push("payment_requests");
+        return json({ stats: { apps:apps||0, pending_apps:pending||0, pending_updates:updates||0, pending_ads:ads||0, pending_developer_requests:developerRequests||0, pending_app_payments:appPayments||0, users:users||0, online_users:onlineUsers, ...visitors }, warnings });
       }
 
       if (url.pathname === "/api/owner/apps/2113-catalog" && request.method === "GET") {
