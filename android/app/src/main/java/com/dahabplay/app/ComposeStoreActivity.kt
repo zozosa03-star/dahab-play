@@ -1076,16 +1076,16 @@ private fun StoreRoot(
                                 when (developerRequestStatus.status) {
                                     "pending" -> Text("طلبك قيد المراجعة لدى الإدارة.", color = Gold, fontWeight = FontWeight.Bold)
                                     "approved" -> Text("تمت الموافقة. سجّل الخروج ثم الدخول لتحديث صلاحيات حسابك.", color = Emerald, fontWeight = FontWeight.Bold)
-                                    "rejected" -> Text("تم رفض الطلب السابق. يمكنك إرسال طلب جديد بعد التعديل.", color = MaterialTheme.colorScheme.error)
                                     "error" -> Text(developerRequestStatus.note, color = MaterialTheme.colorScheme.error)
                                     else -> {
+                                        if (developerRequestStatus.status == "rejected") Text("تم رفض الطلب السابق. يمكنك إرسال طلب جديد بعد التعديل.", color = MaterialTheme.colorScheme.error)
                                         OutlinedTextField(value = developerRequestNote, onValueChange = { developerRequestNote = it.take(300) }, label = { Text("معلومات عنك أو عن تطبيقك (اختياري)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                                         Button(onClick = { scope.launch {
                                             sectionBusy = true
                                             developerRequestMessage = onSubmitDeveloperRequest(developerRequestNote)
                                             developerRequestStatus = loadDeveloperRequestStatus()
                                             sectionBusy = false
-                                        } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("إرسال طلب مطوّر مجاناً") }
+                                        } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (developerRequestStatus.status == "rejected") "إعادة إرسال الطلب" else "إرسال طلب مطوّر مجاناً") }
                                     }
                                 }
                                 developerRequestMessage?.let { Text(it, color = if (it.contains("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
