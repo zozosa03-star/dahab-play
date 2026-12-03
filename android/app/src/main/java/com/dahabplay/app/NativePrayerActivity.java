@@ -53,8 +53,7 @@ public class NativePrayerActivity extends Activity {
         super.onCreate(state);
         isDarkMode = getSharedPreferences("dahab_native", MODE_PRIVATE).getBoolean("dark_mode", true);
         applyPalette();
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        updateSystemBars();
         buildUi();
         loadSaved();
     }
@@ -75,9 +74,13 @@ public class NativePrayerActivity extends Activity {
         }
     }
 
+    private void updateSystemBars() {
+        updateSystemBars();
+        getWindow().getDecorView().setSystemUiVisibility(isDarkMode ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+    }
+
     private void buildUi() {
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        updateSystemBars();
         ScrollView scroll = new ScrollView(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
