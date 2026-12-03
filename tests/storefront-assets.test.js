@@ -126,6 +126,10 @@ test("curated Android games are imported before general apps and popular officia
   assert.match(worker, /const gameCategories = new Set\(\[/);
   assert.match(worker, /const orderedEntries = \[\.\.\.telegramEntries, \.\.\.gameEntries, \.\.\.otherEntries\]/);
   assert.match(worker, /gameRemaining = Math\.max\(0, 100 - Number\(gameCountRow\?\.total \|\| 0\)\)/);
+  assert.match(worker, /const appEntries = eligible\.filter\(item => !isGameEntry\(item\)\)/);
+  assert.match(worker, /let appRemaining = 151/);
+  assert.match(worker, /importedGameCount/);
+  assert.match(worker, /مصدر 2113 لا يوفر ألعاباً مؤهلة كافية/);
   for (const game of ["Roblox", "Asphalt Legends", "EA SPORTS FC Mobile", "Brawl Stars", "Subway Surfers", "Candy Crush Saga", "Hill Climb Racing 2", "Among Us", "Mobile Legends: Bang Bang", "Call of Duty: Mobile", "Stumble Guys", "Pokémon GO"]) {
     assert.ok(app.includes('name:' + JSON.stringify(game)), "missing official game listing " + game);
   }
