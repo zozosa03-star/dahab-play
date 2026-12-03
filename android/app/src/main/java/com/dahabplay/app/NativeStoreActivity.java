@@ -410,16 +410,22 @@ public class NativeStoreActivity extends Activity {
     private void showAppDetails(JSONObject app) {
         String source = app.optString("source_url", "");
         String download = app.optString("download_url", "");
+        boolean officialDirect = "official_direct".equals(app.optString("source_kind", ""))
+            && source.startsWith("https://");
+        String sourceExplanation = officialDirect
+            ? "رابط تنزيل مباشر من خوادم الشركة الناشرة؛ دهب بلاي لا يستضيف الملف ولا يعيد توزيعه."
+            : app.optString("source_reason", "التنزيل غير متاح حالياً.");
         String message = app.optString("description", "") + "\n\nالإصدار: " + app.optString("version", "غير محدد")
             + "\nالمطور: " + app.optString("developer", "غير محدد")
-            + "\n\n" + (download.isEmpty() ? app.optString("source_reason", "التنزيل غير متاح حالياً.") : "ملف التنزيل متاح من دهب بلاي.");
+            + "\n\n" + (download.isEmpty() ? sourceExplanation : "ملف التنزيل متاح من دهب بلاي.");
         if (!source.isEmpty() && !download.isEmpty()) message += "\\n\\nالمصدر الرسمي: " + source;
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
             .setTitle(app.optString("name", "تفاصيل التطبيق"))
             .setMessage(message)
             .setNegativeButton("إغلاق", null);
         if (!download.isEmpty()) dialog.setPositiveButton("تنزيل APK", (d,w) -> enqueueVerifiedDownload(app, download));
-        else if (!source.isEmpty()) dialog.setPositiveButton("المصدر الرسمي", (d,w) -> openUrl(source));
+        else if (officialDirect) dialog.setPositiveButton("تنزيل من خوادم الشركة", (d,w) -> openUrl(source));
+        else if (!source.isEmpty()) dialog.setPositiveButton("فتح الموقع الرسمي", (d,w) -> openUrl(source));
         if (!app.optString("id", "").isEmpty()) dialog.setNeutralButton("حفظ بمكتبتي", (d,w) -> saveToLibrary(app));
         dialog.show();
     }
