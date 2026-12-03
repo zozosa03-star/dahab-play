@@ -1031,37 +1031,65 @@ private fun StoreRoot(
                             }
                         } else if (selected == "طلب مطور") {
                             if (user == null) {
-                                Text("أنشئ حساب مطوّر أولاً للوصول إلى الباقة.", color = Ink)
-                                Button(onClick = { authCreate = true; developerAccount = true; authError = null; authDialog = true }) { Text("إنشاء حساب مطوّر") }
-                            } else if (user.role != "developer") Text("هذا الحساب ليس حساب مطوّر.", color = MaterialTheme.colorScheme.error)
+                                Text("أنشئ حساب مستخدم أولاً، ثم أرسل طلب صلاحية مطوّر مجاناً.", color = Ink)
+                                Button(onClick = { authCreate = true; authError = null; authDialog = true }) { Text("إنشاء حساب") }
+                            } else if (user.role == "developer") {
+                                Text("تمت الموافقة على حسابك كمطوّر.", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("باقة المطوّر مدى الحياة: ${developerPayment.amountUsd} دولار. رفع غير محدود وتحديثات مجانية وإعلان أسبوعي.", color = Ink)
+                                if (developerPayment.active) Text("اشتراكك مفعّل مدى الحياة.", color = Emerald)
+                                else Text("يمكنك متابعة تفعيل الباقة عبر شام كاش من هذه الصفحة.", color = Ink.copy(alpha = .7f))
+                            } else {
+                                Text("طلب حساب المطوّر مجاني، وتفعيل صلاحية المطوّر يحتاج موافقة المالك أولاً. لا يتم منح الصلاحية بمجرد التسجيل.", color = Ink)
+                                when (developerRequestStatus.status) {
+                                    "pending" -> Text("طلبك قيد المراجعة لدى الإدارة.", color = Gold, fontWeight = FontWeight.Bold)
+                                    "approved" -> Text("تمت الموافقة. سجّل الخروج ثم الدخول لتحديث صلاحيات حسابك.", color = Emerald, fontWeight = FontWeight.Bold)
+                                    "rejected" -> Text("تم رفض الطلب السابق. يمكنك إرسال طلب جديد بعد التعديل.", color = MaterialTheme.colorScheme.error)
+                                    "error" -> Text(developerRequestStatus.note, color = MaterialTheme.colorScheme.error)
+                                    else -> {
+                                        OutlinedTextField(value = developerRequestNote, onValueChange = { developerRequestNote = it.take(300) }, label = { Text("معلومات عنك أو عن تطبيقك (اختياري)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                        Button(onClick = { scope.launch {
+                                            sectionBusy = true
+                                            developerRequestMessage = onSubmitDeveloperRequest(developerRequestNote)
+                                            developerRequestStatus = loadDeveloperRequestStatus()
+                                            sectionBusy = false
+                                        } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("إرسال طلب مطوّر مجاناً") }
+                                    }
+                                }
+                                developerRequestMessage?.let { Text(it, color = if (it.contains("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                            }
+                            OutlinedButton(onClick = { scope.launch { sectionBusy = true; if (user != null) developerRequestStatus = loadDeveloperRequestStatus(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث حالة الطلب") }
+                        } else if (selected == "طلبات المطورين") {
+                            if (user?.role != "owner") Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             else {
-                                Text("باقة المطوّر مدى الحياة — ${developerPayment.amountUsd}$ دفعة واحدة. رفع غير محدود وتحديثات مجانية وإعلان أسبوعي.", color = Ink)
-                                if (developerPayment.active) Text("اشتراكك مفعّل مدى الحياة. يمكنك رفع التطبيقات وتحديثها.", color = Emerald, fontWeight = FontWeight.Bold)
-                                else {
-                                    if (developerPayment.accountIdentifier.isBlank()) Text("تعذر تحميل بيانات التحويل. تواصل مع الإدارة.", color = MaterialTheme.colorScheme.error)
-                                    else {
-                                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-                                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                                Text("التحويل عبر شام كاش", color = Emerald, fontWeight = FontWeight.Bold)
-                                                Text("معرّف الحساب: ${developerPayment.accountIdentifier}", color = Ink)
-                                                Text("المبلغ المطلوب: ${developerPayment.amountUsd} USD", color = Ink, fontWeight = FontWeight.Bold)
-                                                Text("حوّل المبلغ ثم أدخل كود العملية.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                Text("طلبات حسابات المطورين. الموافقة هنا تمنح صلاحية المطوّر، ولا تفعّل الباقة المدفوعة تلقائياً.", color = Ink)
+                                ownerDeveloperRequestMessage?.let { Text(it, color = if (it.contains("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (ownerDeveloperRequests.isEmpty()) Text("لا توجد طلبات حالياً.", color = Ink.copy(alpha = .65f))
+                                ownerDeveloperRequests.filter { it.status == "pending" }.forEach { request ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(request.displayName, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(request.email, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            if (request.note.isNotBlank()) Text(request.note, color = Ink)
+                                            Text("تاريخ الطلب: ${request.createdAt}", color = Ink.copy(alpha = .55f), fontSize = 11.sp)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick = { scope.launch {
+                                                    sectionBusy = true
+                                                    ownerDeveloperRequestMessage = onReviewDeveloperRequest(request.id, true, "")
+                                                    ownerDeveloperRequests = loadOwnerDeveloperRequests()
+                                                    sectionBusy = false
+                                                } }, enabled = !sectionBusy, modifier = Modifier.weight(1f)) { Text("موافقة") }
+                                                OutlinedButton(onClick = { scope.launch {
+                                                    sectionBusy = true
+                                                    ownerDeveloperRequestMessage = onReviewDeveloperRequest(request.id, false, "")
+                                                    ownerDeveloperRequests = loadOwnerDeveloperRequests()
+                                                    sectionBusy = false
+                                                } }, enabled = !sectionBusy, modifier = Modifier.weight(1f)) { Text("رفض") }
                                             }
-                                        }
-                                        if (developerPayment.latestStatus == "pending") Text("طلبك قيد مراجعة المالك. كود العملية: ${developerPayment.transactionCode}", color = Gold, fontWeight = FontWeight.Bold)
-                                        else {
-                                            if (developerPayment.latestStatus == "rejected") Text("تم رفض الطلب السابق. ${developerPayment.reviewNote}", color = MaterialTheme.colorScheme.error)
-                                            OutlinedTextField(value = developerPaymentCode, onValueChange = { developerPaymentCode = it.take(100) }, label = { Text("كود عملية شام كاش") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                            Button(onClick = { scope.launch {
-                                                sectionBusy = true
-                                                developerPaymentMessage = if (developerPaymentCode.trim().length < 4) "أدخل كود العملية بشكل صحيح." else onSubmitDeveloperPayment(developerPaymentCode)
-                                                if (developerPaymentMessage?.startsWith("تعذر") != true) { developerPaymentCode = ""; developerPayment = loadDeveloperPayment() }
-                                                sectionBusy = false
-                                            } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("إرسال طلب التفعيل") }
                                         }
                                     }
                                 }
-                                developerPaymentMessage?.let { Text(it, color = if (it.startsWith("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerDeveloperRequests = loadOwnerDeveloperRequests(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الطلبات") }
                             }
                         } else if (selected == "إدارة تطبيقاتي") {
                             if (user?.role != "developer") {
@@ -1375,7 +1403,7 @@ private fun StoreRoot(
                         } else if (selected == "طلب مطور") {
                             Text("باقة المطوّر: 15 دولاراً أمريكياً دفعة واحدة مدى الحياة، وتشمل تطبيقات غير محدودة وتحديثات مجانية وإعلاناً أسبوعياً عن تطبيقاتك. ادخل بعد إنشاء الحساب لإتمام الدفع عبر شام كاش.", color = Ink)
                             if (user == null) {
-                                Button(onClick = { authCreate = true; developerAccount = true; authError = null; authDialog = true }) { Text("طلب حساب مطوّر") }
+                                Button(onClick = { authCreate = true; authError = null; authDialog = true }) { Text("طلب حساب مطوّر") }
                             } else if (user.role == "developer") {
                                 Text("حسابك مطوّر بالفعل. افتح إدارة تطبيقاتك من القائمة.", color = Emerald)
                             } else {
@@ -1515,7 +1543,7 @@ private fun StoreRoot(
                     if (authCreate) {
                         OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("الاسم") }, singleLine = true)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = developerAccount, onCheckedChange = { developerAccount = it })
+                            
                             Text("طلب حساب مطوّر — الباقة 15$ مدى الحياة", color = Ink, fontSize = 13.sp)
                         }
                     }
