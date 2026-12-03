@@ -69,8 +69,9 @@ public class NativeStoreActivity extends Activity {
     private JSONArray cachedCategories = new JSONArray();
 
     @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
         isDarkMode = getSharedPreferences("dahab_native", MODE_PRIVATE).getBoolean("dark_mode", true);
+        setTheme(isDarkMode ? R.style.AppThemeDark : R.style.AppTheme);
+        super.onCreate(state);
         applyPalette();
         updateSystemBars();
         sessionCookie = getSharedPreferences("dahab_native", MODE_PRIVATE).getString("session", "");
@@ -107,6 +108,7 @@ public class NativeStoreActivity extends Activity {
         isDarkMode = dark;
         getSharedPreferences("dahab_native", MODE_PRIVATE).edit().putBoolean("dark_mode", dark).apply();
         applyPalette();
+        setTheme(isDarkMode ? R.style.AppThemeDark : R.style.AppTheme);
         updateSystemBars();
         buildShell();
         renderCurrent();
