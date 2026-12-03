@@ -553,3 +553,56 @@ test("owner 2113 importer refuses a mismatched SHA-256 without storing the APK",
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("owner saves both payment fees atomically in one D1 batch", async () => {
+  const batches = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) { return { sql, values }; } };
+    },
+    async batch(statements) { batches.push(statements); return []; }
+  };
+  const response = await worker.fetch(request("/api/owner/payments/fees", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ fees: [
+      { fee_key: "app_submission", amount_minor: 5000000 },
+      { fee_key: "ad_campaign", amount_minor: 4000000 }
+    ] })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 200);
+  assert.equal(batches.length, 1);
+  assert.equal(batches[0].length, 4);
+  assert.match(batches[0][0].sql, /INSERT INTO commission_settings/);
+  assert.deepEqual(batches[0][0].values.slice(0, 2), ["app_submission", 5000000]);
+  assert.match(batches[0][2].sql, /INSERT INTO commission_settings/);
+  assert.deepEqual(batches[0][2].values.slice(0, 2), ["ad_campaign", 4000000]);
+});
+
+test("owner payment fee batch failure does not report a successful partial save", async () => {
+  let batchCalls = 0;
+  const DB = {
+    prepare(sql) { return { bind(...values) { return { sql, values }; } }; },
+    async batch() { batchCalls++; throw new Error("D1 batch failed"); }
+  };
+  const response = await worker.fetch(request("/api/owner/payments/fees", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ fees: [
+      { fee_key: "app_submission", amount_minor: 5000000 },
+      { fee_key: "ad_campaign", amount_minor: 4000000 }
+    ] })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 500);
+  assert.equal(batchCalls, 1);
+  assert.equal((await response.json()).error, "payment_fee_save_failed");
+});
