@@ -415,7 +415,7 @@ private fun AdHtmlContent(html: String) {
                     ): Boolean = true
                 }
                 loadDataWithBaseURL(
-                    "https://dahab-play.zoz03.workers.dev/",
+                    "https://dahab-play.zozosa03.workers.dev/",
                     prepareAdHtml(html),
                     "text/html",
                     "UTF-8",
@@ -426,7 +426,7 @@ private fun AdHtmlContent(html: String) {
         update = { view ->
             view.loadDataWithBaseURL(
                 "https://dahab-play.zozosa03.workers.dev/",
-                html,
+                prepareAdHtml(html),
                 "text/html",
                 "UTF-8",
                 null
