@@ -194,6 +194,40 @@
 </script>
 <!-- Cloud banner is rendered safely by app.js inside #main-ad-content. -->
 
+<script>
+  // Secure native bridge adapter. Android validates the trusted origin and main frame.
+  (function () {
+    const transport = window.DahabNativeTransport;
+    if (!transport || typeof transport.postMessage !== "function") return;
+    const send = (method, args) => {
+      try { transport.postMessage(JSON.stringify({ method, args: args || [] })); } catch (_) {}
+    };
+    transport.onmessage = event => {
+      try {
+        const message = JSON.parse(event.data || "{}");
+        if (message.method === "hasAdhanAudio" && typeof window.onNativeAdhanAudioStatus === "function") {
+          window.onNativeAdhanAudioStatus(!!message.result);
+        }
+      } catch (_) {}
+    };
+    window.DahabNative = Object.freeze({
+      getAppStatus: (...args) => send("getAppStatus", args),
+      startApkDownload: (...args) => send("startApkDownload", args),
+      installDownloadedApk: (...args) => send("installDownloadedApk", args),
+      openInstalledApp: (...args) => send("openInstalledApp", args),
+      uninstallApp: (...args) => send("uninstallApp", args),
+      pickAdhanAudio: (...args) => send("pickAdhanAudio", args),
+      hasAdhanAudio: (...args) => send("hasAdhanAudio", args),
+      previewAdhan: (...args) => send("previewAdhan", args),
+      clearAdhanAudio: (...args) => send("clearAdhanAudio", args),
+      openDateTimeSettings: (...args) => send("openDateTimeSettings", args),
+      setAdhanEnabled: (...args) => send("setAdhanEnabled", args),
+      schedulePrayerAlarms: (...args) => send("schedulePrayerAlarms", args),
+      requestPrayerPermissions: (...args) => send("requestPrayerPermissions", args),
+      openAlarmPermissionSettings: (...args) => send("openAlarmPermissionSettings", args)
+    });
+  })();
+</script>
 <script src="/prayer.js?v=20261202-settings-controls-1"></script>
 <script src="/app.js?v=20261203-home-ads-only-1"></script>
 </body></html>
