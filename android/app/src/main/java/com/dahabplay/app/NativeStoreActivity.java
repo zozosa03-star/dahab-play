@@ -334,7 +334,7 @@ public class NativeStoreActivity extends Activity {
         adContainer.setGravity(Gravity.CENTER);
         adContainer.setPadding(0, 0, 0, 0);
         adContainer.setBackgroundColor(BG);
-        body.addView(adContainer, new LinearLayout.LayoutParams(-1, -1));
+        body.addView(AdsHomeCompose.create(this, adContainer), new LinearLayout.LayoutParams(-1, -1));
         loadAds();
     }
 
