@@ -682,7 +682,6 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-      recordCompletedDownload(selectedDetailApp, blob.size, "browser");
       updateDetailDownloadProgress(100, "اكتمل التنزيل");
       apkLink.dataset.downloadComplete = "1";
       try { if (apkLink.dataset.downloadKey) localStorage.setItem(apkLink.dataset.downloadKey, "1"); } catch {}
