@@ -66,6 +66,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadCatalog = { category, query -> fetchCatalog(category, query) },
                     loadAccountSection = { section -> fetchAccountSection(section) },
                     loadOwnerAds = { fetchOwnerAds() },
+                    loadOwnerPendingApps = { fetchOwnerPendingApps() },
+                    onReviewOwnerApp = { id, approve -> reviewOwnerApp(id, approve) },
                     onSaveOwnerAd = { id, title, html, enabled -> saveOwnerAd(id, title, html, enabled) },
                     onDeleteOwnerAd = { id -> deleteOwnerAd(id) },
                     onAuthenticate = { email, password, displayName, create, developer -> authenticate(email, password, displayName, create, developer) },
@@ -140,6 +142,22 @@ class ComposeStoreActivity : ComponentActivity() {
         authUser = null
         null
     } catch (e: Exception) { e.message ?: "تعذر تسجيل الخروج." }
+
+    private suspend fun fetchOwnerPendingApps(): List<OwnerPendingApp> = try {
+        val array = apiRequest("api/owner/apps?status=pending_review").optJSONArray("apps") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val app = array.optJSONObject(i) ?: continue
+                add(OwnerPendingApp(app.optString("id"), app.optString("name"), app.optString("description"), app.optString("version"), app.optString("category")))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun reviewOwnerApp(id: String, approve: Boolean): String? = try {
+        val payload = JSONObject().put("status", if (approve) "approved" else "rejected")
+        apiRequest("api/owner/apps/" + id + "/review", "POST", payload)
+        null
+    } catch (e: Exception) { e.message ?: "تعذرت مراجعة التطبيق." }
 
     private suspend fun fetchOwnerAds(): List<ManagedAd> = try {
         val array = apiRequest("api/owner/ads/manage").optJSONArray("ads") ?: JSONArray()
@@ -303,6 +321,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
 
 private data class AdCard(val title: String, val htmlCode: String)
 private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean)
+private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
 private data class StoreApp(
     val id: String,
     val name: String,
@@ -323,6 +342,8 @@ private fun StoreRoot(
     loadCatalog: suspend (String, String) -> List<StoreApp>,
     loadAccountSection: suspend (String) -> String,
     loadOwnerAds: suspend () -> List<ManagedAd>,
+    loadOwnerPendingApps: suspend () -> List<OwnerPendingApp>,
+    onReviewOwnerApp: suspend (String, Boolean) -> String?,
     onSaveOwnerAd: suspend (String, String, String, Boolean) -> String?,
     onDeleteOwnerAd: suspend (String) -> String?,
     onAuthenticate: suspend (String, String, String, Boolean, Boolean) -> String?,
@@ -349,6 +370,8 @@ private fun StoreRoot(
     var ads by remember { mutableStateOf<List<AdCard>>(emptyList()) }
     var loadingAds by remember { mutableStateOf(true) }
     var managedAds by remember { mutableStateOf<List<ManagedAd>>(emptyList()) }
+    var pendingOwnerApps by remember { mutableStateOf<List<OwnerPendingApp>>(emptyList()) }
+    var ownerReviewError by remember { mutableStateOf<String?>(null) }
     var editingAdId by remember { mutableStateOf("") }
     var editingAdTitle by remember { mutableStateOf("") }
     var editingAdHtml by remember { mutableStateOf("") }
@@ -365,6 +388,10 @@ private fun StoreRoot(
             loadingApps = true
             apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
             loadingApps = false
+        } else if (selected == "لوحة المالك" && user?.role == "owner") {
+            sectionBusy = true
+            pendingOwnerApps = loadOwnerPendingApps()
+            sectionBusy = false
         } else if (selected == "إدارة الإعلانات" && user?.role == "owner") {
             sectionBusy = true
             managedAds = loadOwnerAds()
@@ -494,6 +521,44 @@ private fun StoreRoot(
                         if (selected == "حسابي" && user == null) {
                             Text("سجّل الدخول أو أنشئ حساباً للوصول إلى حسابك.", color = Ink)
                             Button(onClick = { authDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الدخول") }
+                        } else if (selected == "لوحة المالك") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text(sectionText, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
+                                Text("طلبات التطبيقات بانتظار المراجعة", color = Emerald, fontWeight = FontWeight.Bold)
+                                ownerReviewError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (pendingOwnerApps.isEmpty()) Text("لا توجد طلبات معلّقة حالياً.", color = Ink.copy(alpha = .65f))
+                                pendingOwnerApps.forEach { app ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(app.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("الإصدار: ${app.version} • التصنيف: ${app.category}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            if (app.description.isNotBlank()) Text(app.description, color = Ink)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick = {
+                                                    scope.launch {
+                                                        sectionBusy = true
+                                                        ownerReviewError = onReviewOwnerApp(app.id, true)
+                                                        if (ownerReviewError == null) pendingOwnerApps = loadOwnerPendingApps()
+                                                        sectionBusy = false
+                                                    }
+                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("موافقة ونشر") }
+                                                OutlinedButton(onClick = {
+                                                    scope.launch {
+                                                        sectionBusy = true
+                                                        ownerReviewError = onReviewOwnerApp(app.id, false)
+                                                        if (ownerReviewError == null) pendingOwnerApps = loadOwnerPendingApps()
+                                                        sectionBusy = false
+                                                    }
+                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض") }
+                                            }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; pendingOwnerApps = loadOwnerPendingApps(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الطلبات") }
+                            }
                         } else if (selected == "إدارة الإعلانات") {
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
