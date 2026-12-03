@@ -183,7 +183,7 @@ public class NativeStoreActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setBackgroundColor(PANEL);
         nav.setPadding(dp(4), dp(6), dp(4), dp(6));
-        String[][] items = {{"⌂\\nالرئيسية","home"},{"▦\\nالأقسام","catalog"},{"⇩\\nالتنزيلات","downloads"},{"▣\\nمكتبتي","library"},{"★\\nحسابي","account"}};
+        String[][] items = {{"⌂\nالرئيسية","home"},{"▦\nالأقسام","catalog"},{"⇩\nالتنزيلات","downloads"},{"▣\nمكتبتي","library"},{"★\nحسابي","account"}};
         for (String[] item : items) {
             Button b = button(item[0], false);
             b.setTextSize(11);
@@ -531,7 +531,7 @@ public class NativeStoreActivity extends Activity {
         String message = app.optString("description", "") + "\n\nالإصدار: " + app.optString("version", "غير محدد")
             + "\nالمطور: " + app.optString("developer", "غير محدد")
             + "\n\n" + (download.isEmpty() ? sourceExplanation : "ملف التنزيل متاح من دهب بلاي.");
-        if (!source.isEmpty() && !download.isEmpty()) message += "\\n\\nالمصدر الرسمي: " + source;
+        if (!source.isEmpty() && !download.isEmpty()) message += "\n\nالمصدر الرسمي: " + source;
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
             .setTitle(app.optString("name", "تفاصيل التطبيق"))
             .setMessage(message)
