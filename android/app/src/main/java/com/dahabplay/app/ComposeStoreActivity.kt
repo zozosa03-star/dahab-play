@@ -1234,9 +1234,9 @@ private fun StoreRoot(
                                 }
                             }
                         } else if (selected == "طلب مطور") {
-                            Text("إنشاء حساب المطوّر مجاني. حالياً يتيح الخادم اختيار نوع الحساب عند التسجيل الجديد، ولا يوجد مسار آمن لتحويل حساب قائم مباشرةً.", color = Ink)
+                            Text("باقة المطوّر: 15 دولاراً أمريكياً دفعة واحدة مدى الحياة، وتشمل تطبيقات غير محدودة وتحديثات مجانية وإعلاناً أسبوعياً عن تطبيقاتك. يلزم ربط الدفع والتحقق من شام كاش قبل اعتماد التفعيل النهائي.", color = Ink)
                             if (user == null) {
-                                Button(onClick = { authCreate = true; developerAccount = true; authError = null; authDialog = true }) { Text("إنشاء حساب مطوّر مجاني") }
+                                Button(onClick = { authCreate = true; developerAccount = true; authError = null; authDialog = true }) { Text("طلب حساب مطوّر") }
                             } else if (user.role == "developer") {
                                 Text("حسابك مطوّر بالفعل. افتح إدارة تطبيقاتك من القائمة.", color = Emerald)
                             } else {
@@ -1377,7 +1377,7 @@ private fun StoreRoot(
                         OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("الاسم") }, singleLine = true)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = developerAccount, onCheckedChange = { developerAccount = it })
-                            Text("إنشاء حساب مطوّر (مجاني)", color = Ink, fontSize = 13.sp)
+                            Text("طلب حساب مطوّر — الباقة 15$ مدى الحياة", color = Ink, fontSize = 13.sp)
                         }
                     }
                     OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("البريد الإلكتروني") }, singleLine = true)
