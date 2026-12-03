@@ -290,6 +290,7 @@ categories?.addEventListener("click", event => {
 const appDetailDialog = document.querySelector("#app-detail-dialog");
 let selectedDetailApp = null;
 let nativeDownloadActive = "";
+const nativeDownloadApps = new Map();
 function dahabVersionCompare(a, b) {
   const left = String(a || "").match(/\\d+/g)?.map(Number) || [];
   const right = String(b || "").match(/\\d+/g)?.map(Number) || [];
@@ -353,7 +354,16 @@ window.onDahabAppStatus = raw => {
 window.onDahabNativeDownloadProgress = raw => {
   let data;
   try { data = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return; }
-  if (!selectedDetailApp || data.appId !== nativeAppId(selectedDetailApp)) return;
+  const matchingSelectedApp = selectedDetailApp && data.appId === nativeAppId(selectedDetailApp);
+  const completedApp = nativeDownloadApps.get(data.appId) || (matchingSelectedApp ? selectedDetailApp : null);
+  if (data.done && completedApp) {
+    recordCompletedDownload(completedApp, data.received, "android");
+    nativeDownloadApps.delete(data.appId);
+    if (matchingSelectedApp) window.DahabNative?.getAppStatus(nativeAppId(completedApp), completedApp.package_name || "", nativeVersion(completedApp));
+  } else if (data.error) {
+    nativeDownloadApps.delete(data.appId);
+  }
+  if (!matchingSelectedApp) return;
   const progress = document.querySelector("#app-detail-progress");
   const received = Number(data.received) || 0, total = Number(data.total) > 0 ? Number(data.total) : 0;
   const percent = total > 0 ? Math.max(1, Math.min(100, Math.round(received / total * 100))) : (data.done ? 100 : 0);
@@ -373,12 +383,8 @@ window.onDahabNativeDownloadProgress = raw => {
   const status = document.querySelector("#app-detail-download-status");
   if (status) status.textContent = data.error ? data.error : data.done ? "اكتمل التنزيل · أصبح زر التثبيت جاهزاً." : "جاري التنزيل · " + sizeText;
   if (data.done || data.error) {
-    nativeDownloadActive = "";
-    if (data.done) {
-      recordCompletedDownload(selectedDetailApp, data.received, "android");
-      window.DahabNative?.getAppStatus(nativeAppId(selectedDetailApp), selectedDetailApp.package_name || "", nativeVersion(selectedDetailApp));
-    }
-    else {
+    if (nativeDownloadActive === data.appId) nativeDownloadActive = "";
+    if (data.error) {
       const button = document.querySelector('#app-detail-download [data-native-action]');
       if (button) { button.disabled = false; button.dataset.nativeAction = "download"; button.textContent = "إعادة المحاولة"; }
     }
@@ -614,6 +620,7 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
     if (action === "download") {
       if (nativeDownloadActive === id) return;
       nativeDownloadActive = id;
+      nativeDownloadApps.set(id, { ...app });
       nativeButton.disabled = true;
       nativeButton.innerHTML = '<span class="install-button-spinner"></span><span>جاري التنزيل</span>';
       updateDetailDownloadProgress(0, "بدء التنزيل");
