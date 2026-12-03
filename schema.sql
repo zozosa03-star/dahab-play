@@ -266,3 +266,46 @@ CREATE TABLE IF NOT EXISTS user_library (
   FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_user_library_app ON user_library(app_id);
+
+
+-- Free developer enrollment requests; approval is required before developer permissions are granted.
+CREATE TABLE IF NOT EXISTS developer_requests (
+  id TEXT PRIMARY KEY,
+  uid TEXT NOT NULL UNIQUE,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_by TEXT,
+  reviewed_at TEXT,
+  review_note TEXT,
+  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE,
+  FOREIGN KEY(reviewed_by) REFERENCES users(uid)
+);
+CREATE INDEX IF NOT EXISTS idx_developer_requests_status ON developer_requests(status, created_at);
+
+-- Owner/user inbox. A NULL uid with audience='broadcast' is a global announcement.
+CREATE TABLE IF NOT EXISTS user_admin_messages (
+  id TEXT PRIMARY KEY,
+  uid TEXT,
+  sender_uid TEXT,
+  sender_role TEXT NOT NULL CHECK(sender_role IN ('user','owner')),
+  body TEXT NOT NULL,
+  audience TEXT NOT NULL DEFAULT 'private' CHECK(audience IN ('private','broadcast')),
+  read_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE,
+  FOREIGN KEY(sender_uid) REFERENCES users(uid)
+);
+CREATE INDEX IF NOT EXISTS idx_user_admin_messages_uid ON user_admin_messages(uid, created_at);
+CREATE INDEX IF NOT EXISTS idx_user_admin_messages_audience ON user_admin_messages(audience, created_at);
+
+-- Authenticated presence heartbeat, separate from anonymous visitor analytics.
+CREATE TABLE IF NOT EXISTS user_presence (
+  uid TEXT PRIMARY KEY,
+  last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_user_presence_last_seen ON user_presence(last_seen_at);
+
+INSERT OR IGNORE INTO commission_settings (fee_key, amount_minor, currency)
+VALUES ('app_submission', 0, 'SYP'), ('ad_campaign', 0, 'SYP');
