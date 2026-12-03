@@ -462,29 +462,38 @@ async function run2113Automation(env, force = false) {
     // Every imported APK still passes the same license, signer, hash and tracker checks.
     const gameCategories = new Set([
       "Strategy Games", "Sandbox Games", "Adventure & RPG", "Simulation Games",
-      "Racing Games", "Educational Games", "Puzzle & Arcade", "Game Tools",
-      "PC Emulators", "Minecraft Launchers", "Console Emulators", "Game Streaming"
+      "Racing Games", "Educational Games", "Puzzle & Arcade"
     ]);
     const isGameEntry = item => gameCategories.has(cleanText(item?.category, 80));
     const telegramEntries = eligible.filter(item => item.package === "org.telegram.messenger.web");
     const gameEntries = eligible.filter(isGameEntry);
+    const appEntries = eligible.filter(item => !isGameEntry(item));
     const otherEntries = eligible.filter(item => item.package !== "org.telegram.messenger.web" && !isGameEntry(item));
     const orderedEntries = [...telegramEntries, ...gameEntries, ...otherEntries];
     let gameRemaining = 100;
+    let existingGameCount = 0;
     if (gameEntries.length) {
       const placeholders = gameEntries.map(() => "?").join(",");
       const gameCountRow = await db.prepare(
-        "SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113' AND package_name IN (" + placeholders + ")"
+        "SELECT COUNT(DISTINCT package_name) AS total FROM apps WHERE package_name IN (" + placeholders + ")"
       ).bind(...gameEntries.map(item => item.package)).first();
-      gameRemaining = Math.max(0, 100 - Number(gameCountRow?.total || 0));
+      existingGameCount = Number(gameCountRow?.total || 0);
+      gameRemaining = Math.max(0, 100 - existingGameCount);
     }
-    const countRow = await db.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
-    let remaining = Math.max(0, 150 - Number(countRow?.total || 0));
+    let appRemaining = 151;
+    if (appEntries.length) {
+      const placeholders = appEntries.map(() => "?").join(",");
+      const appCountRow = await db.prepare(
+        "SELECT COUNT(DISTINCT package_name) AS total FROM apps WHERE package_name IN (" + placeholders + ")"
+      ).bind(...appEntries.map(item => item.package)).first();
+      appRemaining = Math.max(0, 151 - Number(appCountRow?.total || 0));
+    }
+    let remaining = appRemaining + gameRemaining;
     const limit = Math.min(remaining, Math.max(1, Math.min(5, Number(settings?.batch_size || 5))));
     for (const item of orderedEntries) {
       if (imported + failed >= limit || remaining <= 0) break;
       const isGame = isGameEntry(item);
-      if (isGame && gameRemaining <= 0) { skipped++; continue; }
+      if ((isGame && gameRemaining <= 0) || (!isGame && appRemaining <= 0)) { skipped++; continue; }
       const exists = await db.prepare("SELECT id FROM apps WHERE package_name=? LIMIT 1").bind(item.package).first();
       if (exists) { skipped++; continue; }
       const result = await import2113App(new Request("https://internal.dahab-play/api/owner/apps/import-2113", {
@@ -495,12 +504,18 @@ async function run2113Automation(env, force = false) {
       if (result.status === 201 && data.ok) {
         imported++; remaining--;
         if (isGame) gameRemaining--;
+        else appRemaining--;
         notes.push("نُشر: " + cleanText(item.name, 80));
       } else if (result.status === 409 && data.error === "app_already_exists") { skipped++; }
       else { failed++; notes.push("تعذّر: " + cleanText(item.package, 160) + " (" + cleanText(data.error || "import_failed", 80) + ")"); }
     }
     if (failed) status = imported || skipped ? "partial" : "failed";
-    if (remaining <= 0) notes.push("اكتمل الحد المتفق عليه: 150 تطبيقاً.");
+    if (appRemaining <= 0) notes.push("اكتمل هدف 151 تطبيقاً منفصلاً عن الألعاب.");
+    if (gameRemaining <= 0) notes.push("اكتمل هدف 100 لعبة.");
+    const remainingEligibleGames = Math.max(0, gameEntries.length - existingGameCount - importedGameCount);
+    if (gameRemaining > 0 && remainingEligibleGames < gameRemaining) {
+      notes.push("مصدر 2113 لا يوفر ألعاباً مؤهلة كافية لإكمال الهدف؛ المتبقي " + gameRemaining + " لعبة يحتاج إلى مصدر موثوق إضافي.");
+    }
   } catch (error) {
     status = "failed";
     notes.push(cleanText(error?.message || "automation_failed", 180));
