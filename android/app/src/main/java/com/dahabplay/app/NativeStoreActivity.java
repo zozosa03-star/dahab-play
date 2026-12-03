@@ -46,6 +46,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -170,7 +172,7 @@ public class NativeStoreActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setBackgroundColor(PANEL);
         nav.setPadding(dp(5), dp(8), dp(5), dp(8));
-        String[][] items = {{"الرئيسية","home"},{"الأقسام","catalog"},{"مكتبتي","library"},{"النقاط","points"},{"الإعدادات","settings"}};
+        String[][] items = {{"الرئيسية","home"},{"الأقسام","catalog"},{"التنزيلات","downloads"},{"مكتبتي","library"},{"النقاط","points"},{"الإعدادات","settings"}};
         for (String[] item : items) {
             Button b = button(item[0], false);
             b.setTextSize(12);
@@ -232,6 +234,7 @@ public class NativeStoreActivity extends Activity {
         if (!activeView.equals("home")) stopAdRotation();
         if (activeView.equals("home")) { loadCatalog(); return; }
         if (activeView.equals("catalog")) { renderCatalog(); return; }
+        if (activeView.equals("downloads")) { renderDownloads(); return; }
         if (activeView.equals("library")) { loadLibrary(); return; }
         if (activeView.equals("points")) { loadPoints(); return; }
         if (activeView.equals("admin")) { renderAdmin(); return; }
@@ -466,10 +469,118 @@ public class NativeStoreActivity extends Activity {
             if (!sessionCookie.isEmpty()) request.addRequestHeader("Cookie", sessionCookie);
             request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS,
                 "dahabplay-" + System.currentTimeMillis() + ".apk");
-            manager.enqueue(request);
-            Toast.makeText(this, "بدأ التنزيل. ستصلك إشعارات عند اكتماله.", Toast.LENGTH_LONG).show();
+            long downloadId = manager.enqueue(request);
+            rememberDownload(downloadId);
+            Toast.makeText(this, "بدأ التنزيل. يمكنك متابعة حالته من قسم التنزيلات.", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Toast.makeText(this, "تعذر بدء التنزيل. حاول مرة ثانية.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static final String DOWNLOAD_HISTORY_KEY = "download_history_ids";
+
+    private void rememberDownload(long id) {
+        Set<String> ids = new HashSet<>(getSharedPreferences("dahab_native", MODE_PRIVATE)
+            .getStringSet(DOWNLOAD_HISTORY_KEY, new HashSet<>()));
+        ids.add(String.valueOf(id));
+        getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
+            .putStringSet(DOWNLOAD_HISTORY_KEY, ids).apply();
+    }
+
+    private void forgetDownload(long id) {
+        Set<String> ids = new HashSet<>(getSharedPreferences("dahab_native", MODE_PRIVATE)
+            .getStringSet(DOWNLOAD_HISTORY_KEY, new HashSet<>()));
+        ids.remove(String.valueOf(id));
+        getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
+            .putStringSet(DOWNLOAD_HISTORY_KEY, ids).apply();
+    }
+
+    private void renderDownloads() {
+        body.removeAllViews();
+        body.addView(label("التنزيلات", 22, GOLD, true));
+        body.addView(label("تابع حالة ملفات APK التي بدأت تنزيلها من دهب بلاي على هذا الجهاز.", 13, MUTED, false), spaced());
+        body.addView(actionButton("تحديث الحالات", false, v -> renderDownloads()), spacedSmall());
+        Set<String> ids = new HashSet<>(getSharedPreferences("dahab_native", MODE_PRIVATE)
+            .getStringSet(DOWNLOAD_HISTORY_KEY, new HashSet<>()));
+        if (ids.isEmpty()) {
+            body.addView(label("لا توجد تنزيلات مسجلة بعد. عند تنزيل تطبيق سيظهر هنا.", 14, MUTED, false), spaced());
+            return;
+        }
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (manager == null) {
+            body.addView(label("مدير التنزيلات غير متاح على هذا الجهاز.", 14, MUTED, false), spaced());
+            return;
+        }
+        java.util.ArrayList<Long> stale = new java.util.ArrayList<>();
+        for (String value : ids) {
+            long id;
+            try { id = Long.parseLong(value); } catch (Exception ignored) { continue; }
+            DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
+            try (Cursor cursor = manager.query(query)) {
+                if (cursor == null || !cursor.moveToFirst()) {
+                    stale.add(id);
+                    continue;
+                }
+                int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                long downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                long total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                String title = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE));
+                String state;
+                if (status == DownloadManager.STATUS_SUCCESSFUL) state = "اكتمل التنزيل";
+                else if (status == DownloadManager.STATUS_FAILED) state = "فشل التنزيل (رمز " + cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) + ")";
+                else if (status == DownloadManager.STATUS_PAUSED) state = "متوقف مؤقتاً";
+                else if (status == DownloadManager.STATUS_PENDING) state = "بانتظار البدء";
+                else state = "جارٍ التنزيل";
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(12), dp(12), dp(12), dp(12));
+                card.setBackground(round(PANEL, BORDER, 12));
+                TextView name = label(title == null ? "ملف APK" : title, 15, TEXT, true);
+                card.addView(name);
+                card.addView(label(state, 13, status == DownloadManager.STATUS_FAILED ? 0xFFFF7777 : GOLD, false), spacedSmall());
+                if (total > 0) {
+                    int percent = (int) Math.max(0, Math.min(100, downloaded * 100 / total));
+                    ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+                    bar.setMax(100);
+                    bar.setProgress(percent);
+                    card.addView(bar, spacedSmall());
+                    card.addView(label(percent + "%  •  " + android.text.format.Formatter.formatFileSize(this, downloaded)
+                        + " من " + android.text.format.Formatter.formatFileSize(this, total), 12, MUTED, false));
+                } else if (status != DownloadManager.STATUS_SUCCESSFUL && status != DownloadManager.STATUS_FAILED) {
+                    card.addView(label(android.text.format.Formatter.formatFileSize(this, downloaded) + " تم تنزيله", 12, MUTED, false));
+                }
+                if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                    card.addView(actionButton("فتح ملف APK", true, v -> {
+                        try {
+                            Uri fileUri = manager.getUriForDownloadedFile(id);
+                            if (fileUri == null) throw new IllegalStateException("missing_download_uri");
+                            Intent open = new Intent(Intent.ACTION_VIEW);
+                            open.setDataAndType(fileUri, "application/vnd.android.package-archive");
+                            open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(open);
+                        } catch (Exception e) {
+                            Toast.makeText(this, "تعذر فتح الملف. يمكنك العثور عليه في مجلد تنزيلات دهب بلاي.", Toast.LENGTH_LONG).show();
+                        }
+                    }), spacedSmall());
+                }
+                card.addView(actionButton("إزالة من السجل", false, v -> {
+                    new AlertDialog.Builder(this).setTitle("إزالة التنزيل")
+                        .setMessage("هل تريد إزالة هذا الملف من سجل التنزيلات وحذف الملف المحلي؟")
+                        .setNegativeButton("إلغاء", null)
+                        .setPositiveButton("إزالة", (dialog, which) -> {
+                            manager.remove(id);
+                            forgetDownload(id);
+                            renderDownloads();
+                        }).show();
+                }), spacedSmall());
+                body.addView(card, spaced());
+            } catch (Exception e) {
+                stale.add(id);
+            }
+        }
+        for (Long id : stale) forgetDownload(id);
+        if (body.getChildCount() == 3) {
+            body.addView(label("لا توجد تنزيلات نشطة أو مكتملة محفوظة في سجل النظام.", 13, MUTED, false), spaced());
         }
     }
 
