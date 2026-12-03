@@ -144,3 +144,18 @@ test("Android requests exact-alarm access after notification permission and rest
   assert.match(activity, /if \(requestCode == 4101\)[\s\S]*?requestExactAlarmPermissionIfNeeded\(\);/);
   assert.match(activity, /PrayerScheduler\.restore\(this\);/);
 });
+
+
+test("Native Android store and prayer screens share the persisted light and dark theme", async () => {
+  const [store, prayer] = await Promise.all([
+    read("../android/app/src/main/java/com/dahabplay/app/NativeStoreActivity.java"),
+    read("../android/app/src/main/java/com/dahabplay/app/NativePrayerActivity.java")
+  ]);
+  assert.match(store, /getSharedPreferences\("dahab_native", MODE_PRIVATE\)\.getBoolean\("dark_mode", true\)/);
+  assert.match(store, /putBoolean\("dark_mode", dark\)/);
+  assert.match(store, /setThemeMode\(true\)/);
+  assert.match(store, /setThemeMode\(false\)/);
+  assert.match(prayer, /getSharedPreferences\("dahab_native", MODE_PRIVATE\)\.getBoolean\("dark_mode", true\)/);
+  assert.match(prayer, /private void applyPalette\(\)/);
+  assert.match(prayer, /setStatusBarColor\(BG\)/);
+});
