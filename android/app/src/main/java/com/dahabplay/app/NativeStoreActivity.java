@@ -27,6 +27,9 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.webkit.WebView;
+import android.webkit.WebSettings;
+import android.webkit.WebViewClient;
 import android.text.method.HideReturnsTransformationMethod;
 import android.text.method.PasswordTransformationMethod;
 
@@ -70,6 +73,7 @@ public class NativeStoreActivity extends Activity {
     private TextView accountLabel;
     private JSONArray cachedApps = new JSONArray();
     private JSONArray cachedCategories = new JSONArray();
+    private JSONArray cachedAds = new JSONArray();
 
     @Override public void onCreate(Bundle state) {
         isDarkMode = getSharedPreferences("dahab_native", MODE_PRIVATE).getBoolean("dark_mode", true);
@@ -84,18 +88,18 @@ public class NativeStoreActivity extends Activity {
 
     private void applyPalette() {
         if (isDarkMode) {
-            BG = Color.rgb(17, 16, 14);
-            PANEL = Color.rgb(31, 28, 23);
-            GOLD = Color.rgb(218, 177, 78);
-            TEXT = Color.rgb(247, 242, 229);
-            MUTED = Color.rgb(174, 164, 143);
-            BORDER = Color.rgb(65, 57, 42);
+            BG = Color.rgb(7, 61, 50);
+            PANEL = Color.rgb(12, 43, 37);
+            GOLD = Color.rgb(214, 173, 85);
+            TEXT = Color.rgb(245, 244, 239);
+            MUTED = Color.rgb(190, 190, 174);
+            BORDER = Color.rgb(48, 91, 78);
         } else {
-            BG = Color.rgb(247, 245, 239);
+            BG = Color.rgb(245, 244, 239);
             PANEL = Color.rgb(255, 255, 255);
             GOLD = Color.rgb(157, 111, 24);
-            TEXT = Color.rgb(39, 35, 28);
-            MUTED = Color.rgb(111, 103, 88);
+            TEXT = Color.rgb(7, 61, 50);
+            MUTED = Color.rgb(111, 117, 105);
             BORDER = Color.rgb(224, 216, 199);
         }
     }
@@ -273,10 +277,13 @@ public class NativeStoreActivity extends Activity {
         request("GET", "/api/categories", null, (cats, error) -> {
             if (error == null) cachedCategories = cats.optJSONArray("categories") == null ? new JSONArray() : cats.optJSONArray("categories");
             request("GET", "/api/apps?category=" + enc(activeCategory) + "&q=" + enc(searchText), null, (data, appError) -> {
-                setBusy(false);
                 if (appError == null) cachedApps = data.optJSONArray("apps") == null ? new JSONArray() : data.optJSONArray("apps");
-                if (activeView.equals("home")) renderHome();
-                else renderCurrent();
+                request("GET", "/api/ads", null, (adsData, adsError) -> {
+                    setBusy(false);
+                    if (adsError == null) cachedAds = adsData.optJSONArray("ads") == null ? new JSONArray() : adsData.optJSONArray("ads");
+                    if (activeView.equals("home")) renderHome();
+                    else renderCurrent();
+                });
             });
         });
     }
@@ -296,6 +303,7 @@ public class NativeStoreActivity extends Activity {
         body.addView(intro);
         TextView sub = label("متجر عربي بهوية ذهبية وتجربة أندرويد أصلية", 13, MUTED, false);
         body.addView(sub, spaced());
+        renderHomeAdvertising();
         EditText search = new EditText(this);
         search.setSingleLine(true);
         search.setTextColor(TEXT);
@@ -349,6 +357,84 @@ public class NativeStoreActivity extends Activity {
             JSONObject app = cachedApps.optJSONObject(i);
             if (app != null) addAppCard(app);
         }
+    }
+
+    private void renderHomeAdvertising() {
+        if (cachedAds != null && cachedAds.length() > 0) {
+            JSONObject activeAd = cachedAds.optJSONObject(0);
+            String html = activeAd == null ? "" : activeAd.optString("html_code", "");
+            if (!html.trim().isEmpty()) {
+                WebView creative = new WebView(this);
+                WebSettings settings = creative.getSettings();
+                settings.setJavaScriptEnabled(true);
+                settings.setDomStorageEnabled(false);
+                settings.setAllowFileAccess(false);
+                settings.setAllowContentAccess(false);
+                settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+                creative.setBackgroundColor(BG);
+                creative.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                creative.setNestedScrollingEnabled(false);
+                creative.setWebViewClient(new WebViewClient() {
+                    @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                        try {
+                            Uri uri = Uri.parse(url);
+                            if ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) {
+                                openUrl(url);
+                            }
+                        } catch (Exception ignored) {}
+                        return true;
+                    }
+                });
+                String document = html.trim().toLowerCase(java.util.Locale.ROOT).startsWith("<!doctype")
+                    || html.trim().toLowerCase(java.util.Locale.ROOT).startsWith("<html")
+                    ? html
+                    : "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:#073D32;color:#F5F4EF'>" + html + "</body></html>";
+                creative.loadDataWithBaseURL(BASE + "/", document, "text/html", "UTF-8", null);
+                LinearLayout.LayoutParams creativeParams = new LinearLayout.LayoutParams(-1, dp(720));
+                creativeParams.setMargins(0, dp(8), 0, dp(12));
+                body.addView(creative, creativeParams);
+                return;
+            }
+        }
+
+        TextView ticker = label("✦ إعلانات دهب بلاي  •  تابع أحدث العروض والتطبيقات ✦", 13, TEXT, true);
+        ticker.setGravity(Gravity.CENTER);
+        ticker.setPadding(dp(10), dp(10), dp(10), dp(10));
+        ticker.setBackground(round(GOLD, 12));
+        body.addView(ticker, spaced());
+
+        LinearLayout slider = new LinearLayout(this);
+        slider.setGravity(Gravity.CENTER);
+        slider.setOrientation(LinearLayout.VERTICAL);
+        slider.setPadding(dp(16), dp(22), dp(16), dp(22));
+        slider.setBackground(round(Color.rgb(19, 105, 83), 16));
+        slider.addView(label("إعلان الصور", 12, Color.WHITE, true));
+        slider.addView(label("مساحة السلايدر الإعلاني المتجدد", 18, Color.WHITE, true), spacedSmall());
+        body.addView(slider, new LinearLayout.LayoutParams(-1, dp(200)));
+
+        LinearLayout video = new LinearLayout(this);
+        video.setGravity(Gravity.CENTER);
+        video.setOrientation(LinearLayout.VERTICAL);
+        video.setBackground(round(Color.rgb(18, 20, 19), 14));
+        video.addView(label("▶", 30, GOLD, true));
+        video.addView(label("مساحة إعلان الفيديو", 14, TEXT, true), spacedSmall());
+        LinearLayout.LayoutParams videoLp = spaced();
+        videoLp.height = dp(200);
+        body.addView(video, videoLp);
+
+        TextView gif = label("✦ مساحة إعلان GIF المتحرك ✦", 17, Color.WHITE, true);
+        gif.setGravity(Gravity.CENTER);
+        gif.setBackground(round(Color.rgb(35, 92, 75), 14));
+        LinearLayout.LayoutParams gifLp = spaced();
+        gifLp.height = dp(160);
+        body.addView(gif, gifLp);
+
+        TextView banner = label("🎯 مساحة البنر الإعلاني السفلي", 14, Color.rgb(7, 61, 50), true);
+        banner.setGravity(Gravity.CENTER);
+        banner.setBackground(round(GOLD, 8));
+        LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(-1, dp(60));
+        bannerLp.setMargins(0, dp(8), 0, dp(10));
+        body.addView(banner, bannerLp);
     }
 
     private void addAppCard(JSONObject app) {
