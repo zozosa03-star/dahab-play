@@ -61,3 +61,10 @@ CREATE TABLE IF NOT EXISTS commission_settings (
 );
 INSERT OR IGNORE INTO commission_settings (fee_key, amount_minor, currency)
 VALUES ('app_submission', 0, 'SYP'), ('ad_campaign', 0, 'SYP');
+
+CREATE TABLE IF NOT EXISTS user_presence (
+  uid TEXT PRIMARY KEY,
+  last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_user_presence_last_seen ON user_presence(last_seen_at);
