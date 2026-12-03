@@ -156,7 +156,7 @@ private fun DahabStoreRoot(
                             Text("دهب بلاي", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
                             Text("اكتشف تطبيقات وألعاب تستحق التجربة", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { loadError = null; reloadCounter++ }) {
+                        IconButton(onClick = { loading = true; loadError = null; reloadCounter++ }) {
                             Icon(Icons.Default.Refresh, "تحديث")
                         }
                     }
@@ -202,6 +202,7 @@ private fun DahabStoreRoot(
                         loading = loading,
                         error = loadError,
                         onRetry = {
+                            loading = true
                             loadError = null
                             reloadCounter++
                         },
