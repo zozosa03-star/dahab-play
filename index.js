@@ -1590,7 +1590,7 @@ export default {
           return json({ requests: results || [] });
         } catch { return json({ error:"developer_payments_unavailable", message:"تأكد من تطبيق تحديث قاعدة البيانات 0010." },503); }
       }
-      const developerPaymentReview = url.pathname.match(/^\\/api\\/owner\\/developer-payments\\/([0-9a-f-]{36})\\/review$/i);
+      const developerPaymentReview = url.pathname.match(/^\/api\/owner\/developer-payments\/([0-9a-f-]{36})\/review$/i);
       if (developerPaymentReview && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error:"invalid_json" },400); }
         const status = body?.status;
