@@ -270,84 +270,7 @@ root?.addEventListener("click", async event => {
   }
 });
 
-// Populate the home screen with real, source-checked apps instead of empty placeholder tiles.
-async function loadHomeFeaturedApps() {
-  const grid = document.querySelector(".reserved-apps-grid");
-  const heading = document.querySelector(".reserved-apps-heading h2");
-  const note = document.querySelector(".reserved-apps-heading span");
-  if (!grid) return;
-  if (heading) heading.textContent = "أفضل التطبيقات والألعاب";
-  if (note) note.textContent = "مصادر رسمية وتطبيقات موثقة";
-  grid.innerHTML = '<article class="empty">جارٍ تحميل التطبيقات الموثقة…</article>';
-  try {
-    const response = await fetch("/api/apps", { credentials: "same-origin" });
-    if (!response.ok) throw new Error("catalog_unavailable");
-    const data = await response.json();
-    const aliases = {
-      "تواصل اجتماعي":"تواصل","اجتماعي":"تواصل","مراسلة":"تواصل","اتصالات":"تواصل",
-      "وسائط وفيديو":"ترفيه","وسائط":"ترفيه","فيديو":"ترفيه","أدوات وإنترنت":"أدوات",
-      "Communication":"تواصل","Social":"تواصل","Games":"ألعاب","Game":"ألعاب",
-      "Utilities":"أدوات","Tools":"أدوات","Education":"تعليم","Entertainment":"ترفيه"
-    };
-    const verified = (Array.isArray(data.apps) ? data.apps : []).filter(app => {
-      const internalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
-      try { return internalApk || (new URL(app.source_url || "").protocol === "https:" && !!app.source_kind); }
-      catch { return false; }
-    }).map(app => ({...app, category: aliases[app.category] || app.category || "أدوات"}));
-    const all = [...verified, ...officialCompanyApps];
-    const byName = new Map();
-    all.forEach(app => { if (app.name && !byName.has(app.name.toLowerCase())) byName.set(app.name.toLowerCase(), app); });
-    const preferred = ["Telegram","WhatsApp Messenger","Google Maps","Gmail","Roblox","PUBG Mobile","Free Fire","Clash of Clans","YouTube","ChatGPT","Brawl Stars","Subway Surfers"];
-    const featured = preferred.map(name => byName.get(name.toLowerCase())).filter(Boolean);
-    for (const app of all) {
-      if (featured.length >= 12) break;
-      if (app.name && !featured.some(item => item.name.toLowerCase() === app.name.toLowerCase())) featured.push(app);
-    }
-    if (!featured.length) throw new Error("no_verified_apps");
-    grid.innerHTML = featured.slice(0, 12).map(app => {
-      const payload = escapeHtml(JSON.stringify({
-        id:app.id || "", name:app.name || "", description:app.description || "",
-        category:app.category || "أدوات", version:app.version || "",
-        developer:app.developer || "", package_name:app.package_name || "",
-        icon_url:app.icon_url || "", icon_markup:app.icon_markup || "",
-        rating:app.rating || "", review_count:app.review_count || 0, downloads:app.downloads || 0,
-        download_url:app.download_url || "", direct_apk:app.direct_apk === true,
-        source_url:app.source_url || "", source_kind:app.source_kind || "",
-        source_label:app.source_label || "", source_reason:app.source_reason || "", license:app.license || ""
-      }));
-      const icon = app.icon_markup || (app.icon_url && /^https:\/\//i.test(app.icon_url)
-        ? '<img src="' + escapeHtml(app.icon_url) + '" alt="" loading="lazy">'
-        : '<span class="icon-pending" aria-hidden="true">' + escapeHtml((app.name || "ت").charAt(0)) + '</span>');
-      return '<article class="app app-open-card" role="button" tabindex="0" data-open-app="' + payload +
-        '" aria-label="تفاصيل ' + escapeHtml(app.name) + '"><div class="app-card-top"><div class="app-icon">' + icon +
-        '</div><div class="app-heading"><div class="meta">' + escapeHtml(app.category || "تطبيقات") +
-        '</div><h3>' + escapeHtml(app.name) + '</h3></div></div><p class="app-description">' +
-        escapeHtml(app.description || "افتح التفاصيل لمعرفة المصدر وخيارات التثبيت.") +
-        '</p><div class="meta app-meta">' + escapeHtml(app.developer || "المصدر الرسمي") + '</div></article>';
-    }).join("");
-    attachAppIconFallbacks(grid);
-    window.dahabCatalog = [...verified, ...officialCompanyApps, ...Object.values(walletApps || {})];
-  } catch {
-    grid.innerHTML = '<article class="empty">تعذر تحميل التطبيقات الآن. تحقق من الاتصال ثم أعد فتح دهب بلاي.</article>';
-  }
-}
-const homeFeaturedGrid = document.querySelector(".reserved-apps-grid");
-homeFeaturedGrid?.addEventListener("click", event => {
-  const card = event.target.closest("[data-open-app]");
-  if (!card) return;
-  try { openAppDetails(JSON.parse(card.dataset.openApp)); }
-  catch { /* Ignore malformed card data. */ }
-});
-homeFeaturedGrid?.addEventListener("keydown", event => {
-  if (event.key !== "Enter" && event.key !== " ") return;
-  const card = event.target.closest("[data-open-app]");
-  if (!card) return;
-  event.preventDefault();
-  try { openAppDetails(JSON.parse(card.dataset.openApp)); }
-  catch { /* Ignore malformed card data. */ }
-});
 loadApps();
-loadHomeFeaturedApps();
 
 searchInput?.addEventListener("input", () => {
   if (searchInput.value.trim()) setStoreView("catalog");
@@ -367,9 +290,10 @@ categories?.addEventListener("click", event => {
 const appDetailDialog = document.querySelector("#app-detail-dialog");
 let selectedDetailApp = null;
 let nativeDownloadActive = "";
+const nativeDownloadApps = new Map();
 function dahabVersionCompare(a, b) {
-  const left = String(a || "").match(/\\d+/g)?.map(Number) || [];
-  const right = String(b || "").match(/\\d+/g)?.map(Number) || [];
+  const left = String(a || "").match(/\d+/g)?.map(Number) || [];
+  const right = String(b || "").match(/\d+/g)?.map(Number) || [];
   for (let i = 0; i < Math.max(left.length, right.length); i++) {
     const x = left[i] || 0, y = right[i] || 0;
     if (x !== y) return x > y ? 1 : -1;
@@ -430,7 +354,16 @@ window.onDahabAppStatus = raw => {
 window.onDahabNativeDownloadProgress = raw => {
   let data;
   try { data = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return; }
-  if (!selectedDetailApp || data.appId !== nativeAppId(selectedDetailApp)) return;
+  const matchingSelectedApp = selectedDetailApp && data.appId === nativeAppId(selectedDetailApp);
+  const completedApp = nativeDownloadApps.get(data.appId) || (matchingSelectedApp ? selectedDetailApp : null);
+  if (data.done && completedApp) {
+    recordCompletedDownload(completedApp, data.received, "android");
+    nativeDownloadApps.delete(data.appId);
+    if (matchingSelectedApp) window.DahabNative?.getAppStatus(nativeAppId(completedApp), completedApp.package_name || "", nativeVersion(completedApp));
+  } else if (data.error) {
+    nativeDownloadApps.delete(data.appId);
+  }
+  if (!matchingSelectedApp) return;
   const progress = document.querySelector("#app-detail-progress");
   const received = Number(data.received) || 0, total = Number(data.total) > 0 ? Number(data.total) : 0;
   const percent = total > 0 ? Math.max(1, Math.min(100, Math.round(received / total * 100))) : (data.done ? 100 : 0);
@@ -450,9 +383,8 @@ window.onDahabNativeDownloadProgress = raw => {
   const status = document.querySelector("#app-detail-download-status");
   if (status) status.textContent = data.error ? data.error : data.done ? "اكتمل التنزيل · أصبح زر التثبيت جاهزاً." : "جاري التنزيل · " + sizeText;
   if (data.done || data.error) {
-    nativeDownloadActive = "";
-    if (data.done) window.DahabNative?.getAppStatus(nativeAppId(selectedDetailApp), selectedDetailApp.package_name || "", nativeVersion(selectedDetailApp));
-    else {
+    if (nativeDownloadActive === data.appId) nativeDownloadActive = "";
+    if (data.error) {
       const button = document.querySelector('#app-detail-download [data-native-action]');
       if (button) { button.disabled = false; button.dataset.nativeAction = "download"; button.textContent = "إعادة المحاولة"; }
     }
@@ -497,7 +429,8 @@ async function openAppDetails(app) {
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
   const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
-  const isDirectApk = app.direct_apk === true && typeof app.download_url === "string";
+  const directDownloadUrl = app.source_kind === "official_direct" ? (app.source_url || "") : (typeof app.download_url === "string" && app.download_url ? app.download_url : "");
+  const isDirectApk = (app.direct_apk === true || app.source_kind === "official_direct") && typeof directDownloadUrl === "string" && /^https:\/\//i.test(directDownloadUrl);
   let externalSource = "";
   try {
     const parsedSource = new URL(app.source_url || "");
@@ -519,8 +452,10 @@ async function openAppDetails(app) {
   if (isDirectApk) {
     const directNote = app.wallet_kind === "syriatel"
       ? "هذا رابط التنزيل المعتمد لتطبيق «أقرب إليك» من سيريتل؛ خدمة سيريتل كاش تعمل ضمن التطبيق وليست تطبيقاً مستقلاً."
-      : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
-    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(app.download_url) + '" target="_self" rel="noopener noreferrer">تثبيت · تنزيل APK</a></div><p class="link-note">' + escapeHtml(directNote) + '</p>';
+      : app.source_kind === "official_direct"
+        ? "هذا رابط تنزيل مباشر من خوادم الشركة الناشرة. دهب بلاي لا يستضيف الملف ولا يعيد توزيعه؛ بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android."
+        : "يتوفر رابط APK مباشر من المصدر المحدد. بعد اكتمال التنزيل افتح الملف ووافق على التثبيت من Android.";
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn direct-apk-btn" data-apk-download href="' + escapeHtml(directDownloadUrl) + '" target="_self" rel="noopener noreferrer">تنزيل مباشر من خوادم الشركة</a></div><p class="link-note">' + escapeHtml(directNote) + '</p>';
   } else if (hasInternalApk) {
     const nativeReady = Boolean(window.DahabNative);
     actionMarkup = '<div class="detail-actions">' +
@@ -558,6 +493,7 @@ async function openAppDetails(app) {
       }
     } catch {}
   }
+  download.insertAdjacentHTML("beforeend", '<button type="button" class="save-app-btn detail-favorite-btn" data-toggle-favorite>' + (isFavoriteApp(app) ? "إزالة من المفضلة" : "إضافة إلى المفضلة") + '</button>');
   const saved = readLibrary().some(item => (app.id && item.id === app.id) || item.name === app.name);
   download.insertAdjacentHTML("beforeend", '<button type="button" class="save-app-btn detail-save-btn" data-save-selected-app>' + (saved ? 'موجود في مكتبتي' : 'إضافة إلى مكتبتي') + '</button>');
   const form = document.querySelector("#app-review-form");
@@ -684,6 +620,7 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
     if (action === "download") {
       if (nativeDownloadActive === id) return;
       nativeDownloadActive = id;
+      nativeDownloadApps.set(id, { ...app });
       nativeButton.disabled = true;
       nativeButton.innerHTML = '<span class="install-button-spinner"></span><span>جاري التنزيل</span>';
       updateDetailDownloadProgress(0, "بدء التنزيل");
@@ -768,6 +705,11 @@ document.querySelector("#app-detail-download")?.addEventListener("click", async 
       return;
     }
     appDetailDialog?.close();
+  }
+  const favoriteButton = event.target.closest("[data-toggle-favorite]");
+  if (favoriteButton && selectedDetailApp) {
+    const added = toggleFavoriteApp(selectedDetailApp);
+    favoriteButton.textContent = added ? "إزالة من المفضلة" : "إضافة إلى المفضلة";
   }
   const saveButton = event.target.closest("[data-save-selected-app]");
   if (saveButton && selectedDetailApp) {
@@ -1086,6 +1028,63 @@ chatForm?.addEventListener("submit", async event => {
 });
 
 
+const FAVORITES_KEY = "dahab-play-favorites-v1";
+function readFavorites() { try { const value = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } }
+function writeFavorites(items) { try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(items)); } catch {} }
+function isFavoriteApp(app) { return readFavorites().some(item => (app.id && item.id === app.id) || (!app.id && item.name === app.name)); }
+function toggleFavoriteApp(app) {
+  const items = readFavorites();
+  const exists = items.some(item => (app.id && item.id === app.id) || (!app.id && item.name === app.name));
+  const next = exists ? items.filter(item => (app.id ? item.id !== app.id : item.name !== app.name)) : [...items, { id: app.id || "", name: app.name || "تطبيق", category: app.category || "أدوات", version: app.version || "", developer: app.developer || "", icon_url: app.icon_url || "", download_url: app.download_url || "", source_url: app.source_url || "", source_kind: app.source_kind || "", saved_at: new Date().toISOString() }];
+  writeFavorites(next); renderFavorites(); return !exists;
+}
+function renderFavorites() {
+  const root = document.querySelector("#favorites-apps"); const count = document.querySelector("#favorites-count"); const items = readFavorites();
+  if (count) count.textContent = items.length + " تطبيق"; if (!root) return;
+  root.innerHTML = items.length ? items.map(item => '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">' + escapeHtml(item.category || "أدوات") + (item.version ? " · الإصدار " + escapeHtml(item.version) : "") + '</p><button type="button" class="remove-saved-btn" data-favorite-remove="' + escapeHtml(item.id || "") + '" data-favorite-name="' + escapeHtml(item.name) + '">إزالة من المفضلة</button></article>').join("") : '<article class="empty">لم تضف تطبيقات إلى المفضلة بعد. افتح تفاصيل أي تطبيق واضغط «إضافة إلى المفضلة».</article>';
+}
+const DOWNLOAD_HISTORY_KEY = "dahab-play-download-history-v1";
+function readDownloadHistory() {
+  try {
+    const items = JSON.parse(localStorage.getItem(DOWNLOAD_HISTORY_KEY) || "[]");
+    return Array.isArray(items) ? items : [];
+  } catch { return []; }
+}
+function recordCompletedDownload(app, bytes = 0, source = "android") {
+  if (!app || (!app.id && !app.name)) return;
+  const item = {
+    id: app.id || "",
+    name: app.name || "تطبيق",
+    version: nativeVersion(app) || app.version || "",
+    category: app.category || "أدوات",
+    bytes: Math.max(0, Number(bytes) || 0),
+    source,
+    completed_at: new Date().toISOString()
+  };
+  const key = item.id ? item.id + ":" + item.version : item.name + ":" + item.version;
+  const items = readDownloadHistory();
+  const previous = items.findIndex(entry => (entry.id ? entry.id + ":" + (entry.version || "") : (entry.name || "") + ":" + (entry.version || "")) === key);
+  if (previous >= 0) items.splice(previous, 1);
+  items.unshift(item);
+  try { localStorage.setItem(DOWNLOAD_HISTORY_KEY, JSON.stringify(items.slice(0, 100))); } catch {}
+  renderDownloadHistory();
+}
+function renderDownloadHistory() {
+  const root = document.querySelector("#download-history-items");
+  const count = document.querySelector("#download-history-count");
+  const items = readDownloadHistory();
+  if (count) count.textContent = items.length + " تنزيل";
+  if (!root) return;
+  root.innerHTML = items.length ? items.map(item => {
+    const date = item.completed_at ? new Date(item.completed_at) : null;
+    const dateText = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : "";
+    const sizeText = Number(item.bytes) > 0 ? " · " + (Number(item.bytes) / 1048576).toFixed(2) + " MB" : "";
+    return '<article class="app"><h3>' + escapeHtml(item.name) + '</h3><p class="meta">' + escapeHtml(item.category || "أدوات") + (item.version ? " · الإصدار " + escapeHtml(item.version) : "") + '</p><p class="panel-note">اكتمل التنزيل · ' + escapeHtml(dateText) + escapeHtml(sizeText) + '</p></article>';
+  }).join("") : '<article class="empty">لا يوجد سجل تنزيلات مكتمل بعد. ستظهر هنا الملفات التي اكتمل تنزيلها بنجاح.</article>';
+}
+document.addEventListener("click", event => { const remove = event.target.closest("[data-favorite-remove]"); if (!remove) return; const id = remove.dataset.favoriteRemove || ""; const name = remove.dataset.favoriteName || ""; writeFavorites(readFavorites().filter(item => id ? item.id !== id : item.name !== name)); renderFavorites(); });
+renderFavorites();
+renderDownloadHistory();
 const LIBRARY_KEY = "dahab-play-library-v1";
 const LIBRARY_OWNER_KEY = "dahab-play-library-owner-v1";
 let accountLibraryUid = "";
@@ -1256,6 +1255,8 @@ function setStoreView(view) {
     home: document.querySelector("#home-panel"),
     catalog: document.querySelector("#catalog-panel"),
     library: document.querySelector("#library-panel"),
+    favorites: document.querySelector("#favorites-panel"),
+    downloads: document.querySelector("#downloads-panel"),
     updates: document.querySelector("#updates-panel"),
     points: document.querySelector("#points-panel"),
     settings: document.querySelector("#settings-panel")
@@ -1270,6 +1271,8 @@ document.querySelectorAll(".view-button[data-view]").forEach(button => {
     const view = button.dataset.view;
     setStoreView(view);
     if (view === "library" || view === "updates") renderLibrary();
+    if (view === "favorites") renderFavorites();
+    if (view === "downloads") renderDownloadHistory();
     if (view === "points") loadPoints();
     if (view === "settings") loadAccountSettings();
     closeStoreMenu();

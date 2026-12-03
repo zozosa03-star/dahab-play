@@ -901,20 +901,54 @@ async function downloadApprovedApp(appId, request, env) {
   if (!object?.body) return json({ error: "file_not_found" }, 404);
 
   const user = await currentUser(request, env);
+  const offerId = cleanText(new URL(request.url).searchParams.get("offer_id"), 64);
+  let redemptionId = null;
+  if (offerId) {
+    if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً للمشاركة في عرض النقاط." }, 401);
+    try {
+      const offer = await env.DB.prepare("SELECT id,points,max_redemptions FROM reward_offers WHERE id=? AND app_id=? AND enabled=1 AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) LIMIT 1").bind(offerId, appId).first();
+      if (!offer) return json({ error: "offer_unavailable", message: "عرض النقاط لم يعد متاحاً." }, 404);
+      const existing = await env.DB.prepare("SELECT id,status FROM reward_redemptions WHERE offer_id=? AND uid=? LIMIT 1").bind(offerId, user.uid).first();
+      if (existing?.status === "completed") return json({ error: "offer_already_redeemed", message: "سبق أن حصلت على نقاط هذا العرض." }, 409);
+      if (!existing) {
+        redemptionId = crypto.randomUUID();
+        const reserved = await env.DB.prepare("INSERT INTO reward_redemptions (id,offer_id,uid,app_id,points_awarded,status) SELECT ?,?,?,?,?, 'pending' WHERE EXISTS (SELECT 1 FROM reward_offers WHERE id=? AND (max_redemptions=0 OR (SELECT COUNT(*) FROM reward_redemptions WHERE offer_id=? AND (status='completed' OR created_at>=datetime('now','-1 day')))<max_redemptions))").bind(redemptionId,offerId,user.uid,appId,Number(offer.points),offerId,offerId).run();
+        if (!Number(reserved.meta?.changes || 0)) return json({ error: "offer_limit_reached", message: "اكتمل عدد المشاركات في هذا العرض." }, 409);
+      } else {
+        redemptionId = existing.id;
+        await env.DB.prepare("UPDATE reward_redemptions SET created_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(redemptionId).run();
+      }
+    } catch (error) {
+      console.error("Reward redemption start failed:", String(error?.message || error).slice(0, 200));
+      return json({ error: "offer_redemption_unavailable", message: "تعذر بدء عرض النقاط حالياً." }, 503);
+    }
+  }
   const reader = object.body.getReader();
   const completedBody = new ReadableStream({
     async pull(controller) {
       try {
         const { done, value } = await reader.read();
         if (done) {
-          // Count and award points only after the complete response body has been consumed.
+          // Count and reward only after the complete APK response body has been consumed.
           try { await env.DB.prepare("UPDATE apps SET downloads=downloads+1 WHERE id=? AND status='approved'").bind(appId).run(); } catch {}
-          if (user?.uid) {
+          // Give signed-in users 2 points once per published APK version; the unique index makes retries idempotent.
+          if (user) {
             try {
-              await env.DB.prepare(
-                "INSERT INTO points_ledger (id,uid,delta,reason,reference_id) VALUES (?,?,2,'successful_app_download',?)"
-              ).bind(crypto.randomUUID(), user.uid, appId).run();
-            } catch {}
+              await env.DB.prepare("INSERT OR IGNORE INTO points_ledger (id,uid,delta,reason,reference_id) VALUES (?,?,2,'app_download',?)")
+                .bind(crypto.randomUUID(), user.uid, appId + ':' + app.object_key).run();
+            } catch (error) {
+              console.error("Download points award failed:", String(error?.message || error).slice(0, 200));
+            }
+          }
+          if (redemptionId) {
+            try {
+              await env.DB.batch([
+                env.DB.prepare("UPDATE reward_redemptions SET status='completed',completed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(redemptionId),
+                env.DB.prepare("INSERT OR IGNORE INTO points_ledger (id,uid,delta,reason,reference_id) SELECT ?,uid,points_awarded,'reward_offer',id FROM reward_redemptions WHERE id=? AND status='completed' AND NOT EXISTS (SELECT 1 FROM points_ledger WHERE reason='reward_offer' AND reference_id=?)").bind(crypto.randomUUID(), redemptionId, redemptionId)
+              ]);
+            } catch (error) {
+              console.error("Reward completion failed:", String(error?.message || error).slice(0, 200));
+            }
           }
           controller.close();
           return;
@@ -1283,13 +1317,24 @@ export default {
       const user = await currentUser(request, env);
       if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لعرض رصيد النقاط." }, 401);
       try {
-        const [balance, history] = await Promise.all([
+        const [balanceRow, history, settings, offers] = await Promise.all([
           env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE uid=?").bind(user.uid).first(),
-          env.DB.prepare("SELECT delta,reason,reference_id,created_at FROM points_ledger WHERE uid=? ORDER BY created_at DESC LIMIT 30").bind(user.uid).all()
+          env.DB.prepare("SELECT delta,reason,reference_id,created_at FROM points_ledger WHERE uid=? ORDER BY created_at DESC LIMIT 30").bind(user.uid).all(),
+          env.DB.prepare("SELECT bronze_points,silver_points,gold_points,platinum_points FROM reward_level_settings WHERE id=1").first(),
+          env.DB.prepare("SELECT o.id,o.app_id,o.title,o.description,o.image_url,o.points,o.max_redemptions,a.name AS app_name,a.icon_url,a.version,(SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day'))) AS redemptions FROM reward_offers o JOIN apps a ON a.id=o.app_id WHERE o.enabled=1 AND a.status='approved' AND (o.starts_at IS NULL OR o.starts_at<=CURRENT_TIMESTAMP) AND (o.ends_at IS NULL OR o.ends_at>CURRENT_TIMESTAMP) AND (o.max_redemptions=0 OR (SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day')))<o.max_redemptions OR EXISTS (SELECT 1 FROM reward_redemptions pending WHERE pending.offer_id=o.id AND pending.uid=? AND pending.status='pending')) AND NOT EXISTS (SELECT 1 FROM reward_redemptions mine WHERE mine.offer_id=o.id AND mine.uid=? AND mine.status='completed') ORDER BY o.created_at DESC LIMIT 100").bind(user.uid,user.uid).all()
         ]);
-        return json({ balance: Number(balance?.balance || 0), history: history.results || [] });
-      } catch {
-        return json({ error: "points_unavailable", message: "تعذر تحميل النقاط حالياً." }, 500);
+        const points = Number(balanceRow?.balance || 0);
+        const levels = settings || { bronze_points: 0, silver_points: 100, gold_points: 500, platinum_points: 1000 };
+        let level = "برونزي", nextLevel = "فضي", nextPoints = Number(levels.silver_points);
+        if (user.role === "owner") { level = "جوهري"; nextLevel = null; nextPoints = null; }
+        else if (points >= Number(levels.platinum_points)) { level = "بلاتيني"; nextLevel = null; nextPoints = null; }
+        else if (points >= Number(levels.gold_points)) { level = "ذهبي"; nextLevel = "بلاتيني"; nextPoints = Number(levels.platinum_points); }
+        else if (points >= Number(levels.silver_points)) { level = "فضي"; nextLevel = "ذهبي"; nextPoints = Number(levels.gold_points); }
+        else if (points >= Number(levels.bronze_points)) { level = "برونزي"; nextLevel = "فضي"; nextPoints = Number(levels.silver_points); }
+        return json({ balance: points, level, next_level: nextLevel, next_level_points: nextPoints, levels, history: history.results || [], offers: offers.results || [] });
+      } catch (error) {
+        console.error("Points request failed:", String(error?.message || error).slice(0, 240));
+        return json({ error: "points_unavailable", message: "تعذر تحميل النقاط أو العروض. تحقق من تطبيق تحديث قاعدة البيانات 0009." }, 503);
       }
     }
 
@@ -1504,6 +1549,56 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/reward-offers" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare("SELECT o.id,o.app_id,o.title,o.description,o.image_url,o.points,o.enabled,o.starts_at,o.ends_at,o.max_redemptions,o.created_at,a.name AS app_name,(SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day'))) AS redemptions FROM reward_offers o JOIN apps a ON a.id=o.app_id ORDER BY o.created_at DESC LIMIT 200").all();
+          return json({ offers: results || [] });
+        } catch { return json({ error: "reward_offers_unavailable", message: "تأكد من تطبيق تحديث قاعدة البيانات 0009." }, 503); }
+      }
+      if (url.pathname === "/api/owner/reward-offers" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const id = cleanText(body?.id, 64) || crypto.randomUUID();
+        const appId = cleanText(body?.app_id, 64);
+        const title = cleanText(body?.title, 120);
+        const description = cleanText(body?.description, 1000);
+        const imageUrl = cleanText(body?.image_url, 500);
+        const points = Number(body?.points);
+        const enabled = body?.enabled === true ? 1 : 0;
+        const maxRedemptions = Math.max(0, Math.min(1000000, Math.floor(Number(body?.max_redemptions) || 0)));
+        const startsAt = cleanText(body?.starts_at, 40) || null;
+        const endsAt = cleanText(body?.ends_at, 40) || null;
+        const datePattern = /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/;
+        if (!/^[0-9a-f-]{36}$/i.test(appId) || title.length < 2 || !Number.isInteger(points) || points < 1 || points > 1000000) return json({ error: "invalid_reward_offer", message: "اختر تطبيقاً واكتب عنوان العرض وعدداً صحيحاً للنقاط أكبر من صفر." }, 400);
+        if ((startsAt && !datePattern.test(startsAt)) || (endsAt && !datePattern.test(endsAt)) || (startsAt && endsAt && startsAt >= endsAt)) return json({ error: "invalid_reward_dates", message: "استخدم صيغة التاريخ YYYY-MM-DD HH:MM:SS وتأكد أن النهاية بعد البداية." }, 400);
+        if (imageUrl) { try { if (new URL(imageUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_image_url", message: "رابط الصورة يجب أن يبدأ بـ https://." }, 400); } }
+        try {
+          const app = await env.DB.prepare("SELECT id FROM apps WHERE id=? AND status='approved' LIMIT 1").bind(appId).first();
+          if (!app) return json({ error: "app_not_published", message: "اختر تطبيقاً منشوراً في المتجر." }, 400);
+          await env.DB.prepare("INSERT INTO reward_offers (id,app_id,title,description,image_url,points,enabled,starts_at,ends_at,max_redemptions,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET app_id=excluded.app_id,title=excluded.title,description=excluded.description,image_url=excluded.image_url,points=excluded.points,enabled=excluded.enabled,starts_at=excluded.starts_at,ends_at=excluded.ends_at,max_redemptions=excluded.max_redemptions,updated_at=CURRENT_TIMESTAMP").bind(id,appId,title,description,imageUrl,points,enabled,startsAt,endsAt,maxRedemptions,uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"reward_offer_saved","reward_offer",id,JSON.stringify({app_id:appId,points,enabled,max_redemptions:maxRedemptions})).run();
+          return json({ ok: true, id, message: enabled ? "تم حفظ العرض وتفعيله." : "تم حفظ العرض كمسودة." }, 201);
+        } catch (error) {
+          console.error("Reward offer save failed:", String(error?.message || error).slice(0, 240));
+          return json({ error: "reward_offer_save_failed", message: "تعذر حفظ العرض. تحقق من تحديث قاعدة البيانات 0009." }, 503);
+        }
+      }
+      if (url.pathname === "/api/owner/reward-levels" && request.method === "GET") {
+        try {
+          const settings = await env.DB.prepare("SELECT bronze_points,silver_points,gold_points,platinum_points FROM reward_level_settings WHERE id=1").first();
+          return json({ levels: settings || { bronze_points:0,silver_points:100,gold_points:500,platinum_points:1000 } });
+        } catch { return json({ error: "reward_levels_unavailable", message: "تأكد من تطبيق تحديث قاعدة البيانات 0009." }, 503); }
+      }
+      if (url.pathname === "/api/owner/reward-levels" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const values = [Number(body?.bronze_points),Number(body?.silver_points),Number(body?.gold_points),Number(body?.platinum_points)];
+        if (values.some(v => !Number.isSafeInteger(v) || v < 0 || v > 100000000) || !(values[0] <= values[1] && values[1] <= values[2] && values[2] <= values[3])) return json({ error: "invalid_reward_levels", message: "يجب أن تكون حدود المستويات أرقاماً صحيحة ومتدرجة تصاعدياً." }, 400);
+        try {
+          await env.DB.prepare("INSERT INTO reward_level_settings (id,bronze_points,silver_points,gold_points,platinum_points,updated_by) VALUES (1,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET bronze_points=excluded.bronze_points,silver_points=excluded.silver_points,gold_points=excluded.gold_points,platinum_points=excluded.platinum_points,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(values[0],values[1],values[2],values[3],uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"reward_levels_updated","reward_levels","global",JSON.stringify({bronze:values[0],silver:values[1],gold:values[2],platinum:values[3]})).run();
+          return json({ ok:true, levels:{bronze_points:values[0],silver_points:values[1],gold_points:values[2],platinum_points:values[3]}, message:"تم حفظ حدود المستويات." });
+        } catch { return json({ error:"reward_levels_save_failed",message:"تعذر حفظ المستويات. تحقق من تحديث قاعدة البيانات 0009." },503); }
+      }
 
       if (url.pathname === "/api/owner/automation" && request.method === "GET") {
         try {
