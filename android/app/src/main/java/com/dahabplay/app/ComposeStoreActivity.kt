@@ -644,6 +644,10 @@ private fun StoreRoot(
     loadDeveloperPayment: suspend () -> DeveloperPaymentInfo,
     onSubmitDeveloperPayment: suspend (String) -> String?,
     loadOwnerDeveloperPayments: suspend () -> List<OwnerDeveloperPayment>,
+    loadOwnerDeveloperRequests: suspend () -> List<DeveloperRequest>,
+    onReviewDeveloperRequest: suspend (String, Boolean, String) -> String?,
+    loadDeveloperRequestStatus: suspend () -> DeveloperRequestStatus,
+    onSubmitDeveloperRequest: suspend (String) -> String?,
     onReviewOwnerDeveloperPayment: suspend (String, Boolean, String) -> String?,
     onUploadDeveloperPackage: suspend (Uri, String, String, String, String, String, String) -> String?,
     onReplyOwnerMessage: suspend (String, String) -> String?,
@@ -697,7 +701,7 @@ private fun StoreRoot(
     var developerApps by remember { mutableStateOf<List<DeveloperApp>>(emptyList()) }
     var developerPayment by remember { mutableStateOf(DeveloperPaymentInfo("", 15, false, "", "", "")) }
     var developerPaymentCode by remember { mutableStateOf("") }
-    var developerPaymentMessage by remember { mutableStateOf<String?>(null) }
+    var developerPaymentMessage by remember { mutableStateOf<String?>(null) }\n    var developerRequestStatus by remember { mutableStateOf(DeveloperRequestStatus("none", "", "")) }\n    var developerRequestNote by remember { mutableStateOf("") }\n    var developerRequestMessage by remember { mutableStateOf<String?>(null) }\n    var ownerDeveloperRequests by remember { mutableStateOf<List<DeveloperRequest>>(emptyList()) }\n    var ownerDeveloperRequestMessage by remember { mutableStateOf<String?>(null) }
     var ownerDeveloperPayments by remember { mutableStateOf<List<OwnerDeveloperPayment>>(emptyList()) }
     var ownerDeveloperPaymentMessage by remember { mutableStateOf<String?>(null) }
     var developerAppName by remember { mutableStateOf("") }
@@ -772,7 +776,7 @@ private fun StoreRoot(
             sectionBusy = true
             developerApps = loadDeveloperApps()
             sectionBusy = false
-        } else if (selected == "مدفوعات المطورين" && user?.role == "owner") {
+        } else if (selected == "طلبات المطورين" && user?.role == "owner") {\n            sectionBusy = true\n            ownerDeveloperRequests = loadOwnerDeveloperRequests()\n            ownerDeveloperRequestMessage = null\n            sectionBusy = false\n        } else if (selected == "طلب مطور" && user != null) {\n            sectionBusy = true\n            developerRequestStatus = loadDeveloperRequestStatus()\n            developerRequestMessage = null\n            if (user.role == "developer") developerPayment = loadDeveloperPayment()\n            sectionBusy = false\n        } else if (selected == "مدفوعات المطورين" && user?.role == "owner") {
             sectionBusy = true
             ownerDeveloperPayments = loadOwnerDeveloperPayments()
             ownerDeveloperPaymentMessage = null
@@ -833,7 +837,7 @@ private fun StoreRoot(
                                 when (item) {
                                     "حسابي" -> { if (user == null) authDialog = true else { selected = "حسابي"; sectionText = "الاسم: ${user.displayName}\nنوع الحساب: ${user.role}" } }
                                     "تسجيل الخروج" -> { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" }
-                                    "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "مدفوعات المطورين" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "إدارة الاشتراكات والمدفوعات." }
+                                    "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "مدفوعات المطورين" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else if (item == "طلبات المطورين") "مراجعة طلبات حسابات المطورين." else "إدارة الاشتراكات والمدفوعات." }
                                     "رسائلي", "رسائل الإدارة" -> { selected = item; messageActionError = null }
                                     "إدارة المستخدمين" -> { selected = item; ownerUsersError = null }
                                     "الأمان" -> { selected = item; ownerSecurityMessage = null }
@@ -919,7 +923,7 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "مدفوعات المطورين")) {
+                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "مدفوعات المطورين")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -1391,7 +1395,7 @@ private fun StoreRoot(
                             if (selected == "لوحة المالك" && user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             }
-                            if (selected == "طلب مطور" || selected == "إدارة تطبيقاتي" || selected == "لوحة المالك") {
+                            if (selected == "طلب مطور" || selected == "طلبات المطورين" || selected == "إدارة تطبيقاتي" || selected == "لوحة المالك") {
                                 OutlinedButton(onClick = {
                                     scope.launch {
                                         sectionBusy = true
@@ -1529,7 +1533,7 @@ private fun StoreRoot(
                         authBusy = true
                         authError = if (email.isBlank() || password.length < 8 || (authCreate && displayName.trim().length < 2)) {
                             "أدخل بريداً صحيحاً وكلمة مرور من 8 خانات على الأقل، والاسم عند إنشاء الحساب."
-                        } else onAuthenticate(email, password, displayName, authCreate, developerAccount)
+                        } else onAuthenticate(email, password, displayName, authCreate, false)
                         authBusy = false
                         if (authError == null) { authDialog = false; selected = "رئيسية" }
                     }
