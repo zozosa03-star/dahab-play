@@ -50,7 +50,7 @@ public class NativeStoreActivity extends Activity {
     private String accountDisplayName = "حسابي";
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String sessionCookie = "";
-    private String activeCategory = "تواصل";
+    private String activeCategory = "";
     private String activeView = "home";
     private String searchText = "";
     private boolean isOwner = false;
@@ -125,6 +125,11 @@ public class NativeStoreActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(18), dp(14), dp(18), dp(12));
         header.setBackgroundColor(PANEL);
+        TextView menuButton = label("☰", 24, GOLD, true);
+        menuButton.setGravity(Gravity.CENTER);
+        menuButton.setPadding(dp(10), dp(4), dp(14), dp(4));
+        menuButton.setOnClickListener(v -> showSideMenu());
+        header.addView(menuButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
         TextView brand = label("✦ دهب بلاي", 22, GOLD, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         accountLabel = label(accountDisplayName, 14, TEXT, true);
@@ -147,20 +152,66 @@ public class NativeStoreActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout nav = new LinearLayout(this);
+        nav.setGravity(Gravity.CENTER);
         nav.setBackgroundColor(PANEL);
-        nav.setPadding(dp(5), dp(8), dp(5), dp(8));
-        String[][] items = {{"الرئيسية","home"},{"مكتبتي","library"},{"النقاط","points"},{"الإعدادات","settings"}};
+        nav.setPadding(dp(2), dp(3), dp(2), dp(3));
+        String[][] items = {
+            {"⌂\\nرئيسية","home",""},
+            {"🎮\\nألعاب","category","ألعاب"},
+            {"✉\\nتواصل","category","تواصل"},
+            {"▣\\nتعليم","category","تعليم"},
+            {"▦\\nتطبيقات","category","تطبيقات"},
+            {"▤\\nكتب","category","كتب"},
+            {"✎\\nمدونات","category","مدونات"}
+        };
         for (String[] item : items) {
-            Button b = button(item[0], false);
-            b.setTextSize(12);
-            b.setOnClickListener(v -> {
-                activeView = item[1];
-                renderCurrent();
+            TextView tab = label(item[0], 9, ("home".equals(item[1]) && "home".equals(activeView) || "category".equals(item[1]) && item[2].equals(activeCategory)) ? GOLD : MUTED, true);
+            tab.setGravity(Gravity.CENTER);
+            tab.setMaxLines(2);
+            tab.setPadding(dp(1), dp(4), dp(1), dp(4));
+            tab.setOnClickListener(v -> {
+                if ("category".equals(item[1])) {
+                    activeCategory = item[2];
+                    activeView = "home";
+                    loadCatalog();
+                } else {
+                    activeCategory = "";
+                    activeView = "home";
+                    loadCatalog();
+                }
             });
-            nav.addView(b, new LinearLayout.LayoutParams(0, dp(46), 1));
+            nav.addView(tab, new LinearLayout.LayoutParams(0, dp(48), 1));
         }
         root.addView(nav);
         renderLoading("أهلاً بك في دهب بلاي");
+    }
+
+    private void showSideMenu() {
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        java.util.ArrayList<String> actions = new java.util.ArrayList<>();
+        labels.add("حسابي / تسجيل الدخول"); actions.add("account");
+        labels.add("مكتبتي"); actions.add("library");
+        labels.add("النقاط والمكافآت"); actions.add("points");
+        labels.add("طلب حساب مطوّر"); actions.add("developer");
+        labels.add("الإعدادات"); actions.add("settings");
+        if (isOwner) { labels.add("لوحة المالك"); actions.add("admin"); }
+        if (isDeveloper) { labels.add("إدارة تطبيقاتي"); actions.add("developer"); }
+        labels.add("تسجيل الخروج"); actions.add("logout");
+        String[] menu = labels.toArray(new String[0]);
+        String[] targets = actions.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+            .setTitle("قائمة دهب بلاي")
+            .setItems(menu, (dialog, which) -> {
+                String target = targets[which];
+                if ("account".equals(target)) showAuthDialog();
+                else if ("logout".equals(target)) logout();
+                else {
+                    activeView = target;
+                    renderCurrent();
+                }
+            })
+            .setNegativeButton("إغلاق", null)
+            .show();
     }
 
     private void checkSession() {
