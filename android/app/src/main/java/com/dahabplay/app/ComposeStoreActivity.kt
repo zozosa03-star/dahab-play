@@ -211,7 +211,7 @@ class ComposeStoreActivity : ComponentActivity() {
     } catch (_: Exception) { emptyList() }
 
     private suspend fun reviewDeveloperRequest(id: String, approved: Boolean, note: String): String? = try {
-        apiRequest("api/owner/developer-requests/${URLEncoder.encode(id, \"UTF-8\")}/review", "POST", JSONObject().put("status", if (approved) "approved" else "rejected").put("note", note)).optString("message", "تمت مراجعة الطلب.")
+        apiRequest("api/owner/developer-requests/$id/review", "POST", JSONObject().put("status", if (approved) "approved" else "rejected").put("note", note)).optString("message", "تمت مراجعة الطلب.")
     } catch (e: Exception) { e.message ?: "تعذرت مراجعة الطلب." }
 
     private suspend fun fetchOwnerDeveloperPayments(): List<OwnerDeveloperPayment> = try {
