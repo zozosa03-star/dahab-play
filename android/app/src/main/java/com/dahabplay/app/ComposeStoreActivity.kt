@@ -69,6 +69,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadOwnerPendingApps = { fetchOwnerPendingApps() },
                     loadOwnerMessages = { fetchOwnerMessages() },
                     loadAccountMessages = { fetchAccountMessages() },
+                    loadDeveloperApps = { fetchDeveloperApps() },
+                    onUploadDeveloperPackage = { uri, name, description, category, version, packageName, updateId -> uploadDeveloperPackage(uri, name, description, category, version, packageName, updateId) },
                     onReplyOwnerMessage = { id, reply -> replyOwnerMessage(id, reply) },
                     onReviewOwnerApp = { id, approve -> reviewOwnerApp(id, approve) },
                     onSaveOwnerAd = { id, title, html, enabled -> saveOwnerAd(id, title, html, enabled) },
@@ -145,6 +147,58 @@ class ComposeStoreActivity : ComponentActivity() {
         authUser = null
         null
     } catch (e: Exception) { e.message ?: "تعذر تسجيل الخروج." }
+
+    private suspend fun fetchDeveloperApps(): List<DeveloperApp> = try {
+        val array = apiRequest("api/developer/apps").optJSONArray("apps") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val app = array.optJSONObject(i) ?: continue
+                add(DeveloperApp(app.optString("id"), app.optString("name"), app.optString("version"), app.optString("status")))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun uploadDeveloperPackage(
+        uri: Uri, name: String, description: String, category: String, version: String, packageName: String, updateAppId: String
+    ): String? = withContext(Dispatchers.IO) {
+        try {
+            val resolver = contentResolver
+            val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext "تعذر قراءة ملف APK."
+            if (bytes.size < 4 || bytes.size > 100 * 1024 * 1024) return@withContext "حجم APK غير صالح أو يتجاوز 100 ميغابايت."
+            if (bytes[0] != 0x50.toByte() || bytes[1] != 0x4b.toByte() || bytes[2] != 0x03.toByte() || bytes[3] != 0x04.toByte()) return@withContext "الملف المحدد ليس APK صالحاً."
+            val boundary = "DahabPlay" + System.currentTimeMillis().toString()
+            val target = if (updateAppId.isBlank()) "api/developer/apps" else "api/developer/apps/$updateAppId/updates"
+            val connection = (URL(baseUrl + target).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 30000
+                readTimeout = 60000
+                doOutput = true
+                setRequestProperty("Cookie", sessionCookie)
+                setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            }
+            val fields = if (updateAppId.isBlank()) mapOf(
+                "name" to name, "description" to description, "category" to category, "version" to version, "package_name" to packageName
+            ) else mapOf("version" to version)
+            connection.outputStream.use { output ->
+                fields.forEach { (key, value) ->
+                    output.write("--$boundary\r\n".toByteArray())
+                    output.write("Content-Disposition: form-data; name=\"$key\"\r\n\r\n".toByteArray())
+                    output.write(value.toByteArray(Charsets.UTF_8))
+                    output.write("\r\n".toByteArray())
+                }
+                output.write("--$boundary\r\n".toByteArray())
+                output.write("Content-Disposition: form-data; name=\"apk\"; filename=\"upload.apk\"\r\n".toByteArray())
+                output.write("Content-Type: application/vnd.android.package-archive\r\n\r\n".toByteArray())
+                output.write(bytes)
+                output.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+            val status = connection.responseCode
+            val stream = if (status >= 400) connection.errorStream else connection.inputStream
+            val result = JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}")
+            connection.disconnect()
+            if (status >= 400) result.optString("message", "فشل رفع التطبيق.") else result.optString("message", "تم إرسال التطبيق للمراجعة.")
+        } catch (e: Exception) { e.message ?: "تعذر رفع ملف APK." }
+    }
 
     private suspend fun fetchOwnerMessages(): List<SupportMessage> = try {
         val array = apiRequest("api/owner/messages?status=all").optJSONArray("messages") ?: JSONArray()
@@ -351,6 +405,7 @@ private data class AdCard(val title: String, val htmlCode: String)
 private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean)
 private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
+private data class DeveloperApp(val id: String, val name: String, val version: String, val status: String)
 private data class StoreApp(
     val id: String,
     val name: String,
@@ -374,6 +429,8 @@ private fun StoreRoot(
     loadOwnerPendingApps: suspend () -> List<OwnerPendingApp>,
     loadOwnerMessages: suspend () -> List<SupportMessage>,
     loadAccountMessages: suspend () -> List<SupportMessage>,
+    loadDeveloperApps: suspend () -> List<DeveloperApp>,
+    onUploadDeveloperPackage: suspend (Uri, String, String, String, String, String, String) -> String?,
     onReplyOwnerMessage: suspend (String, String) -> String?,
     onReviewOwnerApp: suspend (String, Boolean) -> String?,
     onSaveOwnerAd: suspend (String, String, String, Boolean) -> String?,
@@ -405,6 +462,19 @@ private fun StoreRoot(
     var pendingOwnerApps by remember { mutableStateOf<List<OwnerPendingApp>>(emptyList()) }
     var ownerMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var accountMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
+    var developerApps by remember { mutableStateOf<List<DeveloperApp>>(emptyList()) }
+    var developerAppName by remember { mutableStateOf("") }
+    var developerDescription by remember { mutableStateOf("") }
+    var developerCategory by remember { mutableStateOf("تطبيقات") }
+    var developerVersion by remember { mutableStateOf("") }
+    var developerPackage by remember { mutableStateOf("") }
+    var selectedApkUri by remember { mutableStateOf<Uri?>(null) }
+    var updateTargetAppId by remember { mutableStateOf("") }
+    var developerUploadMessage by remember { mutableStateOf<String?>(null) }
+    val apkPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        selectedApkUri = uri
+        developerUploadMessage = if (uri == null) "لم يتم اختيار ملف." else "تم اختيار ملف APK."
+    }
     val replyDrafts = remember { mutableStateMapOf<String, String>() }
     var messageActionError by remember { mutableStateOf<String?>(null) }
     var ownerReviewError by remember { mutableStateOf<String?>(null) }
@@ -436,6 +506,10 @@ private fun StoreRoot(
         } else if (selected == "رسائلي" && user != null) {
             sectionBusy = true
             accountMessages = loadAccountMessages()
+            sectionBusy = false
+        } else if (selected == "إدارة تطبيقاتي" && user?.role == "developer") {
+            sectionBusy = true
+            developerApps = loadDeveloperApps()
             sectionBusy = false
         } else if (selected == "إدارة الإعلانات" && user?.role == "owner") {
             sectionBusy = true
@@ -484,6 +558,7 @@ private fun StoreRoot(
                                     "تسجيل الخروج" -> { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" }
                                     "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "وظائف المطوّر قيد النقل إلى Compose." }
                                     "رسائلي", "رسائل الإدارة" -> { selected = item; messageActionError = null }
+                                    "إدارة تطبيقاتي" -> { selected = item; developerUploadMessage = null; updateTargetAppId = "" }
                                     "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
                                     else -> selected = item
                                 }
@@ -606,6 +681,57 @@ private fun StoreRoot(
                                     }
                                 }
                                 OutlinedButton(onClick = { scope.launch { sectionBusy = true; pendingOwnerApps = loadOwnerPendingApps(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الطلبات") }
+                            }
+                        } else if (selected == "إدارة تطبيقاتي") {
+                            if (user?.role != "developer") {
+                                Text("هذه الصفحة مخصصة لحساب المطوّر.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("رفع تطبيق جديد أو إرسال تحديث APK لتطبيق منشور. الحد الأقصى 100 ميغابايت.", color = Ink)
+                                OutlinedTextField(value = developerAppName, onValueChange = { developerAppName = it }, label = { Text("اسم التطبيق") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = developerDescription, onValueChange = { developerDescription = it }, label = { Text("وصف التطبيق") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                OutlinedTextField(value = developerCategory, onValueChange = { developerCategory = it }, label = { Text("التصنيف") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = developerVersion, onValueChange = { developerVersion = it }, label = { Text("رقم الإصدار") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                if (updateTargetAppId.isBlank()) {
+                                    OutlinedTextField(value = developerPackage, onValueChange = { developerPackage = it }, label = { Text("اسم الحزمة مثل com.example.app") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                } else {
+                                    Text("إرسال تحديث للتطبيق المحدد", color = Emerald, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedApkUri == null) "اختيار ملف APK" else "تغيير ملف APK") }
+                                developerUploadMessage?.let { Text(it, color = if (it.startsWith("تعذر") || it.startsWith("فشل")) MaterialTheme.colorScheme.error else Emerald) }
+                                Button(onClick = {
+                                    scope.launch {
+                                        val uri = selectedApkUri
+                                        if (uri == null) {
+                                            developerUploadMessage = "اختر ملف APK أولاً."
+                                        } else if (developerVersion.isBlank() || (updateTargetAppId.isBlank() && (developerAppName.trim().length < 2 || developerPackage.isBlank()))) {
+                                            developerUploadMessage = "أكمل بيانات التطبيق والإصدار."
+                                        } else {
+                                            sectionBusy = true
+                                            developerUploadMessage = onUploadDeveloperPackage(uri, developerAppName, developerDescription, developerCategory, developerVersion, developerPackage, updateTargetAppId)
+                                            selectedApkUri = null
+                                            if (developerUploadMessage?.startsWith("وصل") == true) {
+                                                developerAppName = ""; developerDescription = ""; developerVersion = ""; developerPackage = ""; updateTargetAppId = ""
+                                                developerApps = loadDeveloperApps()
+                                            }
+                                            sectionBusy = false
+                                        }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (updateTargetAppId.isBlank()) "إرسال التطبيق للمراجعة" else "إرسال التحديث للمراجعة") }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                HorizontalDivider()
+                                Text("تطبيقاتي المسجلة", color = Emerald, fontWeight = FontWeight.Bold)
+                                if (developerApps.isEmpty()) Text("لا توجد تطبيقات مسجلة حالياً.", color = Ink.copy(alpha = .65f))
+                                developerApps.forEach { app ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(app.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("الإصدار ${app.version} • " + when(app.status) { "approved" -> "منشور"; "pending_review" -> "بانتظار المراجعة"; "rejected" -> "مرفوض"; else -> app.status }, color = Ink.copy(alpha = .65f))
+                                            if (app.status == "approved") {
+                                                TextButton(onClick = { updateTargetAppId = app.id; developerVersion = ""; selectedApkUri = null; developerUploadMessage = null }) { Text("إرسال تحديث APK") }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         } else if (selected == "رسائلي" || selected == "رسائل الإدارة") {
                             val isOwnerInbox = selected == "رسائل الإدارة" && user?.role == "owner"
