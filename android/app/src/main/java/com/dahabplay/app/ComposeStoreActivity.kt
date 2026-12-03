@@ -71,6 +71,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     onReviewOwnerUpdate = { id, approve -> reviewOwnerUpdate(id, approve) },
                     loadOwnerMessages = { fetchOwnerMessages() },
                     loadOwnerUsers = { fetchOwnerUsers() },
+                    loadOwnerAdRequests = { fetchOwnerAdRequests() },
+                    onReviewOwnerAdRequest = { id, approve -> reviewOwnerAdRequest(id, approve) },
                     onSetOwnerUserStatus = { uid, active -> setOwnerUserStatus(uid, active) },
                     loadAccountMessages = { fetchAccountMessages() },
                     loadDeveloperApps = { fetchDeveloperApps() },
@@ -203,6 +205,21 @@ class ComposeStoreActivity : ComponentActivity() {
             if (status >= 400) result.optString("message", "فشل رفع التطبيق.") else result.optString("message", "تم إرسال التطبيق للمراجعة.")
         } catch (e: Exception) { e.message ?: "تعذر رفع ملف APK." }
     }
+
+    private suspend fun fetchOwnerAdRequests(): List<OwnerAdRequest> = try {
+        val array = apiRequest("api/owner/ads?status=pending").optJSONArray("inquiries") ?: JSONArray()
+        buildList {
+            for (itemIndex in 0 until array.length()) {
+                val item = array.optJSONObject(itemIndex) ?: continue
+                add(OwnerAdRequest(item.optString("id"), item.optString("advertiser"), item.optString("contact"), item.optString("title"), item.optString("description"), item.optString("target_url"), item.optString("ad_type")))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun reviewOwnerAdRequest(id: String, approve: Boolean): String? = try {
+        apiRequest("api/owner/ads/" + id + "/review", "POST", JSONObject().put("status", if (approve) "approved" else "rejected"))
+        null
+    } catch (e: Exception) { e.message ?: "تعذرت مراجعة طلب الإعلان." }
 
     private suspend fun fetchOwnerUsers(): List<OwnerUser> = try {
         val array = apiRequest("api/owner/users").optJSONArray("users") ?: JSONArray()
@@ -442,6 +459,7 @@ private data class OwnerPendingUpdate(val id: String, val appId: String, val app
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
 private data class DeveloperApp(val id: String, val name: String, val version: String, val status: String)
 private data class OwnerUser(val uid: String, val displayName: String, val email: String, val role: String, val status: String)
+private data class OwnerAdRequest(val id: String, val advertiser: String, val contact: String, val title: String, val description: String, val targetUrl: String, val adType: String)
 private data class StoreApp(
     val id: String,
     val name: String,
@@ -467,6 +485,8 @@ private fun StoreRoot(
     onReviewOwnerUpdate: suspend (String, Boolean) -> String?,
     loadOwnerMessages: suspend () -> List<SupportMessage>,
     loadOwnerUsers: suspend () -> List<OwnerUser>,
+    loadOwnerAdRequests: suspend () -> List<OwnerAdRequest>,
+    onReviewOwnerAdRequest: suspend (String, Boolean) -> String?,
     onSetOwnerUserStatus: suspend (String, Boolean) -> String?,
     loadAccountMessages: suspend () -> List<SupportMessage>,
     loadDeveloperApps: suspend () -> List<DeveloperApp>,
@@ -503,6 +523,8 @@ private fun StoreRoot(
     var pendingOwnerUpdates by remember { mutableStateOf<List<OwnerPendingUpdate>>(emptyList()) }
     var ownerMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var ownerUsers by remember { mutableStateOf<List<OwnerUser>>(emptyList()) }
+    var ownerAdRequests by remember { mutableStateOf<List<OwnerAdRequest>>(emptyList()) }
+    var ownerAdRequestError by remember { mutableStateOf<String?>(null) }
     var ownerUsersError by remember { mutableStateOf<String?>(null) }
     var accountMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var developerApps by remember { mutableStateOf<List<DeveloperApp>>(emptyList()) }
@@ -542,6 +564,10 @@ private fun StoreRoot(
             sectionText = loadAccountSection("لوحة المالك")
             pendingOwnerApps = loadOwnerPendingApps()
             pendingOwnerUpdates = loadOwnerPendingUpdates()
+            sectionBusy = false
+        } else if (selected == "طلبات الإعلانات" && user?.role == "owner") {
+            sectionBusy = true
+            ownerAdRequests = loadOwnerAdRequests()
             sectionBusy = false
         } else if (selected == "إدارة المستخدمين" && user?.role == "owner") {
             sectionBusy = true
@@ -591,6 +617,7 @@ private fun StoreRoot(
                         add("لوحة المالك")
                         add("رسائل الإدارة")
                         add("إدارة المستخدمين")
+                        add("طلبات الإعلانات")
                         add("إدارة الإعلانات")
                     }
                     if (user != null) add("تسجيل الخروج")
@@ -608,6 +635,7 @@ private fun StoreRoot(
                                     "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "وظائف المطوّر قيد النقل إلى Compose." }
                                     "رسائلي", "رسائل الإدارة" -> { selected = item; messageActionError = null }
                                     "إدارة المستخدمين" -> { selected = item; ownerUsersError = null }
+                                    "طلبات الإعلانات" -> { selected = item; ownerAdRequestError = null }
                                     "إدارة تطبيقاتي" -> { selected = item; developerUploadMessage = null; updateTargetAppId = "" }
                                     "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
                                     else -> selected = item
@@ -687,7 +715,7 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
+                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "طلبات الإعلانات", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -810,6 +838,45 @@ private fun StoreRoot(
                                         }
                                     }
                                 }
+                            }
+                        } else if (selected == "طلبات الإعلانات") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("طلبات المعلنين بانتظار مراجعة الإدارة.", color = Ink)
+                                ownerAdRequestError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (ownerAdRequests.isEmpty()) Text("لا توجد طلبات إعلانية معلّقة.", color = Ink.copy(alpha = .65f))
+                                ownerAdRequests.forEach { request ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(request.title, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("المعلن: ${request.advertiser} • التواصل: ${request.contact}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            Text("النوع: ${request.adType}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            if (request.description.isNotBlank()) Text(request.description, color = Ink)
+                                            if (request.targetUrl.isNotBlank()) Text(request.targetUrl, color = Emerald, fontSize = 12.sp)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick = {
+                                                    scope.launch {
+                                                        sectionBusy = true
+                                                        ownerAdRequestError = onReviewOwnerAdRequest(request.id, true)
+                                                        if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                        sectionBusy = false
+                                                    }
+                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("قبول الطلب") }
+                                                OutlinedButton(onClick = {
+                                                    scope.launch {
+                                                        sectionBusy = true
+                                                        ownerAdRequestError = onReviewOwnerAdRequest(request.id, false)
+                                                        if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                        sectionBusy = false
+                                                    }
+                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض") }
+                                            }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerAdRequests = loadOwnerAdRequests(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الطلبات") }
                             }
                         } else if (selected == "إدارة المستخدمين") {
                             if (user?.role != "owner") {
