@@ -325,57 +325,17 @@ public class NativeStoreActivity extends Activity {
         stopAdRotation();
         body.removeAllViews();
         body.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setPadding(dp(18), dp(20), dp(18), dp(20));
-        hero.setBackground(round(PANEL, 20));
-        hero.addView(label("متجر دهب بلاي", 25, GOLD, true));
-        hero.addView(label("كل تطبيقاتك وألعابك المفضلة بمكان واحد", 14, TEXT, false), spacedSmall());
-        Button browse = button("اكتشف المتجر  ←", true);
-        browse.setOnClickListener(v -> { activeView = "catalog"; loadCatalog(); });
-        hero.addView(browse, spaced());
-        body.addView(hero);
-
-        EditText search = new EditText(this);
-        search.setSingleLine(true);
-        search.setTextColor(TEXT);
-        search.setHintTextColor(MUTED);
-        search.setHint("ابحث عن تطبيق أو لعبة...");
-        search.setText(searchText);
-        search.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        search.setPadding(dp(16), 0, dp(16), 0);
-        search.setBackground(round(PANEL, 14));
-        body.addView(search, spaced());
-        Button searchButton = button("بحث", true);
-        searchButton.setOnClickListener(v -> {
-            searchText = search.getText().toString().trim();
-            activeView = "catalog";
-            ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(), 0);
-            loadCatalog();
-        });
-        body.addView(searchButton, spacedSmall());
-
-        body.addView(label("تصفّح حسب القسم", 19, TEXT, true), spaced());
-        body.addView(buildCategoryChips(), spacedSmall());
+        // The home tab is a dedicated full-screen advertising surface.
+        // Navigation and the app header remain available in the shell.
+        body.setPadding(0, 0, 0, 0);
 
         adContainer = new LinearLayout(this);
         adContainer.setOrientation(LinearLayout.VERTICAL);
-        adContainer.setPadding(dp(12), dp(12), dp(12), dp(12));
-        adContainer.setBackground(round(PANEL, 16));
-        body.addView(adContainer, new LinearLayout.LayoutParams(-1, dp(220)));
+        adContainer.setGravity(Gravity.CENTER);
+        adContainer.setPadding(0, 0, 0, 0);
+        adContainer.setBackgroundColor(BG);
+        body.addView(adContainer, new LinearLayout.LayoutParams(-1, -1));
         loadAds();
-
-        body.addView(label("مختارات المتجر", 20, GOLD, true), spaced());
-        int shown = 0;
-        for (int i = 0; i < cachedApps.length() && shown < 8; i++) {
-            JSONObject app = cachedApps.optJSONObject(i);
-            if (app != null) { addAppCard(app); shown++; }
-        }
-        if (shown == 0) body.addView(label("نعمل على تجهيز التطبيقات المنشورة لتظهر هنا.", 13, MUTED, false), spaced());
-        Button allApps = button("عرض كل التطبيقات والألعاب", false);
-        allApps.setOnClickListener(v -> { activeView = "catalog"; loadCatalog(); });
-        body.addView(allApps, spaced());
     }
 
     private HorizontalScrollView buildCategoryChips() {
@@ -503,7 +463,7 @@ public class NativeStoreActivity extends Activity {
             }
         });
         activeAdWebView = web;
-        adContainer.addView(web, new LinearLayout.LayoutParams(-1, dp(215)));
+        web.setVerticalScrollBarEnabled(false);\n        web.setHorizontalScrollBarEnabled(false);\n        adContainer.addView(web, new LinearLayout.LayoutParams(-1, -1));
         web.loadDataWithBaseURL(BASE + "/", html, "text/html", "UTF-8", null);
     }
 
