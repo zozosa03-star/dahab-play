@@ -35,6 +35,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -108,12 +109,14 @@ private fun DahabStoreRoot(
     var section by remember { mutableStateOf("الرئيسية") }
     var query by remember { mutableStateOf("") }
     var selectedApp by remember { mutableStateOf<RemoteStoreApp?>(null) }
-    var drawerOpen by remember { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    var reloadCounter by remember { mutableIntStateOf(0) }
     var apps by remember { mutableStateOf<List<RemoteStoreApp>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reloadCounter) {
         try {
             val loaded = withContext(Dispatchers.IO) { loadApprovedApps() }
             apps = loaded
@@ -126,16 +129,16 @@ private fun DahabStoreRoot(
     }
 
     ModalNavigationDrawer(
-        drawerState = rememberDrawerState(if (drawerOpen) DrawerValue.Open else DrawerValue.Closed),
+        drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
                 Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Emerald, Color(0xFF10251D)))).padding(20.dp)) {
                     Text("دهب بلاي", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                     Text("متجرك الرقمي الآمن", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
                 }
-                NavigationDrawerItem(label = { Text("الرئيسية") }, selected = section == "الرئيسية", onClick = { section = "الرئيسية"; drawerOpen = false }, icon = { Icon(Icons.Default.Home, null) })
-                NavigationDrawerItem(label = { Text("إدارة الحساب والمتجر") }, selected = false, onClick = { drawerOpen = false; onOpenLegacyStore() }, icon = { Icon(Icons.Default.ManageAccounts, null) })
-                NavigationDrawerItem(label = { Text("مواقيت الصلاة والأذان") }, selected = false, onClick = { drawerOpen = false; onOpenPrayer() }, icon = { Icon(Icons.Default.NotificationsActive, null) })
+                NavigationDrawerItem(label = { Text("الرئيسية") }, selected = section == "الرئيسية", onClick = { section = "الرئيسية"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Default.Home, null) })
+                NavigationDrawerItem(label = { Text("إدارة الحساب والمتجر") }, selected = false, onClick = { scope.launch { drawerState.close() }; onOpenLegacyStore() }, icon = { Icon(Icons.Default.ManageAccounts, null) })
+                NavigationDrawerItem(label = { Text("مواقيت الصلاة والأذان") }, selected = false, onClick = { scope.launch { drawerState.close() }; onOpenPrayer() }, icon = { Icon(Icons.Default.NotificationsActive, null) })
                 NavigationDrawerItem(label = { Text(if (dark) "الوضع الفاتح" else "الوضع الداكن") }, selected = false, onClick = { setDark(!dark) }, icon = { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, null) })
                 Spacer(Modifier.height(12.dp))
                 Text("دهب بلاي • إصدار Compose", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
@@ -147,12 +150,12 @@ private fun DahabStoreRoot(
             topBar = {
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { drawerOpen = true }) { Icon(Icons.Default.Menu, "القائمة") }
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, "القائمة") }
                         Column(Modifier.weight(1f)) {
                             Text("دهب بلاي", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
                             Text("اكتشف تطبيقات وألعاب تستحق التجربة", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { loading = true; loadError = null }) {
+                        IconButton(onClick = { loadError = null; reloadCounter++ }) {
                             Icon(Icons.Default.Refresh, "تحديث")
                         }
                     }
@@ -179,7 +182,6 @@ private fun DahabStoreRoot(
             AnimatedContent(
                 targetState = selectedApp,
                 modifier = Modifier.fillMaxSize().padding(padding),
-                transitionSpec = { androidx.compose.animation.fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith androidx.compose.animation.fadeOut(tween(120)) },
                 label = "store-page"
             ) { detail ->
                 if (detail != null) {
@@ -199,8 +201,8 @@ private fun DahabStoreRoot(
                         loading = loading,
                         error = loadError,
                         onRetry = {
-                            loading = true
                             loadError = null
+                            reloadCounter++
                         },
                         onOpenApp = { selectedApp = it }
                     )
