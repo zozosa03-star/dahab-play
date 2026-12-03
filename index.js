@@ -1586,7 +1586,7 @@ export default {
 
       if (url.pathname === "/api/owner/developer-payments" && request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT r.id,r.uid,r.amount_usd,r.transaction_code,r.status,r.submitted_at,u.email,u.display_name FROM developer_payment_requests r JOIN users u ON u.uid=r.uid ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.submitted_at DESC LIMIT 200").all();
+          const { results } = await env.DB.prepare("SELECT r.id,r.uid,r.amount_usd,r.transaction_code,r.status,r.submitted_at,a.email,u.display_name FROM developer_payment_requests r JOIN users u ON u.uid=r.uid LEFT JOIN auth_accounts a ON a.uid=r.uid ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.submitted_at DESC LIMIT 200").all();
           return json({ requests: results || [] });
         } catch { return json({ error:"developer_payments_unavailable", message:"تأكد من تطبيق تحديث قاعدة البيانات 0010." },503); }
       }
@@ -1603,7 +1603,7 @@ export default {
           if (status === "approved") {
             await env.DB.batch([
               env.DB.prepare("UPDATE developer_payment_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=?,review_note=? WHERE id=? AND status='pending'").bind(uid,note,payment.id),
-              env.DB.prepare("INSERT INTO developer_subscriptions (uid,plan_name,amount_usd,payment_request_id,activated_by) VALUES (?,'lifetime',15,?,?) ON CONFLICT(uid) DO NOTHING").bind(payment.uid,payment.id,uid)
+              env.DB.prepare("INSERT INTO developer_subscriptions (uid,plan_name,amount_usd,payment_request_id,activated_by) SELECT ?,'lifetime',15,?,? WHERE EXISTS (SELECT 1 FROM developer_payment_requests WHERE id=? AND status='approved') ON CONFLICT(uid) DO NOTHING").bind(payment.uid,payment.id,uid,payment.id)
             ]);
           } else {
             await env.DB.prepare("UPDATE developer_payment_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=?,review_note=? WHERE id=? AND status='pending'").bind(uid,note,payment.id).run();
