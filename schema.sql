@@ -141,6 +141,11 @@ CREATE TABLE IF NOT EXISTS points_ledger (
   FOREIGN KEY(uid) REFERENCES users(uid)
 );
 
+-- One base download reward per user and exact published APK object.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_points_ledger_app_download_once
+ON points_ledger(uid, reference_id)
+WHERE reason='app_download' AND reference_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS bot_faq (
   id TEXT PRIMARY KEY,
   question TEXT NOT NULL,
