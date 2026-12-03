@@ -427,7 +427,7 @@ async function run2113Automation(env, force = false) {
   const lock = await db.prepare("UPDATE owner_automation SET lock_until=datetime('now','+20 minutes') WHERE id=1 AND (lock_until IS NULL OR lock_until<CURRENT_TIMESTAMP)").run();
   if (!Number(lock.meta?.changes || 0)) return { skipped: true, message: "توجد عملية سحب قيد التنفيذ." };
   const runId = crypto.randomUUID();
-  let imported = 0, skipped = 0, failed = 0, status = "success";
+  let imported = 0, importedGameCount = 0, skipped = 0, failed = 0, status = "success";
   const notes = [];
   try {
     const owner = await db.prepare("SELECT uid FROM users WHERE role='owner' AND status='active' LIMIT 1").first();
@@ -503,7 +503,7 @@ async function run2113Automation(env, force = false) {
       try { data = await result.json(); } catch {}
       if (result.status === 201 && data.ok) {
         imported++; remaining--;
-        if (isGame) gameRemaining--;
+        if (isGame) { gameRemaining--; importedGameCount++; }
         else appRemaining--;
         notes.push("نُشر: " + cleanText(item.name, 80));
       } else if (result.status === 409 && data.error === "app_already_exists") { skipped++; }
