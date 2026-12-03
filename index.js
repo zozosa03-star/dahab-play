@@ -1436,8 +1436,10 @@ export default {
       if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لمراسلة الإدارة." }, 401);
       if (request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT id,sender_role,body,audience,read_at,created_at FROM user_admin_messages WHERE audience='broadcast' OR uid=? ORDER BY created_at DESC LIMIT 100").bind(user.uid).all();
-          await env.DB.prepare("UPDATE user_admin_messages SET read_at=CURRENT_TIMESTAMP WHERE uid=? AND sender_role='owner' AND read_at IS NULL").bind(user.uid).run();
+          // A broadcast is read separately by each recipient; never mark it globally read.
+          await env.DB.prepare("INSERT OR IGNORE INTO user_message_reads (message_id,uid) SELECT id,? FROM user_admin_messages WHERE audience='broadcast' OR (uid=? AND sender_role='owner')").bind(user.uid,user.uid).run();
+          await env.DB.prepare("UPDATE user_admin_messages SET read_at=CURRENT_TIMESTAMP WHERE uid=? AND audience='private' AND sender_role='owner' AND read_at IS NULL").bind(user.uid).run();
+          const { results } = await env.DB.prepare("SELECT m.id,m.sender_role,m.body,m.audience,m.read_at,m.created_at,EXISTS(SELECT 1 FROM user_message_reads r WHERE r.message_id=m.id AND r.uid=?) AS read_by_user FROM user_admin_messages m WHERE m.audience='broadcast' OR m.uid=? ORDER BY m.created_at DESC LIMIT 100").bind(user.uid,user.uid).all();
           return json({ messages: results || [] }, 200, { "cache-control": "no-store" });
         } catch { return json({ error: "database_error", message: "طبّق تحديث قاعدة البيانات 0009 أولاً." }, 503); }
       }
@@ -1638,8 +1640,9 @@ export default {
 
       if (url.pathname === "/api/owner/user-messages" && request.method === "GET") {
         try {
-          await env.DB.prepare("UPDATE user_admin_messages SET read_at=CURRENT_TIMESTAMP WHERE sender_role='user' AND read_at IS NULL").run();
-          const {results}=await env.DB.prepare("SELECT m.id,m.uid,m.sender_role,m.body,m.audience,m.read_at,m.created_at,u.display_name,a.email FROM user_admin_messages m LEFT JOIN users u ON u.uid=m.uid LEFT JOIN auth_accounts a ON a.uid=m.uid ORDER BY m.created_at DESC LIMIT 300").all();
+          // Private user-to-owner messages have one recipient; broadcasts do not.
+          await env.DB.prepare("UPDATE user_admin_messages SET read_at=CURRENT_TIMESTAMP WHERE sender_role='user' AND audience='private' AND read_at IS NULL").run();
+          const {results}=await env.DB.prepare("SELECT m.id,m.uid,m.sender_role,m.body,m.audience,m.read_at,m.created_at,u.display_name,a.email,(SELECT COUNT(*) FROM user_message_reads r WHERE r.message_id=m.id) AS read_count FROM user_admin_messages m LEFT JOIN users u ON u.uid=m.uid LEFT JOIN auth_accounts a ON a.uid=m.uid ORDER BY m.created_at DESC LIMIT 300").all();
           return json({messages:results||[]});
         }catch{return json({error:"message_list_failed"},503)}
       }
