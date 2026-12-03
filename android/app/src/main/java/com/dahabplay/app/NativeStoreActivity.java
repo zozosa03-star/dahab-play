@@ -72,8 +72,7 @@ public class NativeStoreActivity extends Activity {
         super.onCreate(state);
         isDarkMode = getSharedPreferences("dahab_native", MODE_PRIVATE).getBoolean("dark_mode", true);
         applyPalette();
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        updateSystemBars();
         sessionCookie = getSharedPreferences("dahab_native", MODE_PRIVATE).getString("session", "");
         buildShell();
         checkSession();
@@ -97,20 +96,23 @@ public class NativeStoreActivity extends Activity {
         }
     }
 
+    private void updateSystemBars() {
+        updateSystemBars();
+        getWindow().getDecorView().setSystemUiVisibility(isDarkMode ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+    }
+
     private void setThemeMode(boolean dark) {
         if (isDarkMode == dark) return;
         isDarkMode = dark;
         getSharedPreferences("dahab_native", MODE_PRIVATE).edit().putBoolean("dark_mode", dark).apply();
         applyPalette();
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        updateSystemBars();
         buildShell();
         renderCurrent();
     }
 
     private void buildShell() {
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        updateSystemBars();
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
