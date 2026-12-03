@@ -34,3 +34,23 @@ test("Android catalog distinguishes direct company downloads from official websi
   assert.match(nativeApp, /تنزيل من خوادم الشركة/);
   assert.match(nativeApp, /فتح الموقع الرسمي/);
 });
+
+test("application version comparison uses numeric segments, not lexicographic text", () => {
+  const match = webApp.match(/function dahabVersionCompare\\(a, b\\) \\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match, "version comparison helper must exist");
+  const compare = new Function("return (" + match[0] + ");")();
+  assert.equal(compare("1.10", "1.9"), 1);
+  assert.equal(compare("1.4.0", "1.3.9"), 1);
+  assert.equal(compare("2.0", "2.0.1"), -1);
+  assert.equal(compare("1.4.0", "1.4.0"), 0);
+});
+
+test("the web app script cache URL is synchronized with the service worker", () => {
+  const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const serviceWorker = readFileSync(new URL("../public/service-worker.js", import.meta.url), "utf8");
+  const htmlScript = html.match(/<script src="(\\/app\\.js\\?v=[^"]+)"/);
+  const workerScript = serviceWorker.match(/"\\/app\\.js\\?v=[^"]+"/);
+  assert.ok(htmlScript, "index.html must load the app script with a versioned URL");
+  assert.ok(workerScript, "service worker must cache the versioned app script");
+  assert.equal(workerScript[0].slice(1, -1), htmlScript[1]);
+});
