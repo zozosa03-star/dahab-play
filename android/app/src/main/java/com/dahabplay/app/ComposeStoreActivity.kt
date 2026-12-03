@@ -246,22 +246,32 @@ private fun StoreRoot(
                 )
             },
             bottomBar = {
-                NavigationBar(containerColor = Emerald, contentColor = Ivory, tonalElevation = 0.dp) {
-                    val icons = listOf(Icons.Default.Home, Icons.Default.SportsEsports, Icons.Default.Forum, Icons.Default.School, Icons.Default.Apps, Icons.Default.MenuBook, Icons.Default.Article)
-                    storeSections.forEachIndexed { index, section ->
-                        NavigationBarItem(
-                            selected = selected == section,
-                            onClick = { selected = section },
-                            icon = { Icon(icons[index], contentDescription = section, modifier = Modifier.size(19.dp)) },
-                            label = { Text(section, fontSize = 9.sp, maxLines = 1) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Gold,
-                                selectedTextColor = Gold,
-                                indicatorColor = Gold.copy(alpha = .16f),
-                                unselectedIconColor = Ivory.copy(alpha = .78f),
-                                unselectedTextColor = Ivory.copy(alpha = .78f)
+                Column {
+                    if (ads.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(60.dp).background(Emerald),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("✦ ${ads.first().title} ✦", color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                    NavigationBar(containerColor = Emerald, contentColor = Ivory, tonalElevation = 0.dp) {
+                        val icons = listOf(Icons.Default.Home, Icons.Default.SportsEsports, Icons.Default.Forum, Icons.Default.School, Icons.Default.Apps, Icons.Default.MenuBook, Icons.Default.Article)
+                        storeSections.forEachIndexed { index, section ->
+                            NavigationBarItem(
+                                selected = selected == section,
+                                onClick = { selected = section },
+                                icon = { Icon(icons[index], contentDescription = section, modifier = Modifier.size(19.dp)) },
+                                label = { Text(section, fontSize = 9.sp, maxLines = 1) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Gold,
+                                    selectedTextColor = Gold,
+                                    indicatorColor = Gold.copy(alpha = .16f),
+                                    unselectedIconColor = Ivory.copy(alpha = .78f),
+                                    unselectedTextColor = Ivory.copy(alpha = .78f)
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -390,7 +400,7 @@ private fun AdSlot(title: String, subtitle: String) {
 @Composable
 private fun AdHtmlContent(html: String) {
     AndroidView(
-        modifier = Modifier.fillMaxWidth().height(180.dp),
+        modifier = Modifier.fillMaxWidth().height(640.dp),
         factory = { context ->
             WebView(context).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -405,8 +415,8 @@ private fun AdHtmlContent(html: String) {
                     ): Boolean = true
                 }
                 loadDataWithBaseURL(
-                    "https://dahab-play.zozosa03.workers.dev/",
-                    html,
+                    "https://dahab-play.zoz03.workers.dev/",
+                    prepareAdHtml(html),
                     "text/html",
                     "UTF-8",
                     null
@@ -423,4 +433,32 @@ private fun AdHtmlContent(html: String) {
             )
         }
     )
+}
+
+
+private fun prepareAdHtml(source: String): String {
+    val safeAnimation = """
+        <style>
+          body { padding-bottom: 0 !important; background: #F5F4EF !important; color: #17231F !important; }
+          .theme-bar, .bottom-banner { display: none !important; }
+          .slider { position: relative !important; height: 200px !important; overflow: hidden !important; }
+          .slider .slide {
+            display: flex !important; position: absolute !important; inset: 0 !important;
+            opacity: 0; animation: dahabAutoSlide 9s infinite;
+          }
+          .slider .slide:nth-child(2) { animation-delay: -3s; }
+          .slider .slide:nth-child(3) { animation-delay: -6s; }
+          @keyframes dahabAutoSlide {
+            0%, 29% { opacity: 1; }
+            33%, 96% { opacity: 0; }
+            100% { opacity: 0; }
+          }
+        </style>
+    """.trimIndent()
+    val headEnd = Regex("</head>", RegexOption.IGNORE_CASE)
+    return if (headEnd.containsMatchIn(source)) {
+        headEnd.replaceFirst(source, safeAnimation + "</head>")
+    } else {
+        "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">$safeAnimation</head><body>$source</body></html>"
+    }
 }
