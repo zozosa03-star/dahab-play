@@ -266,6 +266,19 @@ async function ensureAdInquiryColumns(env) {
   }
 }
 
+async function ensureOwnerAdColumns(env) {
+  const result = await env.DB.prepare("PRAGMA table_info(ads)").all();
+  const columns = new Set((result.results || []).map(column => column.name));
+  if (!columns.size) throw new Error("ads_table_unavailable");
+  if (columns.has("html_code")) return;
+  try {
+    await env.DB.prepare("ALTER TABLE ads ADD COLUMN html_code TEXT").run();
+  } catch (error) {
+    const refreshed = await env.DB.prepare("PRAGMA table_info(ads)").all();
+    if (!(refreshed.results || []).some(column => column.name === "html_code")) throw error;
+  }
+}
+
 function getAppFiles(env) {
   // Keep the injectable binding for tests and local adapters; production uses private Tigris.
   if (env.APP_FILES) return env.APP_FILES;
@@ -371,7 +384,7 @@ function isEligible2113Entry(app) {
     /^[a-f0-9]{64}$/i.test(String(app.sha256 || "")) &&
     Number.isSafeInteger(Number(app.size)) && Number(app.size) >= 4 && Number(app.size) <= MAX_APK_BYTES &&
     page.protocol === "https:" && page.hostname === "h5.2113.net" &&
-    /^\/apps\/[a-z0-9-]+\.html$/i.test(page.pathname);
+    /^\/(?:apps|games)\/[a-z0-9-]+\.html$/i.test(page.pathname);
 }
 async function ensureAppSourceColumns(env) {
   const db = env.DB;
@@ -414,7 +427,7 @@ async function run2113Automation(env, force = false) {
   const lock = await db.prepare("UPDATE owner_automation SET lock_until=datetime('now','+20 minutes') WHERE id=1 AND (lock_until IS NULL OR lock_until<CURRENT_TIMESTAMP)").run();
   if (!Number(lock.meta?.changes || 0)) return { skipped: true, message: "توجد عملية سحب قيد التنفيذ." };
   const runId = crypto.randomUUID();
-  let imported = 0, skipped = 0, failed = 0, status = "success";
+  let imported = 0, importedGameCount = 0, skipped = 0, failed = 0, status = "success";
   const notes = [];
   try {
     const owner = await db.prepare("SELECT uid FROM users WHERE role='owner' AND status='active' LIMIT 1").first();
@@ -449,29 +462,38 @@ async function run2113Automation(env, force = false) {
     // Every imported APK still passes the same license, signer, hash and tracker checks.
     const gameCategories = new Set([
       "Strategy Games", "Sandbox Games", "Adventure & RPG", "Simulation Games",
-      "Racing Games", "Educational Games", "Puzzle & Arcade", "Game Tools",
-      "PC Emulators", "Minecraft Launchers", "Console Emulators", "Game Streaming"
+      "Racing Games", "Educational Games", "Puzzle & Arcade"
     ]);
     const isGameEntry = item => gameCategories.has(cleanText(item?.category, 80));
     const telegramEntries = eligible.filter(item => item.package === "org.telegram.messenger.web");
     const gameEntries = eligible.filter(isGameEntry);
+    const appEntries = eligible.filter(item => !isGameEntry(item));
     const otherEntries = eligible.filter(item => item.package !== "org.telegram.messenger.web" && !isGameEntry(item));
     const orderedEntries = [...telegramEntries, ...gameEntries, ...otherEntries];
-    let gameRemaining = 85;
+    let gameRemaining = 100;
+    let existingGameCount = 0;
     if (gameEntries.length) {
       const placeholders = gameEntries.map(() => "?").join(",");
       const gameCountRow = await db.prepare(
-        "SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113' AND package_name IN (" + placeholders + ")"
+        "SELECT COUNT(DISTINCT package_name) AS total FROM apps WHERE status='approved' AND package_name IN (" + placeholders + ")"
       ).bind(...gameEntries.map(item => item.package)).first();
-      gameRemaining = Math.max(0, 85 - Number(gameCountRow?.total || 0));
+      existingGameCount = Number(gameCountRow?.total || 0);
+      gameRemaining = Math.max(0, 100 - existingGameCount);
     }
-    const countRow = await db.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
-    let remaining = Math.max(0, 150 - Number(countRow?.total || 0));
+    let appRemaining = 151;
+    if (appEntries.length) {
+      const placeholders = appEntries.map(() => "?").join(",");
+      const appCountRow = await db.prepare(
+        "SELECT COUNT(DISTINCT package_name) AS total FROM apps WHERE status='approved' AND package_name IN (" + placeholders + ")"
+      ).bind(...appEntries.map(item => item.package)).first();
+      appRemaining = Math.max(0, 151 - Number(appCountRow?.total || 0));
+    }
+    let remaining = appRemaining + gameRemaining;
     const limit = Math.min(remaining, Math.max(1, Math.min(5, Number(settings?.batch_size || 5))));
     for (const item of orderedEntries) {
       if (imported + failed >= limit || remaining <= 0) break;
       const isGame = isGameEntry(item);
-      if (isGame && gameRemaining <= 0) { skipped++; continue; }
+      if ((isGame && gameRemaining <= 0) || (!isGame && appRemaining <= 0)) { skipped++; continue; }
       const exists = await db.prepare("SELECT id FROM apps WHERE package_name=? LIMIT 1").bind(item.package).first();
       if (exists) { skipped++; continue; }
       const result = await import2113App(new Request("https://internal.dahab-play/api/owner/apps/import-2113", {
@@ -481,13 +503,19 @@ async function run2113Automation(env, force = false) {
       try { data = await result.json(); } catch {}
       if (result.status === 201 && data.ok) {
         imported++; remaining--;
-        if (isGame) gameRemaining--;
+        if (isGame) { gameRemaining--; importedGameCount++; }
+        else appRemaining--;
         notes.push("نُشر: " + cleanText(item.name, 80));
       } else if (result.status === 409 && data.error === "app_already_exists") { skipped++; }
       else { failed++; notes.push("تعذّر: " + cleanText(item.package, 160) + " (" + cleanText(data.error || "import_failed", 80) + ")"); }
     }
     if (failed) status = imported || skipped ? "partial" : "failed";
-    if (remaining <= 0) notes.push("اكتمل الحد المتفق عليه: 150 تطبيقاً.");
+    if (appRemaining <= 0) notes.push("اكتمل هدف 151 تطبيقاً منفصلاً عن الألعاب.");
+    if (gameRemaining <= 0) notes.push("اكتمل هدف 100 لعبة.");
+    const remainingEligibleGames = Math.max(0, gameEntries.length - existingGameCount - importedGameCount);
+    if (gameRemaining > 0 && remainingEligibleGames < gameRemaining) {
+      notes.push("مصدر 2113 لا يوفر ألعاباً مؤهلة كافية لإكمال الهدف؛ المتبقي " + gameRemaining + " لعبة يحتاج إلى مصدر موثوق إضافي.");
+    }
   } catch (error) {
     status = "failed";
     notes.push(cleanText(error?.message || "automation_failed", 180));
@@ -571,7 +599,7 @@ async function backfillMissing2113Icons(env, limit = 10) {
   let rows = [];
   try {
     const result = await env.DB.prepare(
-      "SELECT id,package_name,source_url FROM apps WHERE source_kind='2113' AND (icon_url IS NULL OR icon_url='') AND source_url LIKE 'https://h5.2113.net/apps/%' AND (icon_checked_at IS NULL OR icon_checked_at < datetime('now','-1 day')) ORDER BY created_at LIMIT ?"
+      "SELECT id,package_name,source_url FROM apps WHERE source_kind='2113' AND (icon_url IS NULL OR icon_url='') AND (source_url LIKE 'https://h5.2113.net/apps/%' OR source_url LIKE 'https://h5.2113.net/games/%') AND (icon_checked_at IS NULL OR icon_checked_at < datetime('now','-1 day')) ORDER BY created_at LIMIT ?"
     ).bind(limit).all();
     rows = result.results || [];
   } catch { return; }
@@ -580,7 +608,7 @@ async function backfillMissing2113Icons(env, limit = 10) {
     try {
       if (!PACKAGE_NAME.test(String(app.package_name || ""))) continue;
       const pageUrl = new URL(String(app.source_url || ""));
-      if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !pageUrl.pathname.startsWith("/apps/")) continue;
+      if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !/^\/(?:apps|games)\/[a-z0-9-]+\.html$/i.test(pageUrl.pathname)) continue;
       const response = await fetch(pageUrl.toString(), { headers: { accept: "text/html" } });
       if (!response.ok || new URL(response.url || pageUrl.toString()).hostname !== "h5.2113.net") continue;
       const pageHtml = await response.text();
@@ -654,7 +682,7 @@ async function import2113App(request, env, uid) {
 
   let pageUrl;
   try { pageUrl = new URL(String(app.page || "")); } catch { return json({ error: "invalid_source_page" }, 422); }
-  if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !pageUrl.pathname.startsWith("/apps/")) {
+  if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "h5.2113.net" || !/^\/(?:apps|games)\/[a-z0-9-]+\.html$/i.test(pageUrl.pathname)) {
     return json({ error: "invalid_source_page", message: "رابط صفحة المصدر غير موثوق." }, 422);
   }
   const existing = await env.DB.prepare(
@@ -1208,6 +1236,11 @@ export default {
           const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
           const hash = await passwordHash(newPassword, salt);
           statements.push(env.DB.prepare("UPDATE auth_accounts SET password_hash=?,salt=? WHERE uid=?").bind(hash, salt, user.uid));
+          const currentToken = cookieValue(request, SESSION_COOKIE);
+          const currentHash = currentToken ? await sha256(currentToken) : "";
+          statements.push(env.DB.prepare("DELETE FROM auth_sessions WHERE uid=? AND token_hash<>?").bind(user.uid, currentHash));
+          statements.push(env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), user.uid, "account_password_changed", "security", user.uid, "{}"));
         }
         await env.DB.batch(statements);
         return json({ ok: true, user: { display_name: displayName, email, role: user.role } });
@@ -1491,9 +1524,53 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/fdroid/search" && request.method === "GET") {
+      const query = cleanText(url.searchParams.get("q"), 80);
+      if (query.length < 2) return json({ apps: [] });
+      try {
+        const response = await fetch("https://search.f-droid.org/api/search_apps?q=" + encodeURIComponent(query), {
+          headers: { accept: "application/json" }
+        });
+        if (!response.ok) return json({ apps: [] }, 200, { "cache-control": "public, max-age=120" });
+        const data = await response.json();
+        const rawApps = Array.isArray(data?.apps) ? data.apps
+          : Array.isArray(data?.results) ? data.results
+          : Array.isArray(data?.hits?.hits) ? data.hits.hits.map(hit => hit?._source || hit)
+          : Array.isArray(data?.hits) ? data.hits : [];
+        const apps = rawApps.slice(0, 20).map(item => {
+          const packageName = cleanText(item?.packageName || item?.package_name || item?.package || item?.id, 160);
+          if (!PACKAGE_NAME.test(packageName)) return null;
+          const name = cleanText(item?.name || item?.title || packageName, 100);
+          const iconCandidate = String(item?.icon_url || item?.iconUrl || item?.icon || "");
+          let iconUrl = "";
+          try {
+            const parsedIcon = new URL(iconCandidate, "https://f-droid.org");
+            if (parsedIcon.protocol === "https:" && (parsedIcon.hostname === "f-droid.org" || parsedIcon.hostname.endsWith(".f-droid.org"))) {
+              iconUrl = parsedIcon.href;
+            }
+          } catch {}
+          const rawCategory = cleanText(item?.category || (Array.isArray(item?.categories) ? item.categories[0] : ""), 80);
+          return {
+            name, package_name: packageName,
+            description: cleanText(item?.summary || item?.description || "", 700),
+            version: cleanText(item?.version || item?.versionName || "", 40),
+            category: /game/i.test(rawCategory) ? "ألعاب" : (rawCategory || "أدوات"),
+            icon_url: iconUrl,
+            source_kind: "fdroid",
+            source_label: "صفحة F-Droid الرسمية",
+            source_url: "https://f-droid.org/packages/" + encodeURIComponent(packageName) + "/"
+          };
+        }).filter(Boolean);
+        return json({ apps }, 200, { "cache-control": "public, max-age=120" });
+      } catch {
+        return json({ apps: [] }, 200, { "cache-control": "public, max-age=60" });
+      }
+    }
+
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       try {
+        await ensureOwnerAdColumns(env);
         const { results } = await env.DB.prepare("SELECT id,title,html_code FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 10").all();
         return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=60" });
       } catch { return json({ ads: [] }); }
@@ -1793,6 +1870,7 @@ export default {
 
       if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
         try {
+          await ensureOwnerAdColumns(env);
           const { results } = await env.DB.prepare("SELECT id,title,html_code,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
         } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
@@ -1805,6 +1883,7 @@ export default {
         const enabled = body?.enabled === true ? 1 : 0;
         if (title.length < 2 || html.length < 20 || html.length > 60000) return json({ error: "invalid_fields", message: "اكتب عنواناً والصق كود HTML بين 20 و60000 حرف." }, 400);
         try {
+          await ensureOwnerAdColumns(env);
           await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled) VALUES (?,?,?, ?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,enabled).run();
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled})).run();
           return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);

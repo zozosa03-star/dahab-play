@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS ads (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
+  html_code TEXT,
   image_url TEXT,
   target_url TEXT,
   starts_at TEXT,

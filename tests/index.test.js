@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import worker from "../index.js";
 
 const request = (path, options = {}) =>
@@ -419,6 +420,202 @@ test("owner 2113 importer refuses a mismatched SHA-256 without storing the APK",
     assert.equal(response.status, 422);
     assert.equal((await response.json()).error, "apk_hash_mismatch");
     assert.equal(stored, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("changing a password revokes other sessions but preserves the current session", async () => {
+  const salt = "00112233445566778899aabbccddeeff";
+  const password = "current-password";
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const saltBytes = new Uint8Array(salt.match(/.{2}/g).map(value => parseInt(value, 16)));
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: saltBytes, iterations: 100000 }, material, 256);
+  const passwordHash = [...new Uint8Array(bits)].map(value => value.toString(16).padStart(2, "0")).join("");
+  const token = "a".repeat(64);
+  const tokenHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        sql,
+        bind(...values) {
+          return {
+            sql, values,
+            first: async () => {
+              if (sql.includes("JOIN users u ON u.uid=s.uid")) return { uid: "user-1", display_name: "Test User", role: "user", status: "active" };
+              if (sql.includes("SELECT a.uid,a.email,a.password_hash,a.salt")) return { uid: "user-1", email: "test@example.com", password_hash: passwordHash, salt };
+              return null;
+            },
+            run: async () => ({ success: true })
+          };
+        }
+      };
+    },
+    batch: async items => { statements.push(...items); return { success: true }; }
+  };
+  const response = await worker.fetch(request("/api/account/settings", {
+    method: "PATCH",
+    headers: {
+      origin: "https://dahab-play.test",
+      cookie: "dahab_session=" + token,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      current_password: password,
+      display_name: "Test User",
+      email: "test@example.com",
+      new_password: "new-password-123"
+    })
+  }), { DB });
+  assert.equal(response.status, 200);
+  const revoke = statements.find(item => /DELETE FROM auth_sessions WHERE uid=\? AND token_hash<>\?/.test(item.sql));
+  assert.ok(revoke, "password changes must revoke other sessions");
+  assert.equal(revoke.values[0], "user-1");
+  assert.equal(revoke.values[1], tokenHash);
+  assert.ok(statements.some(item => /INSERT INTO audit_log/.test(item.sql)));
+});
+
+test("skipping the notification prompt still offers exact-alarm permission", async () => {
+  const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/MainActivity.java", import.meta.url), "utf8");
+  assert.match(source, /setNegativeButton\("ليس الآن"[\s\S]{0,500}mainHandler\.post\(this::requestExactAlarmPermissionIfNeeded\)/);
+  assert.match(source, /setOnCancelListener\(dialog -> \{[\s\S]{0,300}mainHandler\.post\(this::requestExactAlarmPermissionIfNeeded\)/);
+});
+
+test("banner ads add the missing HTML column before reading existing ads", async () => {
+  let hasHtmlCode = false;
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        all: async () => {
+          if (sql === "PRAGMA table_info(ads)") {
+            return { results: hasHtmlCode ? [{ name: "id" }, { name: "html_code" }] : [{ name: "id" }] };
+          }
+          if (sql.includes("SELECT id,title,html_code FROM ads")) {
+            assert.equal(hasHtmlCode, true);
+            return { results: [{ id: "ad-1", title: "Test banner", html_code: "<div>Banner</div>" }] };
+          }
+          throw new Error("Unexpected SQL: " + sql);
+        },
+        run: async () => {
+          statements.push(sql);
+          if (sql === "ALTER TABLE ads ADD COLUMN html_code TEXT") hasHtmlCode = true;
+          return { success: true };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/ads"), { DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ads[0].title, "Test banner");
+  assert.ok(statements.includes("ALTER TABLE ads ADD COLUMN html_code TEXT"));
+  const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS ads[\s\S]*?html_code TEXT/);
+});
+
+test("2113 catalog accepts verified game pages under /games", async () => {
+  const originalFetch = globalThis.fetch;
+  const game = {
+    name: "Test Game", package: "org.example.testgame", page: "https://h5.2113.net/games/test-game.html",
+    category: "Puzzle & Arcade", version: "1.0.0", size: 1024, sha256: "a".repeat(64),
+    signers: ["b".repeat(64)], signedBy: "developer", source: "github", license: "MIT",
+    trackers: [], antiFeatures: []
+  };
+  globalThis.fetch = async input => {
+    assert.match(String(input), /raw\.githubusercontent\.com\/2113apps\//);
+    return new Response(JSON.stringify({ apps: [game] }), { headers: { "content-type": "application/json" } });
+  };
+  const DB = { prepare(sql) { return { first: async () => ({ total: 0 }) }; } };
+  try {
+    const response = await worker.fetch(request("/api/owner/apps/2113-catalog", {
+      headers: { authorization: "Bearer owner-token" }
+    }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.count, 1);
+    assert.equal(body.apps[0].name, "Test Game");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("owner 2113 importer accepts a verified game page under /games", async () => {
+  const originalFetch = globalThis.fetch;
+  const apkBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
+  const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", apkBytes))]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
+  const game = {
+    name: "Test Game", package: "org.example.testgame", page: "https://h5.2113.net/games/test-game.html",
+    category: "Puzzle & Arcade", version: "1.0.0", size: apkBytes.length, sha256,
+    signers: ["b".repeat(64)], signedBy: "developer", source: "github", license: "MIT",
+    trackers: [], antiFeatures: []
+  };
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url.includes("raw.githubusercontent.com/2113apps/")) return new Response(JSON.stringify({ apps: [game] }));
+    if (url === game.page) return new Response('<a href="https://h5-dl.2113.net/test-game.apk">Download</a>');
+    if (url.startsWith("https://h5-dl.2113.net/")) return new Response(apkBytes, { headers: { "content-length": String(apkBytes.length) } });
+    throw new Error("unexpected fetch " + url);
+  };
+  const statements = [];
+  let stored = false;
+  const DB = {
+    prepare(sql) {
+      return {
+        all: async () => ({ results: ["id", "package_name", "source_url", "source_kind", "source_label", "license"].map(name => ({ name })) }),
+        run: async () => { statements.push({ sql, values: [] }); return { success: true }; },
+        bind(...values) {
+          return {
+            first: async () => null,
+            run: async () => { statements.push({ sql, values }); return { success: true }; }
+          };
+        }
+      };
+    }
+  };
+  try {
+    const response = await worker.fetch(request("/api/owner/apps/import-2113", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer owner-token" },
+      body: JSON.stringify({ package_name: game.package })
+    }), {
+      AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB,
+      APP_FILES: { put: async (_key, _body, options) => { stored = true; assert.equal(options.customMetadata.sha256, sha256); }, delete: async () => {} }
+    });
+    assert.equal(response.status, 201);
+    assert.equal(stored, true);
+    assert.ok(statements.some(item => /INSERT INTO apps/.test(item.sql) && item.sql.includes("'2113'")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("F-Droid search proxy returns display-only cards with official package links", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = "";
+  globalThis.fetch = async input => {
+    requestedUrl = String(input);
+    return new Response(JSON.stringify({
+      apps: [
+        { packageName: "org.example.chess", name: "Chess", summary: "Open chess game", category: "Games", icon: "/repo/icons-640/org.example.chess.png" },
+        { packageName: "not a package", name: "Invalid result" }
+      ]
+    }), { headers: { "content-type": "application/json" } });
+  };
+  try {
+    const response = await worker.fetch(request("/api/fdroid/search?q=chess"), {});
+    assert.equal(response.status, 200);
+    assert.match(requestedUrl, /^https:\/\/search\.f-droid\.org\/api\/search_apps\?q=chess$/);
+    const body = await response.json();
+    assert.equal(body.apps.length, 1);
+    assert.equal(body.apps[0].name, "Chess");
+    assert.equal(body.apps[0].category, "ألعاب");
+    assert.equal(body.apps[0].source_url, "https://f-droid.org/packages/org.example.chess/");
+    assert.equal(body.apps[0].source_kind, "fdroid");
+    assert.equal(body.apps[0].download_url, undefined);
+    assert.equal(body.apps[0].icon_url, "https://f-droid.org/repo/icons-640/org.example.chess.png");
   } finally {
     globalThis.fetch = originalFetch;
   }
