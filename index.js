@@ -210,7 +210,7 @@ async function authRoute(request, env, url) {
       uid = crypto.randomUUID();
       const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
       const hash = await passwordHash(password, salt);
-      const requestedRole = body?.account_type === "developer" ? "developer" : "user";
+      const requestedRole = "user";
       await env.DB.prepare("INSERT INTO users (uid,display_name,role,status) VALUES (?,?,?,'active')").bind(uid, displayName, requestedRole).run();
       try {
         await env.DB.prepare("INSERT INTO auth_accounts (uid,email,password_hash,salt) VALUES (?,?,?,?)").bind(uid, email, hash, salt).run();
@@ -1620,14 +1620,14 @@ export default {
           return json({ requests: results || [] });
         } catch { return json({ error: "developer_requests_unavailable", message: "تأكد من تطبيق تحديث قاعدة البيانات 0011." }, 503); }
       }
-      const developerRequestReview = url.pathname.match(/^\\/api\\/owner\\/developer-requests\\/([0-9a-f-]{36})\\/review$/i);
-      if (developerRequestReview && request.method === "POST") {
+      const developerRequestId = url.pathname.startsWith("/api/owner/developer-requests/") && url.pathname.endsWith("/review") ? url.pathname.slice("/api/owner/developer-requests/".length, -"/review".length) : "";
+      if (/^[0-9a-f-]{36}$/i.test(developerRequestId) && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         const status = body?.status;
         const note = cleanText(body?.note, 300);
         if (!["approved", "rejected"].includes(status)) return json({ error: "invalid_status", message: "اختر قبول أو رفض." }, 400);
         try {
-          const requestRow = await env.DB.prepare("SELECT id,uid,status FROM developer_requests WHERE id=? LIMIT 1").bind(developerRequestReview[1]).first();
+          const requestRow = await env.DB.prepare("SELECT id,uid,status FROM developer_requests WHERE id=? LIMIT 1").bind(developerRequestId).first();
           if (!requestRow) return json({ error: "developer_request_not_found" }, 404);
           if (requestRow.status !== "pending") return json({ error: "developer_request_already_reviewed", message: "تمت مراجعة هذا الطلب مسبقاً." }, 409);
           if (status === "approved") {
