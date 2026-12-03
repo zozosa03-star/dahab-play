@@ -1391,7 +1391,7 @@ advertiseForm?.addEventListener("submit", async event => {
     try{
       const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});
       if(!response.ok)return;
-      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads.find(item=>!/^\\s*<!--\\s*dahab-slot:/.test(String(item.html_code||""))):null;
+      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads.find(item=>!/^\s*<!--\s*dahab-slot:/.test(String(item.html_code||""))):null;
       if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
       const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
       const fragment=document.createDocumentFragment();
@@ -1525,7 +1525,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 (function initCloudAdPlacements(){
   const slots={ticker:document.querySelector("#ad-ticker"),carousel:document.querySelector("#ad-carousel"),video:document.querySelector("#ad-video-slot"),gif:document.querySelector("#ad-gif-slot"),sticky:document.querySelector("#ad-sticky-slot")};
   if(!Object.values(slots).some(Boolean))return;
-  const marker=/^\\s*<!--\\s*dahab-slot:(ticker|carousel|video|gif|sticky)\\s*-->\\s*/i;
+  const marker=/^\s*<!--\s*dahab-slot:(ticker|carousel|video|gif|sticky)\s*-->\s*/i;
   function makeFrame(code,title,height){
     const frame=document.createElement("iframe");
     frame.setAttribute("sandbox","allow-scripts allow-forms allow-popups");
