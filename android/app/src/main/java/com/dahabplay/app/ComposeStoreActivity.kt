@@ -67,6 +67,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadAccountSection = { section -> fetchAccountSection(section) },
                     loadOwnerAds = { fetchOwnerAds() },
                     loadOwnerPendingApps = { fetchOwnerPendingApps() },
+                    loadOwnerPendingUpdates = { fetchOwnerPendingUpdates() },
+                    onReviewOwnerUpdate = { id, approve -> reviewOwnerUpdate(id, approve) },
                     loadOwnerMessages = { fetchOwnerMessages() },
                     loadAccountMessages = { fetchAccountMessages() },
                     loadDeveloperApps = { fetchDeveloperApps() },
@@ -224,6 +226,21 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/owner/messages/" + id + "/reply", "POST", JSONObject().put("reply", reply))
         null
     } catch (e: Exception) { e.message ?: "تعذر إرسال الرد." }
+
+    private suspend fun fetchOwnerPendingUpdates(): List<OwnerPendingUpdate> = try {
+        val array = apiRequest("api/owner/updates?status=pending_review").optJSONArray("updates") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(OwnerPendingUpdate(item.optString("id"), item.optString("app_id"), item.optString("app_name"), item.optString("version"), item.optString("current_version")))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun reviewOwnerUpdate(id: String, approve: Boolean): String? = try {
+        apiRequest("api/owner/updates/" + id + "/review", "POST", JSONObject().put("status", if (approve) "approved" else "rejected"))
+        null
+    } catch (e: Exception) { e.message ?: "تعذرت مراجعة التحديث." }
 
     private suspend fun fetchOwnerPendingApps(): List<OwnerPendingApp> = try {
         val array = apiRequest("api/owner/apps?status=pending_review").optJSONArray("apps") ?: JSONArray()
@@ -404,6 +421,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
 private data class AdCard(val title: String, val htmlCode: String)
 private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean)
 private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
+private data class OwnerPendingUpdate(val id: String, val appId: String, val appName: String, val version: String, val currentVersion: String)
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
 private data class DeveloperApp(val id: String, val name: String, val version: String, val status: String)
 private data class StoreApp(
@@ -427,6 +445,8 @@ private fun StoreRoot(
     loadAccountSection: suspend (String) -> String,
     loadOwnerAds: suspend () -> List<ManagedAd>,
     loadOwnerPendingApps: suspend () -> List<OwnerPendingApp>,
+    loadOwnerPendingUpdates: suspend () -> List<OwnerPendingUpdate>,
+    onReviewOwnerUpdate: suspend (String, Boolean) -> String?,
     loadOwnerMessages: suspend () -> List<SupportMessage>,
     loadAccountMessages: suspend () -> List<SupportMessage>,
     loadDeveloperApps: suspend () -> List<DeveloperApp>,
@@ -460,6 +480,7 @@ private fun StoreRoot(
     var loadingAds by remember { mutableStateOf(true) }
     var managedAds by remember { mutableStateOf<List<ManagedAd>>(emptyList()) }
     var pendingOwnerApps by remember { mutableStateOf<List<OwnerPendingApp>>(emptyList()) }
+    var pendingOwnerUpdates by remember { mutableStateOf<List<OwnerPendingUpdate>>(emptyList()) }
     var ownerMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var accountMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var developerApps by remember { mutableStateOf<List<DeveloperApp>>(emptyList()) }
@@ -498,6 +519,7 @@ private fun StoreRoot(
             sectionBusy = true
             sectionText = loadAccountSection("لوحة المالك")
             pendingOwnerApps = loadOwnerPendingApps()
+            pendingOwnerUpdates = loadOwnerPendingUpdates()
             sectionBusy = false
         } else if (selected == "رسائل الإدارة" && user?.role == "owner") {
             sectionBusy = true
@@ -680,7 +702,35 @@ private fun StoreRoot(
                                         }
                                     }
                                 }
-                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; pendingOwnerApps = loadOwnerPendingApps(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الطلبات") }
+                                Text("تحديثات APK بانتظار المراجعة", color = Emerald, fontWeight = FontWeight.Bold)
+                                if (pendingOwnerUpdates.isEmpty()) Text("لا توجد تحديثات معلّقة حالياً.", color = Ink.copy(alpha = .65f))
+                                pendingOwnerUpdates.forEach { update ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(update.appName, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("الإصدار الحالي: ${update.currentVersion} • الإصدار الجديد: ${update.version}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick = {
+                                                    scope.launch {
+                                                        sectionBusy = true
+                                                        ownerReviewError = onReviewOwnerUpdate(update.id, true)
+                                                        if (ownerReviewError == null) pendingOwnerUpdates = loadOwnerPendingUpdates()
+                                                        sectionBusy = false
+                                                    }
+                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("اعتماد التحديث") }
+                                                OutlinedButton(onClick = {
+                                                    scope.launch {
+                                                        sectionBusy = true
+                                                        ownerReviewError = onReviewOwnerUpdate(update.id, false)
+                                                        if (ownerReviewError == null) pendingOwnerUpdates = loadOwnerPendingUpdates()
+                                                        sectionBusy = false
+                                                    }
+                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض") }
+                                            }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; pendingOwnerApps = loadOwnerPendingApps(); pendingOwnerUpdates = loadOwnerPendingUpdates(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الطلبات") }
                             }
                         } else if (selected == "إدارة تطبيقاتي") {
                             if (user?.role != "developer") {
