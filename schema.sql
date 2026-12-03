@@ -306,6 +306,7 @@ CREATE TABLE IF NOT EXISTS user_presence (
   FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_user_presence_last_seen ON user_presence(last_seen_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_app_submission_reference_unique ON payment_requests(provider, provider_reference) WHERE purpose='app_submission';
 
 INSERT OR IGNORE INTO commission_settings (fee_key, amount_minor, currency)
 VALUES ('app_submission', 0, 'SYP'), ('ad_campaign', 0, 'SYP');
