@@ -125,7 +125,7 @@ test("curated Android games are imported before general apps and popular officia
   const [worker, app] = await Promise.all([read("../index.js"), read("../public/app.js")]);
   assert.match(worker, /const gameCategories = new Set\(\[/);
   assert.match(worker, /const orderedEntries = \[\.\.\.telegramEntries, \.\.\.gameEntries, \.\.\.otherEntries\]/);
-  assert.match(worker, /gameRemaining = Math\.max\(0, 100 - Number\(gameCountRow\?\.total \|\| 0\)\)/);
+  assert.match(worker, /gameRemaining = Math\.max\(0, 100 - existingGameCount\)/);
   assert.match(worker, /const appEntries = eligible\.filter\(item => !isGameEntry\(item\)\)/);
   assert.match(worker, /let appRemaining = 151/);
   assert.match(worker, /importedGameCount/);
