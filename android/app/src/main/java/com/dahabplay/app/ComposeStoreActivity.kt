@@ -232,6 +232,7 @@ class ComposeStoreActivity : ComponentActivity() {
                 doOutput = true
                 setChunkedStreamingMode(64 * 1024)
                 setRequestProperty("Cookie", sessionCookie)
+                setRequestProperty("Origin", "https://dahab-play.zozosa03.workers.dev")
                 setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             }
             val fields = if (updateAppId.isBlank()) mapOf(
