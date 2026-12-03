@@ -247,6 +247,19 @@ async function requireOwner(request, env) {
   return uid;
 }
 
+async function featureEnabled(env, role, feature) {
+  if (!env.DB || !["user","developer"].includes(role)) return false;
+  try {
+    const row = await env.DB.prepare(
+      "SELECT enabled FROM role_feature_permissions WHERE role=? AND feature=? LIMIT 1"
+    ).bind(role, feature).first();
+    return row ? Number(row.enabled) === 1 : true;
+  } catch {
+    // Fail closed when feature permissions cannot be checked.
+    return false;
+  }
+}
+
 
 async function ensureAdInquiryColumns(env) {
   const result = await env.DB.prepare("PRAGMA table_info(ad_inquiries)").all();
@@ -1283,6 +1296,7 @@ export default {
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
       const user = await currentUser(request, env);
       if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لحفظ مكتبتك ومزامنتها." }, 401);
+      if (!(await featureEnabled(env, user.role, "library"))) return json({ error: "feature_disabled", message: "ميزة المكتبة متوقفة حالياً من إدارة المتجر." }, 403);
 
       try {
         if (request.method === "GET") {
@@ -1316,6 +1330,7 @@ export default {
     if (url.pathname === "/api/points" && request.method === "GET") {
       const user = await currentUser(request, env);
       if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لعرض رصيد النقاط." }, 401);
+      if (!(await featureEnabled(env, user.role, "rewards"))) return json({ error: "feature_disabled", message: "نظام المكافآت متوقف حالياً من إدارة المتجر." }, 403);
       try {
         const [balanceRow, history, settings, offers] = await Promise.all([
           env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE uid=?").bind(user.uid).first(),
@@ -1424,6 +1439,9 @@ export default {
     }
 
     if (url.pathname === "/api/developer/apps" && request.method === "POST") {
+      const developerUid = await requireDeveloper(request, env);
+      if (!developerUid) return json({ error: "unauthorized" }, 401);
+      if (!(await featureEnabled(env, "developer", "app_submission"))) return json({ error: "feature_disabled", message: "إرسال التطبيقات متوقف حالياً من إدارة المتجر." }, 403);
       return uploadDeveloperApp(request, env);
     }
     const developerUpdateMatch = url.pathname.match(/^\/api\/developer\/apps\/([0-9a-f-]{36})\/updates$/i);
