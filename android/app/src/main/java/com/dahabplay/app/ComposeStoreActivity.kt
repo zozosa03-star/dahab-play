@@ -71,6 +71,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     onReviewOwnerUpdate = { id, approve -> reviewOwnerUpdate(id, approve) },
                     loadOwnerMessages = { fetchOwnerMessages() },
                     loadOwnerUsers = { fetchOwnerUsers() },
+                    loadOwnerSessions = { fetchOwnerSessions() },
+                    onRevokeOtherSessions = { revokeOtherOwnerSessions() },
                     loadOwnerAdRequests = { fetchOwnerAdRequests() },
                     onReviewOwnerAdRequest = { id, approve -> reviewOwnerAdRequest(id, approve) },
                     onSetOwnerUserStatus = { uid, active -> setOwnerUserStatus(uid, active) },
@@ -239,6 +241,20 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/owner/ads/" + id + "/review", "POST", JSONObject().put("status", if (approve) "approved" else "rejected"))
         null
     } catch (e: Exception) { e.message ?: "تعذرت مراجعة طلب الإعلان." }
+
+    private suspend fun fetchOwnerSessions(): List<OwnerSession> = try {
+        val array = apiRequest("api/owner/security").optJSONArray("sessions") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val session = array.optJSONObject(i) ?: continue
+                add(OwnerSession(session.optString("id"), session.optString("created_at"), session.optString("expires_at"), session.optInt("is_current") == 1))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun revokeOtherOwnerSessions(): String? = try {
+        apiRequest("api/owner/security/sessions/revoke-others", "POST", JSONObject()).optString("message", "تم إنهاء الجلسات الأخرى.")
+    } catch (e: Exception) { e.message ?: "تعذر إنهاء الجلسات الأخرى." }
 
     private suspend fun fetchOwnerUsers(): List<OwnerUser> = try {
         val array = apiRequest("api/owner/users").optJSONArray("users") ?: JSONArray()
@@ -488,6 +504,7 @@ private data class OwnerPendingUpdate(val id: String, val appId: String, val app
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
 private data class DeveloperApp(val id: String, val name: String, val version: String, val status: String)
 private data class OwnerUser(val uid: String, val displayName: String, val email: String, val role: String, val status: String)
+private data class OwnerSession(val id: String, val createdAt: String, val expiresAt: String, val isCurrent: Boolean)
 private data class OwnerAdRequest(val id: String, val advertiser: String, val contact: String, val title: String, val description: String, val targetUrl: String, val adType: String)
 private data class StoreApp(
     val id: String,
@@ -514,6 +531,8 @@ private fun StoreRoot(
     onReviewOwnerUpdate: suspend (String, Boolean) -> String?,
     loadOwnerMessages: suspend () -> List<SupportMessage>,
     loadOwnerUsers: suspend () -> List<OwnerUser>,
+    loadOwnerSessions: suspend () -> List<OwnerSession>,
+    onRevokeOtherSessions: suspend () -> String?,
     loadOwnerAdRequests: suspend () -> List<OwnerAdRequest>,
     onReviewOwnerAdRequest: suspend (String, Boolean) -> String?,
     onSetOwnerUserStatus: suspend (String, Boolean) -> String?,
@@ -553,6 +572,8 @@ private fun StoreRoot(
     var pendingOwnerUpdates by remember { mutableStateOf<List<OwnerPendingUpdate>>(emptyList()) }
     var ownerMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var ownerUsers by remember { mutableStateOf<List<OwnerUser>>(emptyList()) }
+    var ownerSessions by remember { mutableStateOf<List<OwnerSession>>(emptyList()) }
+    var ownerSecurityMessage by remember { mutableStateOf<String?>(null) }
     var ownerAdRequests by remember { mutableStateOf<List<OwnerAdRequest>>(emptyList()) }
     var ownerAdRequestError by remember { mutableStateOf<String?>(null) }
     var ownerUsersError by remember { mutableStateOf<String?>(null) }
@@ -600,6 +621,11 @@ private fun StoreRoot(
             sectionText = loadAccountSection("لوحة المالك")
             pendingOwnerApps = loadOwnerPendingApps()
             pendingOwnerUpdates = loadOwnerPendingUpdates()
+            sectionBusy = false
+        } else if (selected == "الأمان" && user?.role == "owner") {
+            sectionBusy = true
+            ownerSessions = loadOwnerSessions()
+            ownerSecurityMessage = null
             sectionBusy = false
         } else if (selected == "طلبات الإعلانات" && user?.role == "owner") {
             sectionBusy = true
@@ -653,6 +679,7 @@ private fun StoreRoot(
                         add("لوحة المالك")
                         add("رسائل الإدارة")
                         add("إدارة المستخدمين")
+                        add("الأمان")
                         add("طلبات الإعلانات")
                         add("إدارة الإعلانات")
                     }
@@ -671,6 +698,7 @@ private fun StoreRoot(
                                     "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "وظائف المطوّر قيد النقل إلى Compose." }
                                     "رسائلي", "رسائل الإدارة" -> { selected = item; messageActionError = null }
                                     "إدارة المستخدمين" -> { selected = item; ownerUsersError = null }
+                                    "الأمان" -> { selected = item; ownerSecurityMessage = null }
                                     "طلبات الإعلانات" -> { selected = item; ownerAdRequestError = null }
                                     "إدارة تطبيقاتي" -> { selected = item; developerUploadMessage = null; updateTargetAppId = "" }
                                     "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
@@ -751,7 +779,7 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "طلبات الإعلانات", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
+                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "طلبات الإعلانات", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -874,6 +902,36 @@ private fun StoreRoot(
                                         }
                                     }
                                 }
+                            }
+                        } else if (selected == "الأمان") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("جلسات حساب المالك النشطة", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("يمكنك إنهاء الجلسات الأخرى مع إبقاء هذا الجهاز متصلاً.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                ownerSecurityMessage?.let { Text(it, color = Emerald) }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (ownerSessions.isEmpty()) Text("لا توجد جلسات نشطة أو تعذر تحميلها.", color = Ink.copy(alpha = .65f))
+                                ownerSessions.forEach { session ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(if (session.isCurrent) "هذا الجهاز الحالي" else "جلسة أخرى", color = if (session.isCurrent) Emerald else Ink, fontWeight = FontWeight.Bold)
+                                            Text("بدأت: ${session.createdAt}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                            Text("تنتهي: ${session.expiresAt}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                                Button(onClick = {
+                                    scope.launch {
+                                        sectionBusy = true
+                                        ownerSecurityMessage = onRevokeOtherSessions()
+                                        ownerSessions = loadOwnerSessions()
+                                        sectionBusy = false
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy && ownerSessions.any { !it.isCurrent }) {
+                                    Text("إنهاء كل الجلسات الأخرى")
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerSessions = loadOwnerSessions(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الجلسات") }
                             }
                         } else if (selected == "طلبات الإعلانات") {
                             if (user?.role != "owner") {
