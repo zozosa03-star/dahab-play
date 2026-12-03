@@ -50,7 +50,7 @@ public class NativeStoreActivity extends Activity {
     private String accountDisplayName = "حسابي";
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String sessionCookie = "";
-    private String activeCategory = "تواصل";
+    private String activeCategory = "";
     private String activeView = "home";
     private String searchText = "";
     private boolean isOwner = false;
@@ -81,19 +81,19 @@ public class NativeStoreActivity extends Activity {
 
     private void applyPalette() {
         if (isDarkMode) {
-            BG = Color.rgb(17, 16, 14);
-            PANEL = Color.rgb(31, 28, 23);
-            GOLD = Color.rgb(218, 177, 78);
-            TEXT = Color.rgb(247, 242, 229);
-            MUTED = Color.rgb(174, 164, 143);
-            BORDER = Color.rgb(65, 57, 42);
+            BG = Color.rgb(7, 61, 50);          // Dahab emerald #073D32
+            PANEL = Color.rgb(12, 73, 60);
+            GOLD = Color.rgb(214, 173, 85);     // Dahab gold #D6AD55
+            TEXT = Color.rgb(245, 244, 239);    // Dahab ivory #F5F4EF
+            MUTED = Color.rgb(190, 207, 198);
+            BORDER = Color.rgb(54, 111, 94);
         } else {
-            BG = Color.rgb(247, 245, 239);
+            BG = Color.rgb(245, 244, 239);      // Ivory
             PANEL = Color.rgb(255, 255, 255);
             GOLD = Color.rgb(157, 111, 24);
-            TEXT = Color.rgb(39, 35, 28);
-            MUTED = Color.rgb(111, 103, 88);
-            BORDER = Color.rgb(224, 216, 199);
+            TEXT = Color.rgb(7, 61, 50);         // Emerald
+            MUTED = Color.rgb(93, 112, 103);
+            BORDER = Color.rgb(218, 213, 197);
         }
     }
 
@@ -159,16 +159,24 @@ public class NativeStoreActivity extends Activity {
             {"⌂\nرئيسية",""}, {"🎮\nألعاب","ألعاب"}, {"✉\nتواصل","تواصل"},
             {"▣\nتعليم","تعليم"}, {"▦\nتطبيقات","تطبيقات"}, {"▤\nكتب","كتب"}, {"✎\nمدونات","مدونات"}
         };
-        for (String[] item : items) {
-            boolean selected = item[1].equals(activeCategory);
-            TextView tab = label(item[0], 9, selected ? GOLD : MUTED, selected);
+        for (int tabIndex = 0; tabIndex < items.length; tabIndex++) {
+            final int selectedIndex = tabIndex;
+            final String category = items[tabIndex][1];
+            boolean selected = category.equals(activeCategory);
+            TextView tab = label(items[tabIndex][0], 9, selected ? GOLD : MUTED, selected);
             tab.setGravity(Gravity.CENTER);
             tab.setMaxLines(2);
             tab.setIncludeFontPadding(false);
             tab.setPadding(dp(1), dp(5), dp(1), dp(5));
             tab.setOnClickListener(v -> {
                 activeView = "home";
-                activeCategory = item[1];
+                activeCategory = category;
+                for (int i = 0; i < nav.getChildCount(); i++) {
+                    TextView child = (TextView) nav.getChildAt(i);
+                    boolean active = i == selectedIndex;
+                    child.setTextColor(active ? GOLD : MUTED);
+                    child.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+                }
                 loadCatalog();
             });
             nav.addView(tab, new LinearLayout.LayoutParams(0, dp(48), 1));
@@ -240,6 +248,7 @@ public class NativeStoreActivity extends Activity {
         if (activeView.equals("home")) { loadCatalog(); return; }
         if (activeView.equals("library")) { loadLibrary(); return; }
         if (activeView.equals("points")) { loadPoints(); return; }
+        if (activeView.equals("messages")) { loadMessages(); return; }
         if (activeView.equals("admin")) { renderAdmin(); return; }
         if (activeView.equals("developer")) { renderDeveloper(); return; }
         renderSettings();
@@ -356,6 +365,44 @@ public class NativeStoreActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "تعذر حفظ التطبيق حالياً.", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void loadMessages() {
+        body.removeAllViews();
+        body.addView(label("رسائلي مع الإدارة", 22, GOLD, true));
+        body.addView(label("تابع رسائل الدعم والردود من إدارة دهب بلاي.", 13, MUTED, false), spacedSmall());
+        setBusy(true);
+        request("GET", "/api/account/messages", null, (data, error) -> {
+            setBusy(false);
+            body.removeAllViews();
+            body.addView(label("رسائلي مع الإدارة", 22, GOLD, true));
+            if (error != null) {
+                body.addView(label(error, 14, MUTED, false), spaced());
+                body.addView(actionButton("تسجيل الدخول", true, v -> showAuthDialog()), spaced());
+                return;
+            }
+            JSONArray messages = data.optJSONArray("messages");
+            if (messages == null || messages.length() == 0) {
+                body.addView(label("ما عندك رسائل حالياً.", 14, MUTED, false), spaced());
+                return;
+            }
+            for (int i = 0; i < messages.length(); i++) {
+                JSONObject message = messages.optJSONObject(i);
+                if (message == null) continue;
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(13), dp(12), dp(13), dp(12));
+                card.setBackground(round(PANEL, 14));
+                card.addView(label(message.optString("subject", "رسالة دعم"), 16, GOLD, true));
+                card.addView(label(message.optString("message", ""), 13, TEXT, false), spacedSmall());
+                card.addView(label("الحالة: " + message.optString("status", "open"), 11, MUTED, false), spacedSmall());
+                String reply = message.optString("reply_text", "");
+                if (!reply.isEmpty() && !"null".equals(reply)) {
+                    card.addView(label("رد الإدارة: " + reply, 13, TEXT, true), spacedSmall());
+                }
+                body.addView(card, spaced());
+            }
+        });
     }
 
     private void loadLibrary() {
