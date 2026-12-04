@@ -1683,26 +1683,6 @@ private fun StoreRoot(
                 }
                 if (selected == "رئيسية") {
                     val tickerAds = ads.filter { it.placement == "ticker" }
-                    val visualAds = ads.filter { it.placement == "home_slider" || it.placement == "gif" || it.placement == "video" || it.placement == "featured" }
-                    if (tickerAds.isNotEmpty()) item {
-                        Text(tickerAds.joinToString("   ✦   ") { it.textContent.ifBlank { it.title } }, color = Emerald, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF8E8), RoundedCornerShape(10.dp)).padding(12.dp))
-                    }
-                    items(visualAds, key = { "ad-" + it.placement + "-" + it.title }) { ad ->
-                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().clickable {
-                            if (ad.targetUrl.startsWith("https://")) {
-                                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
-                            }
-                        }) {
-                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
-                                if (ad.imageUrl.startsWith("https://")) {
-                                    AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(if (ad.placement == "gif") 160.dp else 190.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                }
-                                if (ad.textContent.isNotBlank()) Text(ad.textContent, color = Ink)
-                                if (ad.description.isNotBlank()) Text(ad.description, color = Ink.copy(alpha = .7f), fontSize = 12.sp)
-                            }
-                        }
-                    }
                 }
                 item {
                     OutlinedTextField(
