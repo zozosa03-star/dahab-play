@@ -1286,6 +1286,10 @@ const advertiseMessage = document.querySelector("#advertise-message");
 const advertiseSubmit = document.querySelector("#advertise-submit");
 const advertiseType = document.querySelector("#advertise-type");
 const advertiseFile = document.querySelector("#advertise-file");
+const advertisePaymentPanel = document.querySelector("#advertise-payment-panel");
+const advertiseInquiryId = document.querySelector("#advertise-inquiry-id");
+const advertisePaymentStatus = document.querySelector("#advertise-payment-status");
+const advertisePaymentReference = document.querySelector("#advertise-payment-reference");
 function updateAdvertiseCreativeFields() {
   const codeMode = advertiseType?.value === "banner_code";
   const videoMode = advertiseType?.value === "video";
@@ -1305,6 +1309,50 @@ updateAdvertiseCreativeFields();
 document.querySelector("#advertise-open")?.addEventListener("click", () => advertiseDialog?.showModal());
 document.querySelector("#advertise-open-bottom")?.addEventListener("click", () => advertiseDialog?.showModal());
 document.querySelector("#advertise-cancel")?.addEventListener("click", () => advertiseDialog?.close());
+async function refreshAdvertiserStatus() {
+  const id = advertiseInquiryId?.value?.trim();
+  if (!id || !advertisePaymentStatus) return;
+  advertisePaymentStatus.textContent = "عم نحدّث حالة الطلب...";
+  try {
+    const response = await fetch("/api/advertising/inquiries/" + encodeURIComponent(id), { credentials: "same-origin", headers: { accept: "application/json" } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "تعذر جلب حالة الطلب.");
+    const q = data.inquiry || {};
+    const amount = Number(q.quoted_amount_minor || 0);
+    const money = amount ? new Intl.NumberFormat("ar-SY").format(amount) + " " + (q.currency || "SYP") : "لم يحدد بعد";
+    const payment = ({not_requested:"لم يطلب الدفع بعد",awaiting_payment:"بانتظار الدفع",pending_verification:"إثبات الدفع قيد التحقق",verified:"تم تأكيد الدفع",rejected:"تم رفض إثبات الدفع"})[q.payment_status] || q.payment_status || "غير محددة";
+    advertisePaymentStatus.textContent = "حالة الطلب: " + q.status + " • السعر: " + money + " • المدة: " + (q.duration_days || "—") + " يوم • موضع العرض: " + (q.placement || "—") + " • الدفع: " + payment + (q.payment_review_note ? " • ملاحظة: " + q.payment_review_note : "");
+    if (advertisePaymentReference) advertisePaymentReference.disabled = q.payment_status === "pending_verification" || q.payment_status === "verified";
+    const submit = document.querySelector("#advertise-payment-submit");
+    if (submit) submit.disabled = !["awaiting_payment","rejected"].includes(q.payment_status);
+  } catch (error) {
+    advertisePaymentStatus.textContent = error.message || "تعذر تحديث حالة الطلب.";
+  }
+}
+document.querySelector("#advertise-status-refresh")?.addEventListener("click", refreshAdvertiserStatus);
+document.querySelector("#advertise-payment-submit")?.addEventListener("click", async () => {
+  const id = advertiseInquiryId?.value?.trim();
+  const reference = advertisePaymentReference?.value?.trim();
+  if (!id || !reference || reference.length < 4) {
+    if (advertisePaymentStatus) advertisePaymentStatus.textContent = "أدخل كود عملية شام كاش بعد ظهور السعر.";
+    return;
+  }
+  const button = document.querySelector("#advertise-payment-submit");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/advertising/inquiries/" + encodeURIComponent(id) + "/payment", {
+      method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payment_reference: reference })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "تعذر إرسال كود الدفع.");
+    if (advertisePaymentStatus) advertisePaymentStatus.textContent = data.message;
+    if (advertisePaymentReference) advertisePaymentReference.value = "";
+    await refreshAdvertiserStatus();
+  } catch (error) {
+    if (advertisePaymentStatus) advertisePaymentStatus.textContent = error.message || "تعذر إرسال كود الدفع.";
+  } finally { button.disabled = false; }
+});
 advertiseForm?.addEventListener("submit", async event => {
   event.preventDefault();
   const file = advertiseFile?.files?.[0];
@@ -1321,6 +1369,8 @@ advertiseForm?.addEventListener("submit", async event => {
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || "تعذر إرسال الطلب.");
     advertiseMessage.textContent = data.message;
+    if (advertiseInquiryId && data.id) advertiseInquiryId.value = data.id;
+    if (advertisePaymentPanel) advertisePaymentPanel.hidden = !data.id;
     advertiseForm.reset();
     updateAdvertiseCreativeFields();
   } catch (error) {
@@ -1389,29 +1439,43 @@ advertiseForm?.addEventListener("submit", async event => {
   }
   async function load(){
     try{
-      const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});
+      const response=await fetch("/api/ads?placement=home_banner",{credentials:"same-origin",headers:{accept:"application/json"}});
       if(!response.ok)return;
       const data=await response.json();const ad=Array.isArray(data.ads)?data.ads[0]:null;
-      if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
-      const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
-      const fragment=document.createDocumentFragment();
-      // HTML parsers may move <style> blocks into <head>; collect them explicitly
-      // so safe, scoped animations are retained with the banner content.
-      for(const styleNode of parsed.querySelectorAll("style")){
-        const safe=safeStyleSheet(styleNode.textContent||"");
-        if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
+      if(!ad)return;
+      const type=String(ad.content_type||"html");
+      if(type==="html"&&typeof ad.html_code==="string"&&ad.html_code.trim()){
+        const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
+        const fragment=document.createDocumentFragment();
+        for(const styleNode of parsed.querySelectorAll("style")){
+          const safe=safeStyleSheet(styleNode.textContent||"");
+          if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
+        }
+        for(const child of parsed.body.childNodes){
+          if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
+          fragment.append(cleanNode(child));
+        }
+        if(!fragment.childNodes.length)return;
+        root.replaceChildren(fragment);
+      }else{
+        const fragment=document.createDocumentFragment();
+        const target=safeUrl(ad.target_url||"");
+        const mediaUrl=safeUrl(ad.image_url||ad.creative_url||"");
+        let content;
+        if(type==="image"||type==="gif"){
+          if(!mediaUrl)return;
+          content=document.createElement("img");content.src=mediaUrl;content.alt=String(ad.title||"إعلان").slice(0,120);content.loading="eager";content.style.maxWidth="100%";content.style.maxHeight="220px";content.style.objectFit="contain";
+        }else if(type==="video"){
+          if(!mediaUrl)return;
+          content=document.createElement("video");content.src=mediaUrl;content.controls=true;content.autoplay=true;content.muted=true;content.loop=true;content.playsInline=true;content.style.maxWidth="100%";content.style.maxHeight="220px";
+          content.play().catch(()=>{});
+        }else{
+          content=document.createElement("p");content.textContent=String(ad.text_content||ad.title||"إعلان").slice(0,2000);
+        }
+        if(target){const link=document.createElement("a");link.href=target;link.rel="noopener noreferrer sponsored";link.append(content);fragment.append(link);}else fragment.append(content);
+        root.replaceChildren(fragment);
       }
-      for(const child of parsed.body.childNodes){
-        if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
-        fragment.append(cleanNode(child));
-      }
-      if(!fragment.childNodes.length)return;
-      root.replaceChildren(fragment);root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
-      root.querySelectorAll("video").forEach(video=>{
-        const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
-        const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
-        video.play().catch(()=>{});
-      });
+      root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
     }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
   }
   load();
