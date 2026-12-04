@@ -1767,14 +1767,14 @@ private fun StoreRoot(
                             loadingAds -> CircularProgressIndicator(color = Gold, modifier = Modifier.size(26.dp))
                             ads.isEmpty() -> Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
                             else -> ads.forEach { ad ->
-                                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                    Column(Modifier.padding(10.dp)) {
+                                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
+                                    if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
+                                }) {
+                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
-                                        if (ad.htmlCode.isNotBlank()) {
-                                            AdHtmlContent(ad.htmlCode)
-                                        } else {
-                                            Text("الإعلان لا يحتوي على مادة HTML قابلة للعرض.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
-                                        }
+                                        if (ad.imageUrl.startsWith("https://")) AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                        if (ad.textContent.isNotBlank()) Text(ad.textContent, color = Ink)
+                                        if (ad.description.isNotBlank()) Text(ad.description, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                     }
                                 }
                             }
