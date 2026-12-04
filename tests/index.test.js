@@ -291,6 +291,72 @@ test("owner-selected app points require a complete download, retry after interru
   assert.equal(batchCount, 1, "a completed app reward must not be credited again");
 });
 
+test("owner approval of an advertiser request requires a price, duration and placement quote", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return { run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; } };
+      } };
+    }
+  };
+  const env = { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB };
+  const id = "44444444-4444-4444-8444-444444444444";
+  const invalid = await worker.fetch(request("/api/owner/ads/" + id + "/review", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "approved" })
+  }), env);
+  assert.equal(invalid.status, 400);
+
+  const approved = await worker.fetch(request("/api/owner/ads/" + id + "/review", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "approved", amount_minor: 250000, duration_days: 14, placement: "home_slider" })
+  }), env);
+  assert.equal(approved.status, 200);
+  assert.ok(statements.some(item => /quoted_amount_minor/.test(item.sql) && item.values.includes(250000)));
+  assert.ok(statements.some(item => /INSERT INTO audit_log/.test(item.sql)));
+});
+
+test("owner-created text ads save destination, placement and automatic expiry", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return { run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; } };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/manage", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ title: "متجر جديد", content_type: "text", text_content: "اكتشف عروضنا", target_url: "https://example.com", placement: "ticker", duration_days: 5, enabled: true })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB
+  });
+  assert.equal(response.status, 201);
+  const save = statements.find(item => /INSERT INTO ads/.test(item.sql));
+  assert.ok(save);
+  assert.ok(save.values.includes("text"));
+  assert.ok(save.values.includes("ticker"));
+  assert.ok(save.values.includes("https://example.com"));
+  assert.ok(save.values.some(value => typeof value === "string" && value.includes(" ")), "schedule timestamps use SQLite datetime format");
+});
+
+test("owner cannot publish an advertiser campaign before payment verification", async () => {
+  const DB = {
+    prepare(sql) {
+      return { bind() {
+        return { first: async () => ({ id: "55555555-5555-4555-8555-555555555555", status: "approved", payment_status: "pending_verification", duration_days: 7 }) }; 
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/55555555-5555-4555-8555-555555555555/publish", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" }, body: "{}"
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.error, "approval_and_payment_required");
+});
+
 test("owner can list apps awaiting review", async () => {
   const DB = {
     prepare(sql) {
