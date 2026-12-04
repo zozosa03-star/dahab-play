@@ -2140,7 +2140,7 @@ export default {
         const status=cleanText(url.searchParams.get("status"),24)||"pending";
         if(!["pending","approved","rejected"].includes(status))return json({error:"invalid_status"},400);
         try{await ensureAdInquiryColumns(env);
-          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
+          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,quoted_amount_minor,currency,duration_days,placement,payment_reference,payment_status,payment_review_note,published_ad_id,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
           return json({inquiries:results||[]});
         }catch{return json({error:"database_error",message:"تعذر تحميل طلبات الإعلانات."},500);}
       }
@@ -2194,10 +2194,11 @@ export default {
           const id = inquiry.published_ad_id || crypto.randomUUID();
           const start = new Date();
           const end = new Date(start.getTime() + Number(inquiry.duration_days || 0) * 86400000);
+          const sqlDate = value => value.toISOString().slice(0,19).replace("T"," ");
           if (!Number.isFinite(end.getTime()) || Number(inquiry.duration_days) < 1) return json({ error: "invalid_campaign_duration" }, 409);
           const contentType = inquiry.ad_type === "video" ? "video" : inquiry.ad_type === "banner_code" ? "html" : inquiry.file_type === "image/gif" ? "gif" : "image";
           await env.DB.batch([
-            env.DB.prepare("INSERT INTO ads (id,title,description,target_url,starts_at,ends_at,enabled,content_type,placement,text_content,html_code,asset_key,file_type,advertiser_inquiry_id,updated_by) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=1,starts_at=excluded.starts_at,ends_at=excluded.ends_at,updated_by=excluded.updated_by").bind(id,inquiry.title,inquiry.description,inquiry.target_url,start.toISOString(),end.toISOString(),contentType,inquiry.placement,inquiry.description,inquiry.html_code,inquiry.file_key,inquiry.file_type,inquiry.id,uid),
+            env.DB.prepare("INSERT INTO ads (id,title,description,target_url,starts_at,ends_at,enabled,content_type,placement,text_content,html_code,asset_key,file_type,advertiser_inquiry_id,updated_by) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=1,starts_at=excluded.starts_at,ends_at=excluded.ends_at,updated_by=excluded.updated_by").bind(id,inquiry.title,inquiry.description,inquiry.target_url,sqlDate(start),sqlDate(end),contentType,inquiry.placement,inquiry.description,inquiry.html_code,inquiry.file_key,inquiry.file_type,inquiry.id,uid),
             env.DB.prepare("UPDATE ad_inquiries SET published_ad_id=? WHERE id=?").bind(id,inquiry.id),
             env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"ad_campaign_published","ad",id,JSON.stringify({ inquiry_id: inquiry.id, duration_days: inquiry.duration_days, placement: inquiry.placement }))
           ]);
