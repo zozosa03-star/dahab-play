@@ -230,3 +230,100 @@ async function loadStoreAds() {
   } catch { /* Ads are optional; keep the store usable if the feed is unavailable. */ }
 }
 
+
+
+const advertiserType = document.querySelector("#advertiser-ad-type");
+const creativeFileLabel = document.querySelector("#creative-file-label");
+const creativeCodeLabel = document.querySelector("#creative-code-label");
+const creativeFile = document.querySelector("#advertiser-creative");
+const creativeCode = document.querySelector('#advertiser-request-form [name="html_code"]');
+function updateAdvertiserCreativeFields() {
+  const codeMode = advertiserType?.value === "banner_code";
+  if (creativeFileLabel) creativeFileLabel.hidden = codeMode;
+  if (creativeCodeLabel) creativeCodeLabel.hidden = !codeMode;
+  if (creativeFile) creativeFile.required = !codeMode;
+  if (creativeCode) creativeCode.required = codeMode;
+}
+advertiserType?.addEventListener("change", updateAdvertiserCreativeFields);
+updateAdvertiserCreativeFields();
+
+document.querySelector("#advertiser-request-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = document.querySelector("#advertiser-request-status");
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  status.textContent = "جارٍ إرسال الطلب...";
+  try {
+    const response = await fetch("/api/advertising/inquiries", { method: "POST", body: new FormData(form) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || data.error || "تعذر إرسال الطلب.");
+    status.textContent = data.message + " رقم طلبك: " + data.id + " — احتفظ به لمتابعة السعر والدفع.";
+    document.querySelector('#advertiser-status-form [name="id"]').value = data.id;
+    form.reset();
+    updateAdvertiserCreativeFields();
+  } catch (error) {
+    status.textContent = error.message || "تعذر إرسال الطلب.";
+  } finally { button.disabled = false; }
+});
+
+let currentAdvertiserInquiryId = "";
+const advertiserStatusForm = document.querySelector("#advertiser-status-form");
+const advertiserStatusResult = document.querySelector("#advertiser-status-result");
+const advertiserPaymentForm = document.querySelector("#advertiser-payment-form");
+function showAdvertiserStatus(inquiry) {
+  advertiserStatusResult.replaceChildren();
+  advertiserPaymentForm.hidden = true;
+  const labels = {
+    pending: "قيد مراجعة المالك",
+    approved: "تمت الموافقة المبدئية",
+    rejected: "مرفوض",
+    awaiting_payment: "بانتظار الدفع",
+    pending_verification: "إثبات الدفع بانتظار مراجعة المالك",
+    verified: "تم تأكيد الدفع",
+    not_requested: "لم يُطلب الدفع بعد"
+  };
+  const lines = [
+    "الإعلان: " + (inquiry.title || ""),
+    "حالة الطلب: " + (labels[inquiry.status] || inquiry.status || "—"),
+    "السعر: " + (inquiry.quoted_amount_minor == null ? "لم يحدد بعد" : Number(inquiry.quoted_amount_minor).toLocaleString("ar") + " " + (inquiry.currency || "SYP")),
+    "المدة: " + (inquiry.duration_days || "—") + " يوم",
+    "مكان العرض: " + (inquiry.placement || "—"),
+    "حالة الدفع: " + (labels[inquiry.payment_status] || inquiry.payment_status || "—")
+  ];
+  if (inquiry.published_ad_id) lines.push("الإعلان منشور على المتجر.");
+  if (inquiry.payment_review_note) lines.push("ملاحظة المراجعة: " + inquiry.payment_review_note);
+  advertiserStatusResult.textContent = lines.join("\n");
+  currentAdvertiserInquiryId = inquiry.id;
+  advertiserPaymentForm.hidden = !(inquiry.status === "approved" && ["awaiting_payment","rejected"].includes(inquiry.payment_status));
+}
+advertiserStatusForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const id = advertiserStatusForm.elements.id.value.trim();
+  advertiserStatusResult.textContent = "جارٍ جلب حالة الطلب...";
+  advertiserPaymentForm.hidden = true;
+  try {
+    const response = await fetch("/api/advertising/inquiries/" + encodeURIComponent(id), { headers: { Accept: "application/json" }, cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || data.error || "لم يتم العثور على الطلب.");
+    showAdvertiserStatus(data.inquiry);
+  } catch (error) { advertiserStatusResult.textContent = error.message; }
+});
+advertiserPaymentForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!currentAdvertiserInquiryId) return;
+  const button = advertiserPaymentForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/advertising/inquiries/" + encodeURIComponent(currentAdvertiserInquiryId) + "/payment", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payment_reference: advertiserPaymentForm.elements.payment_reference.value.trim() })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || data.error || "تعذر إرسال إثبات الدفع.");
+    advertiserStatusResult.textContent = data.message;
+    advertiserPaymentForm.reset();
+    advertiserPaymentForm.hidden = true;
+  } catch (error) { advertiserStatusResult.textContent = error.message; }
+  finally { button.disabled = false; }
+});
