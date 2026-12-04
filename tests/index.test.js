@@ -341,6 +341,22 @@ test("owner-created text ads save destination, placement and automatic expiry", 
   assert.ok(save.values.some(value => typeof value === "string" && value.includes(" ")), "schedule timestamps use SQLite datetime format");
 });
 
+test("owner self-managed ads require a finite campaign duration", async () => {
+  const DB = {
+    prepare() {
+      return { bind() { return { run: async () => ({ meta: { changes: 1 } }) }; } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/manage", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ title: "حملة بلا مدة", content_type: "text", text_content: "نص الإعلان", placement: "home_banner", enabled: true })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error, "invalid_duration");
+});
+
 test("owner cannot publish an advertiser campaign before payment verification", async () => {
   const DB = {
     prepare(sql) {
