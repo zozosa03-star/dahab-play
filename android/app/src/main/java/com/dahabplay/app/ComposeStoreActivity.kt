@@ -1741,9 +1741,6 @@ private fun StoreRoot(
                             Text("متجرك العربي للتطبيقات والألعاب", color = Ivory)
                         }
                     }
-                    item { AdSlot("مساحة الإعلانات الرئيسية", "تُحمّل الإعلانات المنشورة من لوحة الإدارة") }
-                    item { AdSlot("معرض الصور والعروض", "مساحة مخصصة لعروض المتجر") }
-                    item { AdSlot("الفيديو وملفات GIF", "محتوى ترويجي يديره المالك") }
                     item {
                         Text("إعلانات المتجر", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         when {
