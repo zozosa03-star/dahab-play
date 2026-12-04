@@ -637,7 +637,9 @@ class ComposeStoreActivity : ComponentActivity() {
                 buildList {
                     for (i in 0 until array.length()) {
                         val item = array.optJSONObject(i) ?: continue
-                        add(AdCard(item.optString("title", "إعلان دهب بلاي"), item.optString("description"), item.optString("content_type","html"), item.optString("placement","home_banner"), item.optString("text_content"), item.optString("html_code"), item.optString("image_url").ifBlank { item.optString("creative_url") }, item.optString("target_url")))
+                        val rawCreativeUrl = item.optString("image_url").ifBlank { item.optString("creative_url") }
+                        val creativeUrl = if (rawCreativeUrl.startsWith("/")) baseUrl.trimEnd('/') + rawCreativeUrl else rawCreativeUrl
+                        add(AdCard(item.optString("title", "إعلان دهب بلاي"), item.optString("description"), item.optString("content_type","html"), item.optString("placement","home_banner"), item.optString("text_content"), item.optString("html_code"), creativeUrl, item.optString("target_url")))
                     }
                 }
             } finally {
