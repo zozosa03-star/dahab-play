@@ -59,6 +59,53 @@ test("reward endpoints require an authenticated account or owner", async () => {
   assert.equal(rewards.status, 401);
 });
 
+test("owner controls per-app download points and audits the change", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => sql.includes("SELECT id FROM apps") ? { id: values[0] } : null,
+            run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; },
+            all: async () => ({ results: [] })
+          };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/app-point-rewards", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ app_id: "11111111-1111-4111-8111-111111111111", points: 5, enabled: true })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.points, 5);
+  assert.equal(body.enabled, true);
+  assert.ok(statements.some(item => /INSERT INTO app_point_rewards/.test(item.sql)));
+  assert.ok(statements.some(item => /INSERT INTO audit_log/.test(item.sql)));
+});
+
+test("per-app reward settings reject zero points", async () => {
+  const response = await worker.fetch(request("/api/owner/app-point-rewards", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ app_id: "11111111-1111-4111-8111-111111111111", points: 0, enabled: true })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB: {}
+  });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error, "invalid_app_point_reward");
+});
+
 test("owner reward levels reject thresholds that are not ascending", async () => {
   const DB = { prepare() { return { bind() { return { first: async () => null }; } }; } };
   const response = await worker.fetch(request("/api/owner/reward-levels", {
