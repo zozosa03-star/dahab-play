@@ -233,11 +233,12 @@ test("reward points are recorded only after the complete APK body is consumed an
   assert.equal(rewardBatches, 1);
 });
 
-test("owner-selected app points are credited only after a complete APK download", async () => {
+test("owner-selected app points require a complete download, retry after interruption, and cannot be claimed twice", async () => {
   const appId = "33333333-3333-4333-8333-333333333333";
   const token = "app-point-test-session";
   let claim = null;
   let ledgerInsert = false;
+  let batchCount = 0;
   const DB = {
     prepare(sql) {
       return { bind(...values) {
@@ -257,6 +258,7 @@ test("owner-selected app points are credited only after a complete APK download"
       } };
     },
     batch: async statements => {
+      batchCount += 1;
       claim.status = "completed";
       ledgerInsert = true;
       return [];
@@ -265,14 +267,28 @@ test("owner-selected app points are credited only after a complete APK download"
   const APP_FILES = { get: async () => ({ body: new ReadableStream({
     start(controller) { controller.enqueue(new Uint8Array([0x50,0x4b,0x03,0x04])); controller.close(); }
   }) }) };
-  const response = await worker.fetch(request("/api/apps/" + appId + "/download", {
+  const download = () => worker.fetch(request("/api/apps/" + appId + "/download", {
     headers: { cookie: "dahab_session=" + token }
   }), { DB, APP_FILES });
-  assert.equal(response.status, 200);
+
+  const interrupted = await download();
+  assert.equal(interrupted.status, 200);
   assert.equal(ledgerInsert, false, "points must not be credited before the body is consumed");
-  await response.arrayBuffer();
+  await interrupted.body.cancel();
+  assert.equal(claim.status, "pending", "an interrupted download must leave the claim retryable");
+  assert.equal(batchCount, 0);
+
+  const completed = await download();
+  assert.equal(completed.status, 200);
+  await completed.arrayBuffer();
   assert.equal(claim.status, "completed");
   assert.equal(ledgerInsert, true);
+  assert.equal(batchCount, 1, "the complete retry should credit the reward once");
+
+  const duplicate = await download();
+  assert.equal(duplicate.status, 200);
+  await duplicate.arrayBuffer();
+  assert.equal(batchCount, 1, "a completed app reward must not be credited again");
 });
 
 test("owner can list apps awaiting review", async () => {
