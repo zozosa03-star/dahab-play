@@ -928,6 +928,27 @@ async function downloadApprovedApp(appId, request, env) {
       return json({ error: "offer_redemption_unavailable", message: "تعذر بدء عرض النقاط حالياً." }, 503);
     }
   }
+  let appPointClaimId = null;
+  if (user) {
+    try {
+      const reward = await env.DB.prepare("SELECT points FROM app_point_rewards WHERE app_id=? AND enabled=1").bind(appId).first();
+      if (reward) {
+        const existingClaim = await env.DB.prepare("SELECT id,status FROM app_point_claims WHERE app_id=? AND uid=? LIMIT 1").bind(appId,user.uid).first();
+        if (existingClaim?.status !== "completed") {
+          appPointClaimId = existingClaim?.id || crypto.randomUUID();
+          if (!existingClaim) {
+            await env.DB.prepare("INSERT OR IGNORE INTO app_point_claims (id,app_id,uid,points_awarded,status) VALUES (?,?,?,?, 'pending')").bind(appPointClaimId,appId,user.uid,Number(reward.points)).run();
+            const claim = await env.DB.prepare("SELECT id,status FROM app_point_claims WHERE app_id=? AND uid=? LIMIT 1").bind(appId,user.uid).first();
+            appPointClaimId = claim?.status === "completed" ? null : claim?.id || null;
+          } else {
+            await env.DB.prepare("UPDATE app_point_claims SET created_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(appPointClaimId).run();
+          }
+        }
+      }
+    } catch (error) {
+      console.error("App download reward reservation failed:", String(error?.message || error).slice(0, 200));
+    }
+  }
   const reader = object.body.getReader();
   const completedBody = new ReadableStream({
     async pull(controller) {
@@ -944,6 +965,16 @@ async function downloadApprovedApp(appId, request, env) {
               ]);
             } catch (error) {
               console.error("Reward completion failed:", String(error?.message || error).slice(0, 200));
+            }
+          }
+          if (appPointClaimId) {
+            try {
+              await env.DB.batch([
+                env.DB.prepare("UPDATE app_point_claims SET status='completed',completed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(appPointClaimId),
+                env.DB.prepare("INSERT OR IGNORE INTO points_ledger (id,uid,delta,reason,reference_id) SELECT ?,uid,points_awarded,'app_download_reward',id FROM app_point_claims WHERE id=? AND status='completed'").bind(crypto.randomUUID(),appPointClaimId)
+              ]);
+            } catch (error) {
+              console.error("App download reward completion failed:", String(error?.message || error).slice(0, 200));
             }
           }
           controller.close();
@@ -1702,6 +1733,33 @@ export default {
         } catch (error) {
           console.error("Reward offer save failed:", String(error?.message || error).slice(0, 240));
           return json({ error: "reward_offer_save_failed", message: "تعذر حفظ العرض. تحقق من تحديث قاعدة البيانات 0009." }, 503);
+        }
+      }
+      if (url.pathname === "/api/owner/app-point-rewards" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare(
+            "SELECT a.id AS app_id,a.name,a.icon_url,a.category,a.version,COALESCE(r.points,0) AS points,COALESCE(r.enabled,0) AS enabled FROM apps a LEFT JOIN app_point_rewards r ON r.app_id=a.id WHERE a.status='approved' ORDER BY a.name COLLATE NOCASE LIMIT 500"
+          ).all();
+          return json({ apps: results || [] });
+        } catch { return json({ error:"app_point_rewards_unavailable",message:"تأكد من تطبيق تحديث قاعدة البيانات 0012." },503); }
+      }
+      if (url.pathname === "/api/owner/app-point-rewards" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error:"invalid_json" },400); }
+        const appId = cleanText(body?.app_id,64);
+        const points = Number(body?.points);
+        const enabled = body?.enabled === true ? 1 : 0;
+        if (!/^[0-9a-f-]{36}$/i.test(appId) || !Number.isSafeInteger(points) || points < 1 || points > 1000000) {
+          return json({ error:"invalid_app_point_reward",message:"اختر تطبيقاً وحدد عدداً صحيحاً للنقاط أكبر من صفر." },400);
+        }
+        try {
+          const app = await env.DB.prepare("SELECT id FROM apps WHERE id=? AND status='approved' LIMIT 1").bind(appId).first();
+          if (!app) return json({ error:"app_not_published",message:"يمكن تحديد النقاط للتطبيقات المنشورة فقط." },400);
+          await env.DB.prepare("INSERT INTO app_point_rewards (app_id,points,enabled,updated_by) VALUES (?,?,?,?) ON CONFLICT(app_id) DO UPDATE SET points=excluded.points,enabled=excluded.enabled,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(appId,points,enabled,uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"app_point_reward_updated","app",appId,JSON.stringify({points,enabled})).run();
+          return json({ ok:true,app_id:appId,points,enabled:!!enabled,message:enabled?"تم تفعيل نقاط هذا التطبيق.":"تم حفظ النقاط مع إيقاف منحها حالياً." });
+        } catch (error) {
+          console.error("App point reward save failed:",String(error?.message || error).slice(0,200));
+          return json({ error:"app_point_reward_save_failed",message:"تعذر حفظ إعداد نقاط التطبيق. تحقق من تحديث قاعدة البيانات 0012." },503);
         }
       }
       if (url.pathname === "/api/owner/reward-levels" && request.method === "GET") {
