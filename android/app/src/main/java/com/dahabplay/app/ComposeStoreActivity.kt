@@ -998,12 +998,19 @@ private fun StoreRoot(
             },
             bottomBar = {
                 Column {
-                    if (ads.any { it.placement == "home_banner" }) {
+                    val fixedAd = ads.firstOrNull { it.placement == "bottom_banner" }
+                    if (fixedAd != null) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(60.dp).background(Emerald),
+                            modifier = Modifier.fillMaxWidth().height(60.dp).background(Emerald).clickable {
+                                if (fixedAd.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(fixedAd.targetUrl))) }
+                            },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("✦ ${ads.first { it.placement == "home_banner" }.title} ✦", color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
+                            if ((fixedAd.contentType == "image" || fixedAd.contentType == "gif") && fixedAd.imageUrl.startsWith("https://")) {
+                                AsyncImage(model = fixedAd.imageUrl, contentDescription = fixedAd.title, modifier = Modifier.fillMaxWidth().height(60.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            } else {
+                                Text(fixedAd.textContent.ifBlank { fixedAd.title }, color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                         }
                     }
                     NavigationBar(containerColor = Emerald, contentColor = Ivory, tonalElevation = 0.dp) {
@@ -1746,7 +1753,7 @@ private fun StoreRoot(
                         when {
                             loadingAds -> CircularProgressIndicator(color = Gold, modifier = Modifier.size(26.dp))
                             ads.isEmpty() -> Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
-                            else -> ads.forEach { ad ->
+                            else -> ads.filter { it.placement in listOf("home_banner", "home_slider", "video", "gif", "featured") }.forEach { ad ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
                                     if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
                                 }) {
