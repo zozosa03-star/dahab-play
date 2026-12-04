@@ -498,7 +498,7 @@ class ComposeStoreActivity : ComponentActivity() {
         buildList {
             for (i in 0 until array.length()) {
                 val ad = array.optJSONObject(i) ?: continue
-                add(ManagedAd(ad.optString("id"), ad.optString("title"), ad.optString("html_code"), ad.optInt("enabled") == 1, ad.optString("content_type","html"), ad.optString("placement","home_banner"), ad.optString("text_content"), ad.optString("image_url"), ad.optString("target_url")))
+                add(ManagedAd(ad.optString("id"), ad.optString("title"), ad.optString("html_code"), ad.optInt("enabled") == 1, ad.optString("content_type","html"), ad.optString("placement","home_banner"), ad.optString("text_content"), ad.optString("image_url"), ad.optString("target_url"), ad.optInt("duration_days",7)))
             }
         }
     } catch (_: Exception) { emptyList() }
@@ -656,7 +656,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
 }
 
 private data class AdCard(val title: String, val description: String, val contentType: String, val placement: String, val textContent: String, val htmlCode: String, val imageUrl: String, val targetUrl: String)
-private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean, val contentType: String, val placement: String, val textContent: String, val assetUrl: String, val targetUrl: String)
+private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean, val contentType: String, val placement: String, val textContent: String, val assetUrl: String, val targetUrl: String, val durationDays: Int)
 private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
 private data class OwnerPendingUpdate(val id: String, val appId: String, val appName: String, val version: String, val currentVersion: String)
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
@@ -1635,7 +1635,7 @@ private fun StoreRoot(
                                             Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
                                             Text("النوع: ${ad.contentType} • الموضع: ${ad.placement} • " + if (ad.enabled) "منشور" else "مسودة", color = Ink.copy(alpha = .7f))
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                OutlinedButton(onClick = { editingAdId = ad.id; editingAdTitle = ad.title; editingAdHtml = if (ad.contentType == "html") ad.htmlCode else ad.textContent; editingAdType = ad.contentType; editingAdAsset = ad.assetUrl; editingAdTarget = ad.targetUrl; editingAdPlacement = ad.placement; editingAdEnabled = ad.enabled; adActionError = null }, modifier = Modifier.weight(1f)) { Text("تعديل") }
+                                                OutlinedButton(onClick = { editingAdId = ad.id; editingAdTitle = ad.title; editingAdHtml = if (ad.contentType == "html") ad.htmlCode else ad.textContent; editingAdType = ad.contentType; editingAdAsset = ad.assetUrl; editingAdTarget = ad.targetUrl; editingAdPlacement = ad.placement; editingAdDays = ad.durationDays.toString(); editingAdEnabled = ad.enabled; adActionError = null }, modifier = Modifier.weight(1f)) { Text("تعديل") }
                                                 TextButton(onClick = {
                                                     scope.launch {
                                                         sectionBusy = true
