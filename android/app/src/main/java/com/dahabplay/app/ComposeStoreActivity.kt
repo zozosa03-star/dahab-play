@@ -1070,8 +1070,33 @@ private fun StoreRoot(
                             } else if (user.role == "developer") {
                                 Text("تمت الموافقة على حسابك كمطوّر.", color = Emerald, fontWeight = FontWeight.Bold)
                                 Text("باقة المطوّر مدى الحياة: ${developerPayment.amountUsd} دولار. رفع غير محدود وتحديثات مجانية وإعلان أسبوعي.", color = Ink)
-                                if (developerPayment.active) Text("اشتراكك مفعّل مدى الحياة.", color = Emerald)
-                                else Text("يمكنك متابعة تفعيل الباقة عبر شام كاش من هذه الصفحة.", color = Ink.copy(alpha = .7f))
+                                if (developerPayment.active) {
+                                    Text("اشتراكك مفعّل مدى الحياة.", color = Emerald, fontWeight = FontWeight.Bold)
+                                } else if (developerPayment.accountIdentifier.isBlank()) {
+                                    Text("تعذر تحميل بيانات التحويل. تواصل مع الإدارة.", color = MaterialTheme.colorScheme.error)
+                                } else {
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text("التحويل عبر شام كاش", color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("معرّف الحساب: ${developerPayment.accountIdentifier}", color = Ink)
+                                            Text("المبلغ المطلوب: ${developerPayment.amountUsd} USD", color = Ink, fontWeight = FontWeight.Bold)
+                                            Text("حوّل المبلغ ثم أدخل كود العملية.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                        }
+                                    }
+                                    if (developerPayment.latestStatus == "pending") {
+                                        Text("طلب الدفع قيد مراجعة المالك. كود العملية: ${developerPayment.transactionCode}", color = Gold, fontWeight = FontWeight.Bold)
+                                    } else {
+                                        if (developerPayment.latestStatus == "rejected") Text("تم رفض طلب الدفع السابق. ${developerPayment.reviewNote}", color = MaterialTheme.colorScheme.error)
+                                        OutlinedTextField(value = developerPaymentCode, onValueChange = { developerPaymentCode = it.take(100) }, label = { Text("كود عملية شام كاش") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                        Button(onClick = { scope.launch {
+                                            sectionBusy = true
+                                            developerPaymentMessage = if (developerPaymentCode.trim().length < 4) "أدخل كود العملية بشكل صحيح." else onSubmitDeveloperPayment(developerPaymentCode)
+                                            if (developerPaymentMessage?.startsWith("تعذر") != true) { developerPaymentCode = ""; developerPayment = loadDeveloperPayment() }
+                                            sectionBusy = false
+                                        } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("إرسال طلب تفعيل الباقة") }
+                                    }
+                                    developerPaymentMessage?.let { Text(it, color = if (it.startsWith("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                                }
                             } else {
                                 Text("طلب حساب المطوّر مجاني، وتفعيل صلاحية المطوّر يحتاج موافقة المالك أولاً. لا يتم منح الصلاحية بمجرد التسجيل.", color = Ink)
                                 when (developerRequestStatus.status) {
