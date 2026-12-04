@@ -2116,14 +2116,14 @@ export default {
         const targetUrl = cleanText(body?.target_url, 1000);
         const html = typeof body?.html_code === "string" ? body.html_code.trim() : "";
         const enabled = body?.enabled === true ? 1 : 0;
-        const duration = Number(body?.duration_days || 0);
-        if (title.length < 2 || !["html","text","image","gif","video"].includes(contentType) || !["home_banner","home_slider","video","gif","ticker","featured"].includes(placement)) return json({ error: "invalid_fields", message: "تحقق من عنوان الإعلان ونوعه ومكان عرضه." }, 400);
+        const duration = Number(body?.duration_days);
+        if (title.length < 2 || !["html","text","image","gif","video"].includes(contentType) || !["home_banner","home_slider","video","gif","ticker","featured","bottom_banner"].includes(placement)) return json({ error: "invalid_fields", message: "تحقق من عنوان الإعلان ونوعه ومكان عرضه." }, 400);
         if (["image","gif","video"].includes(contentType) && !assetUrl) return json({ error: "asset_required", message: "أدخل رابط الصورة أو GIF أو الفيديو." }, 400);
         if (assetUrl) { try { if (new URL(assetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_asset_url" }, 400); } }
         if (targetUrl) { try { if (new URL(targetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_target_url" }, 400); } }
         if (contentType === "html" && (html.length < 20 || html.length > 60000)) return json({ error: "invalid_html", message: "أدخل كود HTML صالحاً بين 20 و60000 حرف." }, 400);
         if (contentType === "text" && textContent.length < 2) return json({ error: "invalid_text" }, 400);
-        if (duration && (!Number.isInteger(duration) || duration < 1 || duration > 365)) return json({ error: "invalid_duration" }, 400);
+        if (!Number.isInteger(duration) || duration < 1 || duration > 365) return json({ error: "invalid_duration" }, 400);
         let existingSchedule = null;
         if (body?.id) { try { existingSchedule = await env.DB.prepare("SELECT starts_at,ends_at FROM ads WHERE id=?").bind(id).first(); } catch {} }
         const start = body?.starts_at ? new Date(body.starts_at) : existingSchedule?.starts_at ? new Date(existingSchedule.starts_at) : new Date();
