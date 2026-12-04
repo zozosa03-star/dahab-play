@@ -625,7 +625,7 @@ class ComposeStoreActivity : ComponentActivity() {
                 buildList {
                     for (i in 0 until array.length()) {
                         val item = array.optJSONObject(i) ?: continue
-                        add(AdCard(item.optString("title", "إعلان دهب بلاي"), item.optString("html_code", "")))
+                        add(AdCard(item.optString("title", "إعلان دهب بلاي"), item.optString("description"), item.optString("content_type","html"), item.optString("placement","home_banner"), item.optString("text_content"), item.optString("image_url").ifBlank { item.optString("creative_url") }, item.optString("target_url")))
                     }
                 }
             } finally {
@@ -653,7 +653,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
     )
 }
 
-private data class AdCard(val title: String, val htmlCode: String)
+private data class AdCard(val title: String, val description: String, val contentType: String, val placement: String, val textContent: String, val imageUrl: String, val targetUrl: String)
 private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean, val contentType: String, val placement: String, val textContent: String, val assetUrl: String, val targetUrl: String)
 private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
 private data class OwnerPendingUpdate(val id: String, val appId: String, val appName: String, val version: String, val currentVersion: String)
@@ -996,12 +996,12 @@ private fun StoreRoot(
             },
             bottomBar = {
                 Column {
-                    if (ads.isNotEmpty()) {
+                    if (ads.any { it.placement == "home_banner" }) {
                         Box(
                             modifier = Modifier.fillMaxWidth().height(60.dp).background(Emerald),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("✦ ${ads.first().title} ✦", color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("✦ ${ads.first { it.placement == "home_banner" }.title} ✦", color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     NavigationBar(containerColor = Emerald, contentColor = Ivory, tonalElevation = 0.dp) {
@@ -1678,6 +1678,29 @@ private fun StoreRoot(
                 item {
                     Text(if (selected == "رئيسية") "اكتشف عالم دهب بلاي" else selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("تطبيقات وألعاب ومحتوى في مكان واحد", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
+                }
+                if (selected == "رئيسية") {
+                    val tickerAds = ads.filter { it.placement == "ticker" }
+                    val visualAds = ads.filter { it.placement == "home_slider" || it.placement == "gif" || it.placement == "video" || it.placement == "featured" }
+                    if (tickerAds.isNotEmpty()) item {
+                        Text(tickerAds.joinToString("   ✦   ") { it.textContent.ifBlank { it.title } }, color = Emerald, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF8E8), RoundedCornerShape(10.dp)).padding(12.dp))
+                    }
+                    items(visualAds, key = { "ad-" + it.placement + "-" + it.title }) { ad ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().clickable {
+                            if (ad.targetUrl.startsWith("https://")) {
+                                runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
+                            }
+                        }) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
+                                if (ad.imageUrl.startsWith("https://")) {
+                                    AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(if (ad.placement == "gif") 160.dp else 190.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                }
+                                if (ad.textContent.isNotBlank()) Text(ad.textContent, color = Ink)
+                                if (ad.description.isNotBlank()) Text(ad.description, color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                            }
+                        }
+                    }
                 }
                 item {
                     OutlinedTextField(
