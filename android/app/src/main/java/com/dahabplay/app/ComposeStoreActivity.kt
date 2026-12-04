@@ -75,6 +75,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadOwnerSessions = { fetchOwnerSessions() },
                     loadOwnerAutomation = { fetchOwnerAutomation() },
                     loadOwnerRewardLevels = { fetchOwnerRewardLevels() },
+                    loadOwnerAppPointRewards = { fetchOwnerAppPointRewards() },
+                    onSaveOwnerAppPointReward = { appId, points, enabled -> saveOwnerAppPointReward(appId, points, enabled) },
                     onSaveOwnerRewardLevels = { levels -> saveOwnerRewardLevels(levels) },
                     onSetOwnerAutomation = { enabled -> setOwnerAutomation(enabled) },
                     onRevokeOtherSessions = { revokeOtherOwnerSessions() },
@@ -308,6 +310,25 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/owner/ads/" + id + "/review", "POST", JSONObject().put("status", if (approve) "approved" else "rejected"))
         null
     } catch (e: Exception) { e.message ?: "تعذرت مراجعة طلب الإعلان." }
+
+    private suspend fun fetchOwnerAppPointRewards(): List<OwnerAppPointReward> = try {
+        val array = apiRequest("api/owner/app-point-rewards").optJSONArray("apps") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(OwnerAppPointReward(item.optString("app_id"), item.optString("name"), item.optString("category"), item.optString("version"), item.optInt("points", 0).toString(), item.optInt("enabled", 0) == 1))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun saveOwnerAppPointReward(appId: String, points: String, enabled: Boolean): String? {
+        val amount = points.toIntOrNull() ?: return "أدخل عدداً صحيحاً للنقاط."
+        if (amount < 1 || amount > 1000000) return "عدد النقاط يجب أن يكون بين 1 و1,000,000."
+        return try {
+            apiRequest("api/owner/app-point-rewards", "POST", JSONObject().put("app_id", appId).put("points", amount).put("enabled", enabled))
+                .optString("message", "تم حفظ إعداد نقاط التطبيق.")
+        } catch (e: Exception) { e.message ?: "تعذر حفظ إعداد النقاط." }
+    }
 
     private suspend fun fetchOwnerRewardLevels(): RewardLevels = try {
         val levels = apiRequest("api/owner/reward-levels").optJSONObject("levels") ?: JSONObject()
@@ -623,6 +644,7 @@ private data class OwnerUser(val uid: String, val displayName: String, val email
 private data class OwnerSession(val id: String, val createdAt: String, val expiresAt: String, val isCurrent: Boolean)
 private data class OwnerAutomation(val enabled: Boolean, val batchSize: Int, val lastRunAt: String, val lastStatus: String, val lastSummary: String, val totalRuns: Int, val imported: Int, val skipped: Int, val failed: Int)
 private data class RewardLevels(val bronze: String, val silver: String, val gold: String, val platinum: String)
+private data class OwnerAppPointReward(val appId: String, val name: String, val category: String, val version: String, val points: String, val enabled: Boolean)
 private data class OwnerAdRequest(val id: String, val advertiser: String, val contact: String, val title: String, val description: String, val targetUrl: String, val adType: String)
 private data class StoreApp(
     val id: String,
@@ -653,6 +675,8 @@ private fun StoreRoot(
     loadOwnerSessions: suspend () -> List<OwnerSession>,
     loadOwnerAutomation: suspend () -> OwnerAutomation,
     loadOwnerRewardLevels: suspend () -> RewardLevels,
+    loadOwnerAppPointRewards: suspend () -> List<OwnerAppPointReward>,
+    onSaveOwnerAppPointReward: suspend (String, String, Boolean) -> String?,
     onSaveOwnerRewardLevels: suspend (RewardLevels) -> String?,
     onSetOwnerAutomation: suspend (Boolean) -> String?,
     onRevokeOtherSessions: suspend () -> String?,
@@ -707,6 +731,9 @@ private fun StoreRoot(
     var ownerAutomation by remember { mutableStateOf(OwnerAutomation(false, 5, "", "", "", 0, 0, 0, 0)) }
     var rewardLevels by remember { mutableStateOf(RewardLevels("0", "100", "500", "1000")) }
     var rewardLevelsMessage by remember { mutableStateOf<String?>(null) }
+    var ownerAppPointRewards by remember { mutableStateOf<List<OwnerAppPointReward>>(emptyList()) }
+    var ownerAppPointRewardDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var ownerAppPointRewardMessage by remember { mutableStateOf<String?>(null) }
     var ownerAutomationMessage by remember { mutableStateOf<String?>(null) }
     var ownerSecurityMessage by remember { mutableStateOf<String?>(null) }
     var ownerAdRequests by remember { mutableStateOf<List<OwnerAdRequest>>(emptyList()) }
@@ -771,6 +798,12 @@ private fun StoreRoot(
             sectionBusy = true
             rewardLevels = loadOwnerRewardLevels()
             rewardLevelsMessage = null
+            sectionBusy = false
+        } else if (selected == "نقاط التطبيقات" && user?.role == "owner") {
+            sectionBusy = true
+            ownerAppPointRewards = loadOwnerAppPointRewards()
+            ownerAppPointRewardDrafts = ownerAppPointRewards.associate { it.appId to it.points }
+            ownerAppPointRewardMessage = null
             sectionBusy = false
         } else if (selected == "الأتمتة" && user?.role == "owner") {
             sectionBusy = true
@@ -859,6 +892,7 @@ private fun StoreRoot(
                         add("الأمان")
                         add("الأتمتة")
                         add("مستويات النقاط")
+                        add("نقاط التطبيقات")
                         add("طلبات الإعلانات")
                         add("إدارة الإعلانات")
                         add("مدفوعات المطورين")
@@ -881,6 +915,7 @@ private fun StoreRoot(
                                     "الأمان" -> { selected = item; ownerSecurityMessage = null }
                                     "الأتمتة" -> { selected = item; ownerAutomationMessage = null }
                                     "مستويات النقاط" -> { selected = item; rewardLevelsMessage = null }
+                                    "نقاط التطبيقات" -> { selected = item; ownerAppPointRewardMessage = null }
                                     "طلبات الإعلانات" -> { selected = item; ownerAdRequestError = null }
                                     "إدارة تطبيقاتي" -> { selected = item; developerUploadMessage = null; updateTargetAppId = "" }
                                     "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
@@ -1252,6 +1287,39 @@ private fun StoreRoot(
                                 rewardLevelsMessage?.let { Text(it, color = Emerald) }
                                 Button(onClick = { scope.launch { sectionBusy = true; rewardLevelsMessage = onSaveOwnerRewardLevels(rewardLevels); sectionBusy = false } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("حفظ مستويات النقاط") }
                                 OutlinedButton(onClick = { scope.launch { sectionBusy = true; rewardLevels = loadOwnerRewardLevels(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("إعادة تحميل القيم") }
+                            }
+                        } else if (selected == "نقاط التطبيقات") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("اختر التطبيقات التي تريد منح نقاط عند اكتمال تنزيلها.", color = Ink.copy(alpha = .72f), fontSize = 13.sp)
+                                Text("التطبيقات غير المفعّلة لا تمنح نقاطاً. يمكنك تغيير العدد أو إيقاف المكافأة لكل تطبيق بشكل مستقل.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                ownerAppPointRewardMessage?.let { Text(it, color = if (it.startsWith("تعذر") || it.contains("أدخل") || it.contains("يجب")) MaterialTheme.colorScheme.error else Emerald) }
+                                if (ownerAppPointRewards.isEmpty()) Text("لا توجد تطبيقات منشورة حالياً، أو تعذر تحميل القائمة. تحقق من تحديث قاعدة البيانات 0012.", color = Ink.copy(alpha = .65f))
+                                ownerAppPointRewards.forEach { app ->
+                                    var enabledDraft by remember(app.appId, app.enabled) { mutableStateOf(app.enabled) }
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(app.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("${app.category} • الإصدار ${app.version}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            OutlinedTextField(value = ownerAppPointRewardDrafts[app.appId] ?: app.points, onValueChange = { value -> ownerAppPointRewardDrafts = ownerAppPointRewardDrafts + (app.appId to value.filter(Char::isDigit)) }, label = { Text("عدد النقاط عند اكتمال التنزيل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                                Text(if (enabledDraft) "مكافأة النقاط مفعّلة" else "مكافأة النقاط متوقفة", color = if (enabledDraft) Emerald else Ink.copy(alpha = .65f))
+                                                Switch(checked = enabledDraft, onCheckedChange = { enabledDraft = it })
+                                            }
+                                            Button(onClick = { scope.launch {
+                                                sectionBusy = true
+                                                ownerAppPointRewardMessage = onSaveOwnerAppPointReward(app.appId, ownerAppPointRewardDrafts[app.appId] ?: app.points, enabledDraft)
+                                                if (ownerAppPointRewardMessage?.startsWith("تعذر") != true && ownerAppPointRewardMessage?.contains("أدخل") != true && ownerAppPointRewardMessage?.contains("يجب") != true) {
+                                                    ownerAppPointRewards = loadOwnerAppPointRewards()
+                                                    ownerAppPointRewardDrafts = ownerAppPointRewards.associate { it.appId to it.points }
+                                                }
+                                                sectionBusy = false
+                                            } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("حفظ إعداد هذا التطبيق") }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerAppPointRewards = loadOwnerAppPointRewards(); ownerAppPointRewardDrafts = ownerAppPointRewards.associate { it.appId to it.points }; sectionBusy = false } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("تحديث قائمة التطبيقات") }
                             }
                         } else if (selected == "الأتمتة") {
                             if (user?.role != "owner") {
