@@ -123,3 +123,110 @@ chatForm?.addEventListener("submit", async event => {
 });
 
 loadApps();
+loadStoreAds();
+
+function safeAdUrl(value) {
+  if (!value) return "";
+  try {
+    const url = new URL(value, window.location.origin);
+    return ["https:", window.location.protocol].includes(url.protocol) ? url.href : "";
+  } catch { return ""; }
+}
+
+function adLink(ad, child) {
+  const target = safeAdUrl(ad.target_url);
+  if (!target) return child;
+  const link = document.createElement("a");
+  link.href = target;
+  link.rel = "noopener noreferrer";
+  link.target = "_blank";
+  link.append(child);
+  return link;
+}
+
+function adContent(ad) {
+  const wrapper = document.createElement("article");
+  const title = document.createElement("h3");
+  title.textContent = ad.title || "إعلان";
+  wrapper.append(title);
+  const mediaUrl = safeAdUrl(ad.creative_url || ad.image_url);
+  if (ad.content_type === "html" && ad.html_code) {
+    const frame = document.createElement("iframe");
+    frame.title = ad.title || "إعلان";
+    frame.sandbox = "";
+    frame.referrerPolicy = "no-referrer";
+    frame.srcdoc = ad.html_code;
+    frame.style.cssText = "width:100%;min-height:120px;border:0;border-radius:10px;background:#fff";
+    wrapper.append(frame);
+  } else if (ad.content_type === "video" && mediaUrl) {
+    const video = document.createElement("video");
+    video.src = mediaUrl;
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    wrapper.append(video);
+  } else if (["image","gif"].includes(ad.content_type) && mediaUrl) {
+    const image = document.createElement("img");
+    image.src = mediaUrl;
+    image.alt = ad.title || "إعلان";
+    image.loading = "lazy";
+    wrapper.append(image);
+  }
+  if (ad.text_content || ad.description) {
+    const copy = document.createElement("p");
+    copy.textContent = ad.text_content || ad.description;
+    wrapper.append(copy);
+  }
+  return adLink(ad, wrapper);
+}
+
+function showAdList(elementId, items, className) {
+  const host = document.querySelector("#" + elementId);
+  if (!host || !items.length) return;
+  host.hidden = false;
+  host.className += " " + className;
+  items.forEach(ad => host.append(adContent(ad)));
+}
+
+async function loadStoreAds() {
+  try {
+    const response = await fetch("/api/ads", { headers: { Accept: "application/json" } });
+    if (!response.ok) return;
+    const { ads = [] } = await response.json();
+    const by = placement => ads.filter(ad => ad.placement === placement);
+    showAdList("ad-home-banner", by("home_banner").slice(0, 1), "ad-home");
+    const ticker = document.querySelector("#ad-ticker");
+    const tickerAds = by("ticker");
+    if (ticker && tickerAds.length) {
+      ticker.hidden = false;
+      const text = document.createElement("span");
+      text.textContent = tickerAds.map(ad => ad.text_content || ad.title).join("   ✦   ");
+      ticker.append(text);
+    }
+    const slider = document.querySelector("#ad-slider");
+    const slides = by("home_slider");
+    if (slider && slides.length) {
+      slider.hidden = false;
+      slides.forEach((ad, index) => {
+        const slide = document.createElement("div");
+        slide.className = "ad-slide" + (index === 0 ? " active" : "");
+        slide.append(adContent(ad));
+        slider.append(slide);
+      });
+      if (slides.length > 1) {
+        let active = 0;
+        window.setInterval(() => {
+          const nodes = slider.querySelectorAll(".ad-slide");
+          nodes[active]?.classList.remove("active");
+          active = (active + 1) % nodes.length;
+          nodes[active]?.classList.add("active");
+        }, 3000);
+      }
+    }
+    showAdList("ad-video", by("video").slice(0, 1), "ad-video-content");
+    showAdList("ad-gif", by("gif").slice(0, 1), "ad-gif-content");
+    showAdList("ad-featured", by("featured"), "ad-featured-content");
+    showAdList("ad-bottom", by("bottom_banner").slice(0, 1), "ad-bottom-content");
+  } catch { /* Ads are optional; keep the store usable if the feed is unavailable. */ }
+}
+
