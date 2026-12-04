@@ -341,6 +341,32 @@ test("owner-created text ads save destination, placement and automatic expiry", 
   assert.ok(save.values.some(value => typeof value === "string" && value.includes(" ")), "schedule timestamps use SQLite datetime format");
 });
 
+test("re-enabling an expired owner ad starts a fresh campaign window", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          first: async () => /SELECT starts_at,ends_at FROM ads/.test(sql)
+            ? { starts_at: "2020-01-01 00:00:00", ends_at: "2020-01-03 00:00:00" }
+            : null,
+          run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; }
+        };
+      } };
+    }
+  };
+  const id = "77777777-7777-4777-8777-777777777777";
+  const response = await worker.fetch(request("/api/owner/ads/manage", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ id, title: "حملة متجددة", content_type: "text", text_content: "إعلان", placement: "home_banner", duration_days: 4, enabled: true })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 201);
+  const save = statements.find(item => /INSERT INTO ads/.test(item.sql));
+  assert.ok(save);
+  assert.notEqual(save.values[5], "2020-01-01 00:00:00");
+  assert.match(save.values[5], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+});
+
 test("owner self-managed ads require a finite campaign duration", async () => {
   const DB = {
     prepare() {
