@@ -911,7 +911,7 @@ async function downloadApprovedApp(appId, request, env) {
   if (offerId) {
     if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً للمشاركة في عرض النقاط." }, 401);
     try {
-      const offer = await env.DB.prepare("SELECT id,points,max_redemptions FROM reward_offers WHERE id=? AND app_id=? AND enabled=1 AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) LIMIT 1").bind(offerId, appId).first();
+      const offer = await env.DB.prepare("SELECT id,points,max_redemptions FROM reward_offers WHERE id=? AND app_id=? AND enabled=1 AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP) LIMIT 1").bind(offerId, appId).first();
       if (!offer) return json({ error: "offer_unavailable", message: "عرض النقاط لم يعد متاحاً." }, 404);
       const existing = await env.DB.prepare("SELECT id,status FROM reward_redemptions WHERE offer_id=? AND uid=? LIMIT 1").bind(offerId, user.uid).first();
       if (existing?.status === "completed") return json({ error: "offer_already_redeemed", message: "سبق أن حصلت على نقاط هذا العرض." }, 409);
@@ -2208,7 +2208,7 @@ export default {
           if (!inquiry?.published_ad_id) return json({ error: "campaign_not_published" }, 409);
           if (body.enabled && (inquiry.status !== "approved" || inquiry.payment_status !== "verified")) return json({ error: "approval_and_payment_required" }, 409);
           if (body.enabled) {
-            const schedule = await env.DB.prepare("SELECT ends_at IS NOT NULL AND ends_at<=CURRENT_TIMESTAMP AS expired FROM ads WHERE id=?").bind(inquiry.published_ad_id).first();
+            const schedule = await env.DB.prepare("SELECT ends_at IS NOT NULL AND datetime(ends_at)<=CURRENT_TIMESTAMP AS expired FROM ads WHERE id=?").bind(inquiry.published_ad_id).first();
             if (schedule?.expired) return json({ error: "campaign_expired", message: "انتهت مدة الإعلان؛ أنشئ حملة جديدة بمدة جديدة." }, 409);
           }
           const result = await env.DB.prepare("UPDATE ads SET enabled=?,updated_by=? WHERE id=? AND advertiser_inquiry_id=?").bind(body.enabled ? 1 : 0,uid,inquiry.published_ad_id,inquiry.id).run();
