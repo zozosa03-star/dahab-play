@@ -722,7 +722,8 @@ private fun StoreRoot(
     var developerRequestStatus by remember { mutableStateOf(DeveloperRequestStatus("none", "", "")) }
     var developerRequestNote by remember { mutableStateOf("") }
     var developerRequestMessage by remember { mutableStateOf<String?>(null) }
-    var ownerDeveloperRequests by remember { mutableStateOf<List<DeveloperRequest>>(emptyList()) }\n    var ownerDeveloperRequestMessage by remember { mutableStateOf<String?>(null) }
+    var ownerDeveloperRequests by remember { mutableStateOf<List<DeveloperRequest>>(emptyList()) }
+    var ownerDeveloperRequestMessage by remember { mutableStateOf<String?>(null) }
     var ownerDeveloperPayments by remember { mutableStateOf<List<OwnerDeveloperPayment>>(emptyList()) }
     var ownerDeveloperPaymentMessage by remember { mutableStateOf<String?>(null) }
     var developerAppName by remember { mutableStateOf("") }
