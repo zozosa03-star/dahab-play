@@ -87,6 +87,7 @@ class ComposeStoreActivity : ComponentActivity() {
                      onReviewOwnerAdQuote = { id, amount, days, placement -> reviewOwnerAdQuote(id, amount, days, placement) },
                      onReviewOwnerAdPayment = { id, verified -> reviewOwnerAdPayment(id, verified) },
                      onPublishOwnerAd = { id -> publishOwnerAdCampaign(id) },
+                     onSetOwnerAdCampaignStatus = { id, enabled -> setOwnerAdCampaignStatus(id, enabled) },
                     onSetOwnerUserStatus = { uid, active -> setOwnerUserStatus(uid, active) },
                     loadAccountMessages = { fetchAccountMessages() },
                     onSubmitSupportMessage = { name, email, kind, subject, message -> submitSupportMessage(name, email, kind, subject, message) },
@@ -306,7 +307,7 @@ class ComposeStoreActivity : ComponentActivity() {
         buildList {
             for (itemIndex in 0 until array.length()) {
                 val item = array.optJSONObject(itemIndex) ?: continue
-                add(OwnerAdRequest(item.optString("id"), item.optString("advertiser"), item.optString("contact"), item.optString("title"), item.optString("description"), item.optString("target_url"), item.optString("ad_type"), item.optString("status"), item.optLong("quoted_amount_minor",0L), item.optString("currency","SYP"), item.optInt("duration_days",0), item.optString("placement","home_banner"), item.optString("payment_reference"), item.optString("payment_status"), item.optString("published_ad_id")))
+                add(OwnerAdRequest(item.optString("id"), item.optString("advertiser"), item.optString("contact"), item.optString("title"), item.optString("description"), item.optString("target_url"), item.optString("ad_type"), item.optString("status"), item.optLong("quoted_amount_minor",0L), item.optString("currency","SYP"), item.optInt("duration_days",0), item.optString("placement","home_banner"), item.optString("payment_reference"), item.optString("payment_status"), item.optString("published_ad_id"), item.optInt("published_ad_enabled",0) == 1))
             }
         }
     } catch (_: Exception) { emptyList() }
@@ -329,6 +330,11 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/owner/ads/" + id + "/publish", "POST", JSONObject())
         null
     } catch (e: Exception) { e.message ?: "تعذر نشر الحملة الإعلانية." }
+
+    private suspend fun setOwnerAdCampaignStatus(id: String, enabled: Boolean): String? = try {
+        apiRequest("api/owner/ads/" + id + "/status", "POST", JSONObject().put("enabled", enabled))
+        null
+    } catch (e: Exception) { e.message ?: "تعذر تغيير حالة الإعلان." }
 
     private suspend fun reviewOwnerAdRequest(id: String, approve: Boolean): String? = try {
         apiRequest("api/owner/ads/" + id + "/review", "POST", JSONObject().put("status", if (approve) "approved" else "rejected"))
@@ -670,7 +676,7 @@ private data class OwnerSession(val id: String, val createdAt: String, val expir
 private data class OwnerAutomation(val enabled: Boolean, val batchSize: Int, val lastRunAt: String, val lastStatus: String, val lastSummary: String, val totalRuns: Int, val imported: Int, val skipped: Int, val failed: Int)
 private data class RewardLevels(val bronze: String, val silver: String, val gold: String, val platinum: String)
 private data class OwnerAppPointReward(val appId: String, val name: String, val category: String, val version: String, val points: String, val enabled: Boolean)
-private data class OwnerAdRequest(val id: String, val advertiser: String, val contact: String, val title: String, val description: String, val targetUrl: String, val adType: String, val status: String, val quotedAmount: Long, val currency: String, val durationDays: Int, val placement: String, val paymentReference: String, val paymentStatus: String, val publishedAdId: String)
+private data class OwnerAdRequest(val id: String, val advertiser: String, val contact: String, val title: String, val description: String, val targetUrl: String, val adType: String, val status: String, val quotedAmount: Long, val currency: String, val durationDays: Int, val placement: String, val paymentReference: String, val paymentStatus: String, val publishedAdId: String, val publishedAdEnabled: Boolean)
 private data class StoreApp(
     val id: String,
     val name: String,
@@ -710,6 +716,7 @@ private fun StoreRoot(
     onReviewOwnerAdQuote: suspend (String, String, String, String) -> String?,
     onReviewOwnerAdPayment: suspend (String, Boolean) -> String?,
     onPublishOwnerAd: suspend (String) -> String?,
+    onSetOwnerAdCampaignStatus: suspend (String, Boolean) -> String?,
     onSetOwnerUserStatus: suspend (String, Boolean) -> String?,
     loadAccountMessages: suspend () -> List<SupportMessage>,
     onSubmitSupportMessage: suspend (String, String, String, String, String) -> String?,
@@ -1488,7 +1495,13 @@ private fun StoreRoot(
                                                         sectionBusy = false
                                                     } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("نشر الإعلان الآن") }
                                                 } else if (request.publishedAdId.isNotBlank()) {
-                                                    Text("تم إنشاء الإعلان المنشور: ${request.publishedAdId}", color = Emerald)
+                                                    Text(if (request.publishedAdEnabled) "الإعلان منشور: ${request.publishedAdId}" else "الإعلان موقوف: ${request.publishedAdId}", color = Emerald)
+                                                    OutlinedButton(onClick = { scope.launch {
+                                                        sectionBusy = true
+                                                        ownerAdRequestError = onSetOwnerAdCampaignStatus(request.id, !request.publishedAdEnabled)
+                                                        if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                        sectionBusy = false
+                                                    } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (request.publishedAdEnabled) "إيقاف الإعلان" else "إعادة نشر الإعلان") }
                                                 }
                                             }
                                         }
