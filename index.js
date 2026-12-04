@@ -1632,10 +1632,36 @@ export default {
 
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
+      const placement = cleanText(url.searchParams.get("placement"), 40);
       try {
-        const { results } = await env.DB.prepare("SELECT id,title,html_code FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 10").all();
-        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=60" });
+        const query = "SELECT id,title,description,html_code,content_type,placement,text_content,image_url,target_url,CASE WHEN asset_key IS NOT NULL THEN '/api/ads/'||id||'/creative' ELSE NULL END AS creative_url,starts_at,ends_at FROM ads WHERE enabled=1 AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP)" + (placement ? " AND placement=?" : "") + " ORDER BY created_at DESC LIMIT 30";
+        const { results } = placement ? await env.DB.prepare(query).bind(placement).all() : await env.DB.prepare(query).all();
+        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=30" });
       } catch { return json({ ads: [] }); }
+    }
+    const publicAdCreative = url.pathname.match(/^\\/api\\/ads\\/([0-9a-f-]{36})\\/creative$/i);
+    if (publicAdCreative && request.method === "GET") {
+      try {
+        const ad = await env.DB.prepare("SELECT asset_key,file_type FROM ads WHERE id=? AND enabled=1 AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP)").bind(publicAdCreative[1]).first();
+        if (!ad?.asset_key) return json({ error: "creative_not_found" }, 404);
+        const storage = getAppFiles(env);
+        if (!storage) return json({ error: "storage_unavailable" }, 503);
+        const object = await storage.get(ad.asset_key);
+        if (!object?.body) return json({ error: "creative_not_found" }, 404);
+        return new Response(object.body, { headers: { "content-type": ad.file_type || "application/octet-stream", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" } });
+      } catch { return json({ error: "creative_unavailable" }, 503); }
+    }
+    const advertiserPayment = url.pathname.match(/^\\/api\\/advertising\\/inquiries\\/([0-9a-f-]{36})\\/payment$/i);
+    if (advertiserPayment && request.method === "POST") {
+      if (!env.DB || !sameOrigin(request)) return json({ error: "bad_request" }, 400);
+      let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const reference = cleanText(body?.payment_reference, 120);
+      if (reference.length < 4) return json({ error: "invalid_payment_reference", message: "أدخل كود عملية شام كاش الصحيح." }, 400);
+      try {
+        const result = await env.DB.prepare("UPDATE ad_inquiries SET payment_reference=?,payment_status='pending_verification' WHERE id=? AND status='approved' AND payment_status IN ('awaiting_payment','rejected')").bind(reference, advertiserPayment[1]).run();
+        if (!result.meta?.changes) return json({ error: "payment_not_expected", message: "لا يمكن إرسال إثبات الدفع لهذا الطلب حالياً." }, 409);
+        return json({ ok: true, message: "وصل كود العملية، وينتظر تأكيد المالك." }, 201);
+      } catch { return json({ error: "payment_submission_failed" }, 503); }
     }
 
     if (url.pathname.startsWith("/api/owner/")) {
@@ -2067,22 +2093,37 @@ export default {
 
       if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT id,title,html_code,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
+          const { results } = await env.DB.prepare("SELECT id,title,description,html_code,enabled,created_at,starts_at,ends_at,content_type,placement,text_content,image_url,target_url FROM ads ORDER BY created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
-        } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
+        } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0013." }, 500); }
       }
       if (url.pathname === "/api/owner/ads/manage" && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         const id = cleanText(body?.id, 64) || crypto.randomUUID();
         const title = cleanText(body?.title, 120);
+        const contentType = cleanText(body?.content_type || "html", 16);
+        const placement = cleanText(body?.placement || "home_banner", 40);
+        const textContent = cleanText(body?.text_content, 2000);
+        const assetUrl = cleanText(body?.asset_url, 1000);
+        const targetUrl = cleanText(body?.target_url, 1000);
         const html = typeof body?.html_code === "string" ? body.html_code.trim() : "";
         const enabled = body?.enabled === true ? 1 : 0;
-        if (title.length < 2 || html.length < 20 || html.length > 60000) return json({ error: "invalid_fields", message: "اكتب عنواناً والصق كود HTML بين 20 و60000 حرف." }, 400);
+        const duration = Number(body?.duration_days || 0);
+        if (title.length < 2 || !["html","text","image","gif","video"].includes(contentType) || !["home_banner","home_slider","video","gif","ticker","featured"].includes(placement)) return json({ error: "invalid_fields", message: "تحقق من عنوان الإعلان ونوعه ومكان عرضه." }, 400);
+        if (["image","gif","video"].includes(contentType) && !assetUrl) return json({ error: "asset_required", message: "أدخل رابط الصورة أو GIF أو الفيديو." }, 400);
+        if (assetUrl) { try { if (new URL(assetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_asset_url" }, 400); } }
+        if (targetUrl) { try { if (new URL(targetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_target_url" }, 400); } }
+        if (contentType === "html" && (html.length < 20 || html.length > 60000)) return json({ error: "invalid_html", message: "أدخل كود HTML صالحاً بين 20 و60000 حرف." }, 400);
+        if (contentType === "text" && textContent.length < 2) return json({ error: "invalid_text" }, 400);
+        if (duration && (!Number.isInteger(duration) || duration < 1 || duration > 365)) return json({ error: "invalid_duration" }, 400);
+        const start = body?.starts_at ? new Date(body.starts_at) : new Date();
+        const end = body?.ends_at ? new Date(body.ends_at) : duration ? new Date(start.getTime() + duration * 86400000) : null;
+        if (!Number.isFinite(start.getTime()) || (end && (!Number.isFinite(end.getTime()) || end <= start))) return json({ error: "invalid_schedule" }, 400);
         try {
-          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled) VALUES (?,?,?, ?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,enabled).run();
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled})).run();
+          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled,starts_at,ends_at,content_type,placement,text_content,image_url,target_url,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled,starts_at=excluded.starts_at,ends_at=excluded.ends_at,content_type=excluded.content_type,placement=excluded.placement,text_content=excluded.text_content,image_url=excluded.image_url,target_url=excluded.target_url,updated_by=excluded.updated_by").bind(id,title,textContent||"إعلان أنشأه المالك",contentType==="html"?html:null,enabled,start.toISOString(),end?.toISOString()||null,contentType,placement,textContent||null,assetUrl||null,targetUrl||null,uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled,content_type:contentType,placement})).run();
           return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);
-        } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
+        } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0013." }, 500); }
       }
       const managedAdPrefix = "/api/owner/ads/manage/";
       const managedAdId = url.pathname.startsWith(managedAdPrefix) ? url.pathname.slice(managedAdPrefix.length) : "";
@@ -2114,19 +2155,55 @@ export default {
         }catch{return json({error:"file_unavailable"},503);}
       }
 
-      const adReview = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/review$/i);
+      const adReview = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/review$/i);
       if (adReview && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         const status = body?.status;
+        const amount = Number(body?.amount_minor);
+        const duration = Number(body?.duration_days);
+        const placement = cleanText(body?.placement || "home_banner", 40);
         if (!["approved", "rejected"].includes(status)) return json({ error: "invalid_status" }, 400);
+        if (status === "approved" && (!Number.isSafeInteger(amount) || amount < 1 || !Number.isInteger(duration) || duration < 1 || duration > 365 || !["home_banner","home_slider","video","gif","ticker","featured"].includes(placement))) return json({ error: "invalid_quote", message: "حدد سعراً ومدة من يوم إلى 365 يوماً ومكان عرض صحيحاً." }, 400);
         try {
-          const result = await env.DB.prepare("UPDATE ad_inquiries SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(status, uid, adReview[1]).run();
+          const result = status === "approved"
+            ? await env.DB.prepare("UPDATE ad_inquiries SET status='approved',quoted_amount_minor=?,currency='SYP',duration_days=?,placement=?,payment_status='awaiting_payment',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(amount,duration,placement,uid,adReview[1]).run()
+            : await env.DB.prepare("UPDATE ad_inquiries SET status='rejected',payment_status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(uid,adReview[1]).run();
           if (!result.meta?.changes) return json({ error: "not_pending" }, 409);
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "ad_inquiry_approved" : "ad_inquiry_rejected", "ad_inquiry", adReview[1], "{}").run();
-          return json({ ok: true, message: status === "approved" ? "تم قبول طلب الإعلان مبدئياً." : "تم رفض طلب الإعلان." });
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "ad_inquiry_quoted" : "ad_inquiry_rejected", "ad_inquiry", adReview[1], JSON.stringify({ amount_minor: status === "approved" ? amount : null, duration_days: status === "approved" ? duration : null, placement })).run();
+          return json({ ok: true, message: status === "approved" ? "تم قبول الطلب مبدئياً وإرسال السعر والمدة؛ النشر ينتظر تأكيد الدفع." : "تم رفض طلب الإعلان." });
         } catch { return json({ error: "ad_review_failed" }, 500); }
       }
-
+      const adPaymentReview = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/payment$/i);
+      if (adPaymentReview && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        if (!["verified","rejected"].includes(body?.status)) return json({ error: "invalid_status" }, 400);
+        const note = cleanText(body?.note, 300);
+        try {
+          const result = await env.DB.prepare("UPDATE ad_inquiries SET payment_status=?,payment_review_note=? WHERE id=? AND status='approved' AND payment_status='pending_verification' AND payment_reference IS NOT NULL").bind(body.status,note,adPaymentReview[1]).run();
+          if (!result.meta?.changes) return json({ error: "payment_not_pending" }, 409);
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"ad_payment_"+body.status,"ad_inquiry",adPaymentReview[1],JSON.stringify({ note })).run();
+          return json({ ok: true, message: body.status === "verified" ? "تم تأكيد الدفع، ويمكن الآن نشر الإعلان." : "تم رفض إثبات الدفع." });
+        } catch { return json({ error: "payment_review_failed" }, 500); }
+      }
+      const adPublish = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/publish$/i);
+      if (adPublish && request.method === "POST") {
+        try {
+          const inquiry = await env.DB.prepare("SELECT * FROM ad_inquiries WHERE id=? LIMIT 1").bind(adPublish[1]).first();
+          if (!inquiry) return json({ error: "not_found" }, 404);
+          if (inquiry.status !== "approved" || inquiry.payment_status !== "verified") return json({ error: "approval_and_payment_required", message: "لا يمكن النشر قبل موافقة الإعلان وتأكيد الدفع." }, 409);
+          const id = inquiry.published_ad_id || crypto.randomUUID();
+          const start = new Date();
+          const end = new Date(start.getTime() + Number(inquiry.duration_days || 0) * 86400000);
+          if (!Number.isFinite(end.getTime()) || Number(inquiry.duration_days) < 1) return json({ error: "invalid_campaign_duration" }, 409);
+          const contentType = inquiry.ad_type === "video" ? "video" : inquiry.ad_type === "banner_code" ? "html" : inquiry.file_type === "image/gif" ? "gif" : "image";
+          await env.DB.batch([
+            env.DB.prepare("INSERT INTO ads (id,title,description,target_url,starts_at,ends_at,enabled,content_type,placement,text_content,html_code,asset_key,file_type,advertiser_inquiry_id,updated_by) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=1,starts_at=excluded.starts_at,ends_at=excluded.ends_at,updated_by=excluded.updated_by").bind(id,inquiry.title,inquiry.description,inquiry.target_url,start.toISOString(),end.toISOString(),contentType,inquiry.placement,inquiry.description,inquiry.html_code,inquiry.file_key,inquiry.file_type,inquiry.id,uid),
+            env.DB.prepare("UPDATE ad_inquiries SET published_ad_id=? WHERE id=?").bind(id,inquiry.id),
+            env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"ad_campaign_published","ad",id,JSON.stringify({ inquiry_id: inquiry.id, duration_days: inquiry.duration_days, placement: inquiry.placement }))
+          ]);
+          return json({ ok: true, id, message: "تم نشر الإعلان حتى " + end.toISOString() });
+        } catch { return json({ error: "ad_publish_failed", message: "تعذر نشر الإعلان." }, 500); }
+      }
       if (url.pathname === "/api/owner/users" && request.method === "GET") {
         try {
           const { results } = await env.DB.prepare("SELECT u.uid,u.display_name,u.role,u.status,u.created_at,a.email FROM users u LEFT JOIN auth_accounts a ON a.uid=u.uid ORDER BY u.created_at DESC LIMIT 200").all();
