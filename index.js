@@ -2124,8 +2124,10 @@ export default {
         if (contentType === "html" && (html.length < 20 || html.length > 60000)) return json({ error: "invalid_html", message: "أدخل كود HTML صالحاً بين 20 و60000 حرف." }, 400);
         if (contentType === "text" && textContent.length < 2) return json({ error: "invalid_text" }, 400);
         if (duration && (!Number.isInteger(duration) || duration < 1 || duration > 365)) return json({ error: "invalid_duration" }, 400);
-        const start = body?.starts_at ? new Date(body.starts_at) : new Date();
-        const end = body?.ends_at ? new Date(body.ends_at) : duration ? new Date(start.getTime() + duration * 86400000) : null;
+        let existingSchedule = null;
+        if (body?.id) { try { existingSchedule = await env.DB.prepare("SELECT starts_at,ends_at FROM ads WHERE id=?").bind(id).first(); } catch {} }
+        const start = body?.starts_at ? new Date(body.starts_at) : existingSchedule?.starts_at ? new Date(existingSchedule.starts_at) : new Date();
+        const end = body?.ends_at ? new Date(body.ends_at) : duration ? new Date(start.getTime() + duration * 86400000) : existingSchedule?.ends_at ? new Date(existingSchedule.ends_at) : null;
         if (!Number.isFinite(start.getTime()) || (end && (!Number.isFinite(end.getTime()) || end <= start))) return json({ error: "invalid_schedule" }, 400);
         try {
           await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled,starts_at,ends_at,content_type,placement,text_content,image_url,target_url,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled,starts_at=excluded.starts_at,ends_at=excluded.ends_at,content_type=excluded.content_type,placement=excluded.placement,text_content=excluded.text_content,image_url=excluded.image_url,target_url=excluded.target_url,updated_by=excluded.updated_by").bind(id,title,textContent||"إعلان أنشأه المالك",contentType==="html"?html:null,enabled,start.toISOString(),end?.toISOString()||null,contentType,placement,textContent||null,assetUrl||null,targetUrl||null,uid).run();
