@@ -1410,35 +1410,70 @@ private fun StoreRoot(
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("طلبات المعلنين بانتظار مراجعة الإدارة.", color = Ink)
+                                Text("مراجعة طلبات المعلنين وتسعيرها والتحقق من الدفع ثم النشر.", color = Ink)
                                 ownerAdRequestError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
-                                if (ownerAdRequests.isEmpty()) Text("لا توجد طلبات إعلانية معلّقة.", color = Ink.copy(alpha = .65f))
+                                if (ownerAdRequests.isEmpty()) Text("لا توجد طلبات إعلانية حالياً.", color = Ink.copy(alpha = .65f))
                                 ownerAdRequests.forEach { request ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(request.title, color = Emerald, fontWeight = FontWeight.Bold)
                                             Text("المعلن: ${request.advertiser} • التواصل: ${request.contact}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
-                                            Text("النوع: ${request.adType}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            Text("النوع: ${request.adType} • الحالة: ${request.status}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                             if (request.description.isNotBlank()) Text(request.description, color = Ink)
                                             if (request.targetUrl.isNotBlank()) Text(request.targetUrl, color = Emerald, fontSize = 12.sp)
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Button(onClick = {
-                                                    scope.launch {
+                                            if (request.status == "pending") {
+                                                OutlinedTextField(value = adQuoteAmounts[request.id] ?: "", onValueChange = { adQuoteAmounts = adQuoteAmounts + (request.id to it.filter(Char::isDigit).take(12)) }, label = { Text("السعر بالليرة السورية") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                                OutlinedTextField(value = adQuoteDurations[request.id] ?: "", onValueChange = { adQuoteDurations = adQuoteDurations + (request.id to it.filter(Char::isDigit).take(3)) }, label = { Text("مدة الإعلان بالأيام") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                                OutlinedTextField(value = adQuotePlacements[request.id] ?: "home_banner", onValueChange = { adQuotePlacements = adQuotePlacements + (request.id to it.take(40)) }, label = { Text("موضع العرض: home_banner / home_slider / video / gif / ticker / featured") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Button(onClick = {
+                                                        scope.launch {
+                                                            sectionBusy = true
+                                                            ownerAdRequestError = onReviewOwnerAdQuote(request.id, adQuoteAmounts[request.id].orEmpty(), adQuoteDurations[request.id].orEmpty(), adQuotePlacements[request.id] ?: "home_banner")
+                                                            if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                            sectionBusy = false
+                                                        }
+                                                    }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("تحديد السعر والموافقة") }
+                                                    OutlinedButton(onClick = {
+                                                        scope.launch {
+                                                            sectionBusy = true
+                                                            ownerAdRequestError = onReviewOwnerAdRequest(request.id, false)
+                                                            if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                            sectionBusy = false
+                                                        }
+                                                    }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض") }
+                                                }
+                                            } else {
+                                                Text("السعر: ${request.quotedAmount} ${request.currency} • المدة: ${request.durationDays} يوم • الموضع: ${request.placement}", color = Emerald)
+                                                Text("حالة الدفع: ${request.paymentStatus}", color = Ink.copy(alpha = .7f))
+                                                if (request.paymentReference.isNotBlank()) Text("كود شام كاش: ${request.paymentReference}", color = Ink)
+                                                if (request.status == "approved" && request.paymentStatus == "pending_verification") {
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        Button(onClick = { scope.launch {
+                                                            sectionBusy = true
+                                                            ownerAdRequestError = onReviewOwnerAdPayment(request.id, true)
+                                                            if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                            sectionBusy = false
+                                                        } }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("تأكيد الدفع") }
+                                                        OutlinedButton(onClick = { scope.launch {
+                                                            sectionBusy = true
+                                                            ownerAdRequestError = onReviewOwnerAdPayment(request.id, false)
+                                                            if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                            sectionBusy = false
+                                                        } }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض الإثبات") }
+                                                    }
+                                                }
+                                                if (request.status == "approved" && request.paymentStatus == "verified" && request.publishedAdId.isBlank()) {
+                                                    Button(onClick = { scope.launch {
                                                         sectionBusy = true
-                                                        ownerAdRequestError = onReviewOwnerAdRequest(request.id, true)
+                                                        ownerAdRequestError = onPublishOwnerAd(request.id)
                                                         if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
                                                         sectionBusy = false
-                                                    }
-                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("قبول الطلب") }
-                                                OutlinedButton(onClick = {
-                                                    scope.launch {
-                                                        sectionBusy = true
-                                                        ownerAdRequestError = onReviewOwnerAdRequest(request.id, false)
-                                                        if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
-                                                        sectionBusy = false
-                                                    }
-                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض") }
+                                                    } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("نشر الإعلان الآن") }
+                                                } else if (request.publishedAdId.isNotBlank()) {
+                                                    Text("تم إنشاء الإعلان المنشور: ${request.publishedAdId}", color = Emerald)
+                                                }
                                             }
                                         }
                                     }
