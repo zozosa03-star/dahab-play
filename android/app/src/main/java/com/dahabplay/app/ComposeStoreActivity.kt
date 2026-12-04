@@ -100,7 +100,7 @@ class ComposeStoreActivity : ComponentActivity() {
                     onUploadDeveloperPackage = { uri, name, description, category, version, packageName, updateId -> uploadDeveloperPackage(uri, name, description, category, version, packageName, updateId) },
                     onReplyOwnerMessage = { id, reply -> replyOwnerMessage(id, reply) },
                     onReviewOwnerApp = { id, approve -> reviewOwnerApp(id, approve) },
-                    onSaveOwnerAd = { id, title, html, enabled -> saveOwnerAd(id, title, html, enabled) },
+                    onSaveOwnerAd = { id, title, type, content, asset, target, placement, days, enabled -> saveOwnerAd(id, title, type, content, asset, target, placement, days, enabled) },
                     onDeleteOwnerAd = { id -> deleteOwnerAd(id) },
                     onAuthenticate = { email, password, displayName, create, developer -> authenticate(email, password, displayName, create, developer) },
                     onLogout = { logout() },
@@ -496,13 +496,14 @@ class ComposeStoreActivity : ComponentActivity() {
         buildList {
             for (i in 0 until array.length()) {
                 val ad = array.optJSONObject(i) ?: continue
-                add(ManagedAd(ad.optString("id"), ad.optString("title"), ad.optString("html_code"), ad.optInt("enabled") == 1))
+                add(ManagedAd(ad.optString("id"), ad.optString("title"), ad.optString("html_code"), ad.optInt("enabled") == 1, ad.optString("content_type","html"), ad.optString("placement","home_banner"), ad.optString("text_content"), ad.optString("image_url"), ad.optString("target_url")))
             }
         }
     } catch (_: Exception) { emptyList() }
 
-    private suspend fun saveOwnerAd(id: String, title: String, html: String, enabled: Boolean): String? = try {
-        val payload = JSONObject().put("title", title).put("html_code", html).put("enabled", enabled)
+    private suspend fun saveOwnerAd(id: String, title: String, type: String, content: String, asset: String, target: String, placement: String, days: String, enabled: Boolean): String? = try {
+        val payload = JSONObject().put("title", title).put("content_type", type).put("text_content", content).put("asset_url", asset).put("target_url", target).put("placement", placement).put("duration_days", days.toIntOrNull() ?: 0).put("enabled", enabled)
+        if (type == "html") payload.put("html_code", content)
         if (id.isNotBlank()) payload.put("id", id)
         apiRequest("api/owner/ads/manage", "POST", payload)
         null
@@ -653,7 +654,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
 }
 
 private data class AdCard(val title: String, val htmlCode: String)
-private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean)
+private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean, val contentType: String, val placement: String, val textContent: String, val assetUrl: String, val targetUrl: String)
 private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
 private data class OwnerPendingUpdate(val id: String, val appId: String, val appName: String, val version: String, val currentVersion: String)
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
@@ -722,7 +723,7 @@ private fun StoreRoot(
     onUploadDeveloperPackage: suspend (Uri, String, String, String, String, String, String) -> String?,
     onReplyOwnerMessage: suspend (String, String) -> String?,
     onReviewOwnerApp: suspend (String, Boolean) -> String?,
-    onSaveOwnerAd: suspend (String, String, String, Boolean) -> String?,
+    onSaveOwnerAd: suspend (String, String, String, String, String, String, String, String, Boolean) -> String?,
     onDeleteOwnerAd: suspend (String) -> String?,
     onAuthenticate: suspend (String, String, String, Boolean, Boolean) -> String?,
     onLogout: suspend () -> String?,
@@ -803,6 +804,11 @@ private fun StoreRoot(
     var editingAdId by remember { mutableStateOf("") }
     var editingAdTitle by remember { mutableStateOf("") }
     var editingAdHtml by remember { mutableStateOf("") }
+    var editingAdType by remember { mutableStateOf("html") }
+    var editingAdAsset by remember { mutableStateOf("") }
+    var editingAdTarget by remember { mutableStateOf("") }
+    var editingAdPlacement by remember { mutableStateOf("home_banner") }
+    var editingAdDays by remember { mutableStateOf("7") }
     var editingAdEnabled by remember { mutableStateOf(true) }
     var adActionError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -1584,26 +1590,31 @@ private fun StoreRoot(
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("إضافة إعلان أو تعديل إعلان موجود. المحتوى يُحفظ في الخادم ويظهر وفق إعدادات النشر.", color = Ink)
+                                Text("إعلانات المالك الذاتية مجانية ولا تحتاج دفع شام كاش.", color = Emerald, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(value = editingAdTitle, onValueChange = { editingAdTitle = it }, label = { Text("عنوان الإعلان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("كود HTML للإعلان") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
+                                OutlinedTextField(value = editingAdType, onValueChange = { editingAdType = it }, label = { Text("النوع: html / text / image / gif / video") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("النص أو كود HTML") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                                OutlinedTextField(value = editingAdAsset, onValueChange = { editingAdAsset = it }, label = { Text("رابط الصورة أو GIF أو الفيديو (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = editingAdTarget, onValueChange = { editingAdTarget = it }, label = { Text("رابط الوجهة عند الضغط (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = editingAdPlacement, onValueChange = { editingAdPlacement = it }, label = { Text("الموضع: home_banner / home_slider / video / gif / ticker / featured") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = editingAdDays, onValueChange = { editingAdDays = it.filter(Char::isDigit).take(3) }, label = { Text("مدة العرض بالأيام (1–365)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(checked = editingAdEnabled, onCheckedChange = { editingAdEnabled = it })
-                                    Text("نشر الإعلان", color = Ink)
+                                    Text("نشر الإعلان بعد الحفظ", color = Ink)
                                 }
                                 adActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 Button(onClick = {
                                     scope.launch {
                                         sectionBusy = true
-                                        adActionError = if (editingAdTitle.trim().length < 2 || editingAdHtml.trim().length < 20) "أدخل عنواناً وكود HTML صالحاً." else onSaveOwnerAd(editingAdId, editingAdTitle.trim(), editingAdHtml, editingAdEnabled)
+                                        adActionError = if (editingAdTitle.trim().length < 2) "أدخل عنواناً صالحاً." else onSaveOwnerAd(editingAdId, editingAdTitle.trim(), editingAdType.trim(), editingAdHtml, editingAdAsset.trim(), editingAdTarget.trim(), editingAdPlacement.trim(), editingAdDays, editingAdEnabled)
                                         if (adActionError == null) {
                                             managedAds = loadOwnerAds()
-                                            editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true
+                                            editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdAsset = ""; editingAdTarget = ""; editingAdEnabled = true; editingAdType = "html"; editingAdPlacement = "home_banner"; editingAdDays = "7"
                                         }
                                         sectionBusy = false
                                     }
                                 }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (editingAdId.isBlank()) "حفظ الإعلان" else "حفظ التعديلات") }
-                                OutlinedButton(onClick = { editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }, modifier = Modifier.fillMaxWidth()) { Text("إعلان جديد") }
+                                OutlinedButton(onClick = { editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdAsset = ""; editingAdTarget = ""; editingAdEnabled = true; editingAdType = "html"; editingAdPlacement = "home_banner"; editingAdDays = "7"; adActionError = null }, modifier = Modifier.fillMaxWidth()) { Text("إعلان جديد") }
                                 HorizontalDivider()
                                 Text("الإعلانات المحفوظة", color = Emerald, fontWeight = FontWeight.Bold)
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
@@ -1612,9 +1623,9 @@ private fun StoreRoot(
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
-                                            Text(if (ad.enabled) "منشور" else "مسودة", color = if (ad.enabled) Emerald else Ink.copy(alpha = .6f))
+                                            Text("النوع: ${ad.contentType} • الموضع: ${ad.placement} • " + if (ad.enabled) "منشور" else "مسودة", color = Ink.copy(alpha = .7f))
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                OutlinedButton(onClick = { editingAdId = ad.id; editingAdTitle = ad.title; editingAdHtml = ad.htmlCode; editingAdEnabled = ad.enabled; adActionError = null }, modifier = Modifier.weight(1f)) { Text("تعديل") }
+                                                OutlinedButton(onClick = { editingAdId = ad.id; editingAdTitle = ad.title; editingAdHtml = if (ad.contentType == "html") ad.htmlCode else ad.textContent; editingAdType = ad.contentType; editingAdAsset = ad.assetUrl; editingAdTarget = ad.targetUrl; editingAdPlacement = ad.placement; editingAdEnabled = ad.enabled; adActionError = null }, modifier = Modifier.weight(1f)) { Text("تعديل") }
                                                 TextButton(onClick = {
                                                     scope.launch {
                                                         sectionBusy = true
