@@ -57,6 +57,11 @@
 </dialog>
 
 <section id="home-panel" class="view-panel home-panel"><section class="banner-slot banner-slot-large" id="banner-top" aria-label="مساحة الإعلان الرئيسية"><div id="main-ad-content" class="main-ad-content"><span>مساحة الإعلان الرئيسية</span></div><button id="advertise-open" type="button">اطلب إعلانك</button></section>
+<section id="ad-ticker" class="live-ad-ticker" aria-label="شريط الإعلانات النصية" hidden></section>
+<section id="ad-slider" class="live-ad-slider" aria-label="سلايدر الإعلانات" hidden></section>
+<section id="ad-video" class="live-ad-video" aria-label="مساحة إعلان الفيديو" hidden></section>
+<section id="ad-gif" class="live-ad-gif" aria-label="مساحة إعلان GIF" hidden></section>
+<section id="ad-featured" class="live-ad-featured" aria-label="إعلانات التطبيقات المميزة" hidden></section>
 <section class="download-shortcuts" aria-label="تطبيقات المحافظ">
   <button class="download-shortcut" type="button" data-wallet-app="sham" aria-label="تفاصيل شام كاش">
     <span class="wallet-icon wallet-icon-sham" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="8" y="15" width="48" height="36" rx="9" fill="#e7b84f"/><path d="M8 24h48" stroke="#5c3d08" stroke-width="4"/><path d="M40 32h16v12H40a6 6 0 0 1 0-12Z" fill="#fff1c4"/><circle cx="44" cy="38" r="2.5" fill="#6c4a0b"/><path d="M17 11h26" stroke="#fff0bd" stroke-width="4" stroke-linecap="round"/></svg></span>
@@ -192,6 +197,7 @@
   <form id="chat-form" class="chat-form"><input id="chat-input" maxlength="1000" placeholder="اكتب سؤالك..." autocomplete="off" aria-label="رسالتك"><button type="submit">إرسال</button></form>
 </section>
 <button id="bot-open" class="bot-open" type="button" aria-controls="assistant" aria-expanded="false">✦ اسأل دهب</button>
+<aside id="ad-bottom" class="live-ad-bottom" aria-label="بنر إعلاني سفلي ثابت" hidden></aside>
 <footer><strong>دهب بلاي © <span id="year"></span> — جميع الحقوق محفوظة</strong><br><span>المطوّر ومالك المشروع: raaddeeb · GitHub: zozosa03-star</span><br><a href="/terms.html">الشروط</a> · <a href="/privacy.html">الخصوصية</a> · <a href="/rights.html">الملكية الفكرية</a> · <a href="/licenses.html">التراخيص</a> · <a href="/contact.html">مراسلة الإدارة</a> · <a data-owner-only hidden href="/admin.html">لوحة الإدارة</a></footer>
 <script>
   let installPrompt = null;
