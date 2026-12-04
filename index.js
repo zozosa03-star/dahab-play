@@ -2101,7 +2101,7 @@ export default {
 
       if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT id,title,description,html_code,enabled,created_at,starts_at,ends_at,content_type,placement,text_content,image_url,target_url FROM ads ORDER BY created_at DESC LIMIT 100").all();
+          const { results } = await env.DB.prepare("SELECT id,title,description,html_code,enabled,created_at,starts_at,ends_at,content_type,placement,text_content,image_url,target_url,CASE WHEN starts_at IS NOT NULL AND ends_at IS NOT NULL THEN MAX(1,CAST(julianday(ends_at)-julianday(starts_at)+0.5 AS INTEGER)) ELSE 7 END AS duration_days FROM ads ORDER BY created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
         } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0013." }, 500); }
       }
