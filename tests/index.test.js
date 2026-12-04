@@ -233,6 +233,48 @@ test("reward points are recorded only after the complete APK body is consumed an
   assert.equal(rewardBatches, 1);
 });
 
+test("owner-selected app points are credited only after a complete APK download", async () => {
+  const appId = "33333333-3333-4333-8333-333333333333";
+  const token = "app-point-test-session";
+  let claim = null;
+  let ledgerInsert = false;
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          first: async () => {
+            if (sql.includes("SELECT id,name,object_key FROM apps")) return { id: appId, name: "Point App", object_key: "apps/point.apk" };
+            if (sql.includes("FROM auth_sessions s JOIN users u")) return { uid: "user-1", display_name: "Test", role: "user", status: "active" };
+            if (sql.includes("SELECT points FROM app_point_rewards")) return { points: 7 };
+            if (sql.includes("FROM app_point_claims WHERE app_id=? AND uid=?")) return claim;
+            return null;
+          },
+          run: async () => {
+            if (sql.includes("INSERT INTO app_point_claims")) claim = { id: values[0], status: "pending" };
+            return { meta: { changes: 1 } };
+          }
+        };
+      } };
+    },
+    batch: async statements => {
+      claim.status = "completed";
+      ledgerInsert = true;
+      return [];
+    }
+  };
+  const APP_FILES = { get: async () => ({ body: new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array([0x50,0x4b,0x03,0x04])); controller.close(); }
+  }) }) };
+  const response = await worker.fetch(request("/api/apps/" + appId + "/download", {
+    headers: { cookie: "dahab_session=" + token }
+  }), { DB, APP_FILES });
+  assert.equal(response.status, 200);
+  assert.equal(ledgerInsert, false, "points must not be credited before the body is consumed");
+  await response.arrayBuffer();
+  assert.equal(claim.status, "completed");
+  assert.equal(ledgerInsert, true);
+});
+
 test("owner can list apps awaiting review", async () => {
   const DB = {
     prepare(sql) {
