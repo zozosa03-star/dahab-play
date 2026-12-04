@@ -2126,7 +2126,10 @@ export default {
         if (!Number.isInteger(duration) || duration < 1 || duration > 365) return json({ error: "invalid_duration" }, 400);
         let existingSchedule = null;
         if (body?.id) { try { existingSchedule = await env.DB.prepare("SELECT starts_at,ends_at FROM ads WHERE id=?").bind(id).first(); } catch {} }
-        const start = body?.starts_at ? new Date(body.starts_at) : existingSchedule?.starts_at ? new Date(existingSchedule.starts_at) : new Date();
+        const now = new Date();
+        const previousEnd = existingSchedule?.ends_at ? new Date(existingSchedule.ends_at) : null;
+        const restartExpired = enabled === 1 && previousEnd && previousEnd <= now;
+        const start = body?.starts_at ? new Date(body.starts_at) : restartExpired ? now : existingSchedule?.starts_at ? new Date(existingSchedule.starts_at) : now;
         const end = body?.ends_at ? new Date(body.ends_at) : duration ? new Date(start.getTime() + duration * 86400000) : existingSchedule?.ends_at ? new Date(existingSchedule.ends_at) : null;
         if (!Number.isFinite(start.getTime()) || (end && (!Number.isFinite(end.getTime()) || end <= start))) return json({ error: "invalid_schedule" }, 400);
         const sqlDate = value => value.toISOString().slice(0,19).replace("T"," ");
