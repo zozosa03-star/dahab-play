@@ -2204,6 +2204,10 @@ export default {
           const inquiry = await env.DB.prepare("SELECT id,status,payment_status,published_ad_id FROM ad_inquiries WHERE id=? LIMIT 1").bind(adCampaignStatus[1]).first();
           if (!inquiry?.published_ad_id) return json({ error: "campaign_not_published" }, 409);
           if (body.enabled && (inquiry.status !== "approved" || inquiry.payment_status !== "verified")) return json({ error: "approval_and_payment_required" }, 409);
+          if (body.enabled) {
+            const schedule = await env.DB.prepare("SELECT ends_at IS NOT NULL AND ends_at<=CURRENT_TIMESTAMP AS expired FROM ads WHERE id=?").bind(inquiry.published_ad_id).first();
+            if (schedule?.expired) return json({ error: "campaign_expired", message: "انتهت مدة الإعلان؛ أنشئ حملة جديدة بمدة جديدة." }, 409);
+          }
           const result = await env.DB.prepare("UPDATE ads SET enabled=?,updated_by=? WHERE id=? AND advertiser_inquiry_id=?").bind(body.enabled ? 1 : 0,uid,inquiry.published_ad_id,inquiry.id).run();
           if (!result.meta?.changes) return json({ error: "campaign_not_found" }, 404);
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,body.enabled ? "ad_campaign_resumed" : "ad_campaign_paused","ad",inquiry.published_ad_id,JSON.stringify({ inquiry_id: inquiry.id })).run();
