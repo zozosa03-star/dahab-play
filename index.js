@@ -2173,7 +2173,7 @@ export default {
         const duration = Number(body?.duration_days);
         const placement = cleanText(body?.placement || "home_banner", 40);
         if (!["approved", "rejected"].includes(status)) return json({ error: "invalid_status" }, 400);
-        if (status === "approved" && (!Number.isSafeInteger(amount) || amount < 1 || !Number.isInteger(duration) || duration < 1 || duration > 365 || !["home_banner","home_slider","video","gif","ticker","featured"].includes(placement))) return json({ error: "invalid_quote", message: "حدد سعراً ومدة من يوم إلى 365 يوماً ومكان عرض صحيحاً." }, 400);
+        if (status === "approved" && (!Number.isSafeInteger(amount) || amount < 1 || !Number.isInteger(duration) || duration < 1 || duration > 365 || !["home_banner","home_slider","video","gif","ticker","featured","bottom_banner"].includes(placement))) return json({ error: "invalid_quote", message: "حدد سعراً ومدة من يوم إلى 365 يوماً ومكان عرض صحيحاً." }, 400);
         try {
           const result = status === "approved"
             ? await env.DB.prepare("UPDATE ad_inquiries SET status='approved',quoted_amount_minor=?,currency='SYP',duration_days=?,placement=?,payment_status='awaiting_payment',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(amount,duration,placement,uid,adReview[1]).run()
