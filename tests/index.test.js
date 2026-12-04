@@ -357,6 +357,22 @@ test("owner cannot publish an advertiser campaign before payment verification", 
   assert.equal(body.error, "approval_and_payment_required");
 });
 
+test("advertisers can check campaign quote and payment status without exposing contact details", async () => {
+  const DB = {
+    prepare(sql) {
+      return { bind() {
+        return { first: async () => ({ id: "44444444-4444-4444-8444-444444444444", title: "Campaign", status: "approved", quoted_amount_minor: 125000, currency: "SYP", duration_days: 10, placement: "home_banner", payment_status: "awaiting_payment", contact: "private-contact" }) };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/advertising/inquiries/44444444-4444-4444-8444-444444444444"), { DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.inquiry.quoted_amount_minor, 125000);
+  assert.equal(body.inquiry.payment_status, "awaiting_payment");
+  assert.equal("contact" in body.inquiry, false);
+});
+
 test("owner can list apps awaiting review", async () => {
   const DB = {
     prepare(sql) {
