@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
@@ -1688,6 +1689,30 @@ private fun StoreRoot(
                     Text(if (selected == "رئيسية") "اكتشف عالم دهب بلاي" else selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("تطبيقات وألعاب ومحتوى في مكان واحد", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
                 }
+                if (selected == "رئيسية" && ads.any { it.placement == "home_slider" }) {
+                    item {
+                        val sliderAds = ads.filter { it.placement == "home_slider" }
+                        var activeSlide by remember(sliderAds.size) { mutableStateOf(0) }
+                        LaunchedEffect(sliderAds.size) {
+                            while (sliderAds.size > 1) {
+                                delay(3000)
+                                activeSlide = (activeSlide + 1) % sliderAds.size
+                            }
+                        }
+                        val slide = sliderAds.getOrNull(activeSlide)
+                        if (slide != null) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().clickable {
+                                if (slide.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(slide.targetUrl))) }
+                            }) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(slide.title, color = Emerald, fontWeight = FontWeight.Bold)
+                                    if (slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(190.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    if (slide.textContent.isNotBlank()) Text(slide.textContent, color = Ink)
+                                }
+                            }
+                        }
+                    }
+                }
                 if (selected == "رئيسية" && ads.any { it.placement == "ticker" }) {
                     item {
                         val tickerText = ads.filter { it.placement == "ticker" }.joinToString("   ✦   ") { it.textContent.ifBlank { it.title } }
@@ -1753,7 +1778,7 @@ private fun StoreRoot(
                         when {
                             loadingAds -> CircularProgressIndicator(color = Gold, modifier = Modifier.size(26.dp))
                             ads.isEmpty() -> Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
-                            else -> ads.filter { it.placement in listOf("home_banner", "home_slider", "video", "gif", "featured") }.forEach { ad ->
+                            else -> ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured") }.forEach { ad ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
                                     if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
                                 }) {
