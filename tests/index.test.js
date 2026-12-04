@@ -280,12 +280,15 @@ test("registration creates a regular user and issues an HttpOnly session cookie"
   assert.match(response.headers.get("set-cookie"), /SameSite=Lax/);
   const body = await response.json();
   assert.equal(body.user.role, "user");
+  const userInsert = calls.find(call => /INSERT INTO users \(uid,display_name,role,status\)/.test(call.sql));
+  assert.ok(userInsert, "registration must insert a user row");
+  assert.equal(userInsert.values[2], "user", "client-supplied role/account_type must never grant developer access");
   assert.ok(calls.some(call => /INSERT INTO auth_accounts/.test(call.sql)));
   assert.ok(calls.some(call => /INSERT INTO auth_sessions/.test(call.sql)));
 });
 
 
-test("developer applications require a signed-in user and owner-only review", async () => {
+test("developer application endpoints reject unauthenticated requests", async () => {
   const status = await worker.fetch(request("/api/developer/request-status"), { DB: {} });
   assert.equal(status.status, 401);
 
