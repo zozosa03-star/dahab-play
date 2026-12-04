@@ -41,6 +41,6 @@ workflows:
       - name: Build native Android debug APK
         script: |
           set -e
-          "$HOME/.gradle/codemagic/gradle-9.6.0/bin/gradle"             -p "$CM_BUILD_DIR/android"             --no-daemon             :app:assembleDebug
+          "$HOME/.gradle/codemagic/gradle-9.6.0/bin/gradle" -p "$CM_BUILD_DIR/android" --no-daemon :app:assembleDebug
     artifacts:
       - android/app/build/outputs/apk/debug/app-debug.apk
