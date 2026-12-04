@@ -35,6 +35,14 @@
     <button id="advertise-submit" type="submit">إرسال الطلب للمراجعة</button>
     <button id="advertise-cancel" type="button">إغلاق</button>
   </form>
+  <section id="advertise-payment-panel" hidden aria-live="polite">
+    <h3>متابعة طلب الإعلان والدفع</h3>
+    <p id="advertise-payment-status" class="note">تم استلام طلبك. انتظر تحديد السعر والمدة من الإدارة.</p>
+    <label>رقم طلب الإعلان <input id="advertise-inquiry-id" readonly></label>
+    <label>كود عملية شام كاش <input id="advertise-payment-reference" maxlength="120" minlength="4" placeholder="أدخل كود العملية بعد ظهور السعر"></label>
+    <button id="advertise-payment-submit" type="button">إرسال كود الدفع</button>
+    <button id="advertise-status-refresh" type="button">تحديث حالة الطلب</button>
+  </section>
 </dialog>
 <main>
 <dialog id="welcome-announcement" class="welcome-announcement" aria-labelledby="welcome-announcement-title">
