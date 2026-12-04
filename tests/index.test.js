@@ -373,6 +373,26 @@ test("owner cannot publish an advertiser campaign before payment verification", 
   assert.equal(body.error, "approval_and_payment_required");
 });
 
+test("owner cannot resume an expired advertiser campaign", async () => {
+  const DB = {
+    prepare(sql) {
+      return { bind() {
+        return { first: async () => {
+          if (/FROM ad_inquiries/.test(sql)) return { id: "55555555-5555-4555-8555-555555555555", status: "approved", payment_status: "verified", published_ad_id: "66666666-6666-4666-8666-666666666666" };
+          if (/SELECT ends_at/.test(sql)) return { expired: 1 };
+          return null;
+        }, run: async () => ({ meta: { changes: 1 } }) };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/55555555-5555-4555-8555-555555555555/status", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ enabled: true })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "campaign_expired");
+});
+
 test("advertisers can check campaign quote and payment status without exposing contact details", async () => {
   let selectedSql = "";
   const DB = {
