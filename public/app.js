@@ -1391,7 +1391,7 @@ advertiseForm?.addEventListener("submit", async event => {
     try{
       const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});
       if(!response.ok)return;
-      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads[0]:null;
+      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads.find(item=>!/^\s*<!--\s*dahab-slot:/.test(String(item.html_code||""))):null;
       if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
       const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
       const fragment=document.createDocumentFragment();
@@ -1517,4 +1517,39 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   close.addEventListener("click",()=>dialog.close());
   dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",show,{once:true});else show();
+})();
+
+
+// Render owner-managed ads into their selected storefront placements.
+// The placement marker is stored in html_code; no production schema migration is needed.
+(function initCloudAdPlacements(){
+  const slots={ticker:document.querySelector("#ad-ticker"),carousel:document.querySelector("#ad-carousel"),video:document.querySelector("#ad-video-slot"),gif:document.querySelector("#ad-gif-slot"),sticky:document.querySelector("#ad-sticky-slot")};
+  if(!Object.values(slots).some(Boolean))return;
+  const marker=/^\s*<!--\s*dahab-slot:(ticker|carousel|video|gif|sticky)\s*-->\s*/i;
+  function makeFrame(code,title,height){
+    const frame=document.createElement("iframe");
+    frame.setAttribute("sandbox","allow-scripts allow-forms allow-popups");
+    frame.setAttribute("referrerpolicy","no-referrer");
+    frame.setAttribute("title",String(title||"إعلان دهب بلاي").slice(0,120));
+    frame.setAttribute("loading","lazy");frame.style.height=height;frame.srcdoc=code;return frame;
+  }
+  function renderTicker(items){
+    if(!items.length)return;const root=slots.ticker,content=root.querySelector("#ad-ticker-content");root.hidden=false;
+    const text=document.createElement("div");text.className="ad-ticker-content-inner";text.textContent=items.map(x=>x.title).filter(Boolean).join("  ✦  ");content.replaceChildren(text);
+  }
+  function renderCarousel(items){
+    if(!items.length)return;const root=slots.carousel,track=root.querySelector("#ad-carousel-track"),dots=root.querySelector("#ad-carousel-dots");root.hidden=false;let active=0;
+    items.forEach((item,index)=>{const slide=document.createElement("div");slide.className="ad-carousel-slide"+(index===0?" active":"");slide.append(makeFrame(item.code,item.title,"190px"));track.append(slide);const dot=document.createElement("span");if(index===0)dot.classList.add("active");dots.append(dot);});
+    if(items.length>1)setInterval(()=>{const slides=[...track.children],markers=[...dots.children];slides[active].classList.remove("active");markers[active].classList.remove("active");active=(active+1)%slides.length;slides[active].classList.add("active");markers[active].classList.add("active");},3000);
+  }
+  function renderMedia(slot,items,height){if(!items.length)return;const root=slots[slot];root.hidden=false;root.append(makeFrame(items[0].code,items[0].title,height));}
+  async function load(){
+    try{
+      const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});if(!response.ok)return;
+      const data=await response.json(),group={ticker:[],carousel:[],video:[],gif:[],sticky:[]};
+      for(const ad of (Array.isArray(data.ads)?data.ads:[])){const raw=String(ad.html_code||""),match=raw.match(marker);if(!match)continue;const slot=match[1].toLowerCase();const code=raw.replace(marker,"").trim();if(code)group[slot].push({title:ad.title||"",code});}
+      renderTicker(group.ticker);renderCarousel(group.carousel);renderMedia("video",group.video,"200px");renderMedia("gif",group.gif,"160px");renderMedia("sticky",group.sticky,"56px");
+    }catch{/* Advertising is optional; keep the store usable if the service is unavailable. */}
+  }
+  load();
 })();
