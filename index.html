@@ -28,6 +28,35 @@
   <form id="chat-form" class="chat-form"><input id="chat-input" maxlength="1000" placeholder="اكتب سؤالك..." autocomplete="off" aria-label="رسالتك"><button type="submit">إرسال</button></form>
 </section>
 <button id="bot-open" class="bot-open" type="button" aria-controls="assistant" aria-expanded="false">✦ اسأل دهب</button>
+
+<section class="advertiser-panel" aria-labelledby="advertiser-title">
+  <h2 id="advertiser-title">أعلن معنا في دهب بلاي</h2>
+  <p>أرسل طلبك مجاناً للمراجعة. يحدد المالك السعر والمدة وموضع الإعلان أولاً؛ لا تدفع قبل ظهور عرض السعر في متابعة الطلب.</p>
+  <form id="advertiser-request-form" enctype="multipart/form-data">
+    <label>اسم المعلن<input name="advertiser" required minlength="2" maxlength="100"></label>
+    <label>وسيلة التواصل<input name="contact" required minlength="4" maxlength="160"></label>
+    <label>عنوان الإعلان<input name="title" required minlength="3" maxlength="100"></label>
+    <label>وصف الإعلان<textarea name="description" required minlength="10" maxlength="700"></textarea></label>
+    <label>رابط الوجهة (اختياري، HTTPS)<input name="target_url" type="url" placeholder="https://..."></label>
+    <label>نوع الإعلان<select name="ad_type" id="advertiser-ad-type"><option value="image">صورة</option><option value="video">فيديو</option><option value="banner_file">بنر بصورة أو GIF</option><option value="banner_code">بنر HTML</option></select></label>
+    <label id="creative-file-label">ملف الإعلان<input name="creative" id="advertiser-creative" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"></label>
+    <label id="creative-code-label" hidden>كود HTML<textarea name="html_code" maxlength="60000" rows="5"></textarea></label>
+    <button class="primary" type="submit">إرسال طلب الإعلان</button>
+  </form>
+  <p id="advertiser-request-status" class="status" role="status" aria-live="polite"></p>
+  <hr>
+  <h3>متابعة الطلب والدفع</h3>
+  <form id="advertiser-status-form">
+    <label>رقم الطلب<input name="id" required placeholder="ألصق رقم الطلب الذي ظهر بعد الإرسال"></label>
+    <button type="submit">عرض حالة الطلب</button>
+  </form>
+  <div id="advertiser-status-result" class="status" aria-live="polite"></div>
+  <form id="advertiser-payment-form" hidden>
+    <label>كود عملية شام كاش<input name="payment_reference" required minlength="4" maxlength="120"></label>
+    <button class="primary" type="submit">إرسال إثبات الدفع</button>
+  </form>
+</section>
+
 <aside id="ad-bottom" class="ad-bottom" aria-label="إعلان سفلي" hidden></aside>
 <footer>دهب بلاي © <span id="year"></span> · <a href="#privacy">سياسة الخصوصية</a> · <a href="#terms">شروط الاستخدام</a></footer>
 <script src="/app.js"></script>
