@@ -1651,6 +1651,14 @@ export default {
         return new Response(object.body, { headers: { "content-type": ad.file_type || "application/octet-stream", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" } });
       } catch { return json({ error: "creative_unavailable" }, 503); }
     }
+    const publicInquiryStatus = url.pathname.match(/^\\/api\\/advertising\\/inquiries\\/([0-9a-f-]{36})$/i);
+    if (publicInquiryStatus && request.method === "GET") {
+      try {
+        const inquiry = await env.DB.prepare("SELECT id,title,status,quoted_amount_minor,currency,duration_days,placement,payment_status,payment_review_note,published_ad_id FROM ad_inquiries WHERE id=? LIMIT 1").bind(publicInquiryStatus[1]).first();
+        if (!inquiry) return json({ error: "not_found" }, 404);
+        return json({ inquiry }, 200, { "cache-control": "no-store" });
+      } catch { return json({ error: "inquiry_status_unavailable" }, 503); }
+    }
     const advertiserPayment = url.pathname.match(/^\\/api\\/advertising\\/inquiries\\/([0-9a-f-]{36})\\/payment$/i);
     if (advertiserPayment && request.method === "POST") {
       if (!env.DB || !sameOrigin(request)) return json({ error: "bad_request" }, 400);
