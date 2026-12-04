@@ -1066,3 +1066,9 @@ html[data-store-theme="light"] .welcome-announcement-bot small{color:#655b49}
 .live-ad-bottom video,.live-ad-bottom iframe{display:none}
 body:has(.live-ad-bottom:not([hidden])){padding-bottom:60px}
 @media(max-width:600px){.live-ad-ticker,.live-ad-slider,.live-ad-video,.live-ad-gif,.live-ad-featured{margin:10px 0;padding:9px}.live-ad-featured{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+.live-ad-bottom .live-ad-card iframe{display:block;height:52px;min-height:52px}
+.live-ad-bottom .live-ad-card video{display:none}
+body:has(.live-ad-bottom:not([hidden])) .bot-open{bottom:76px}
+body:has(.live-ad-bottom:not([hidden])) .assistant{bottom:138px}
