@@ -1433,7 +1433,7 @@ private fun StoreRoot(
                                             if (request.status == "pending") {
                                                 OutlinedTextField(value = adQuoteAmounts[request.id] ?: "", onValueChange = { adQuoteAmounts = adQuoteAmounts + (request.id to it.filter(Char::isDigit).take(12)) }, label = { Text("السعر بالليرة السورية") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                                 OutlinedTextField(value = adQuoteDurations[request.id] ?: "", onValueChange = { adQuoteDurations = adQuoteDurations + (request.id to it.filter(Char::isDigit).take(3)) }, label = { Text("مدة الإعلان بالأيام") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                                OutlinedTextField(value = adQuotePlacements[request.id] ?: "home_banner", onValueChange = { adQuotePlacements = adQuotePlacements + (request.id to it.take(40)) }, label = { Text("موضع العرض: home_banner / home_slider / video / gif / ticker / featured") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                                OutlinedTextField(value = adQuotePlacements[request.id] ?: "home_banner", onValueChange = { adQuotePlacements = adQuotePlacements + (request.id to it.take(40)) }, label = { Text("موضع العرض: home_banner / home_slider / video / gif / ticker / featured / bottom_banner") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     Button(onClick = {
                                                         scope.launch {
@@ -1756,6 +1756,7 @@ private fun StoreRoot(
                                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
                                         if (ad.contentType == "html" && ad.htmlCode.isNotBlank()) AdHtmlContent(ad.htmlCode)
+                                        if (ad.contentType == "video" && ad.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(ad.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(190.dp), update = { video -> if (!video.isPlaying) video.start() })
                                         if ((ad.contentType == "image" || ad.contentType == "gif") && ad.imageUrl.startsWith("https://")) AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                         if (ad.textContent.isNotBlank()) Text(ad.textContent, color = Ink)
                                         if (ad.description.isNotBlank()) Text(ad.description, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
