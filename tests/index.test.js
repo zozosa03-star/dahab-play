@@ -374,10 +374,12 @@ test("owner cannot publish an advertiser campaign before payment verification", 
 });
 
 test("advertisers can check campaign quote and payment status without exposing contact details", async () => {
+  let selectedSql = "";
   const DB = {
     prepare(sql) {
+      selectedSql = sql;
       return { bind() {
-        return { first: async () => ({ id: "44444444-4444-4444-8444-444444444444", title: "Campaign", status: "approved", quoted_amount_minor: 125000, currency: "SYP", duration_days: 10, placement: "home_banner", payment_status: "awaiting_payment", contact: "private-contact" }) };
+        return { first: async () => ({ id: "44444444-4444-4444-8444-444444444444", title: "Campaign", status: "approved", quoted_amount_minor: 125000, currency: "SYP", duration_days: 10, placement: "home_banner", payment_status: "awaiting_payment" }) };
       } };
     }
   };
@@ -387,6 +389,7 @@ test("advertisers can check campaign quote and payment status without exposing c
   assert.equal(body.inquiry.quoted_amount_minor, 125000);
   assert.equal(body.inquiry.payment_status, "awaiting_payment");
   assert.equal("contact" in body.inquiry, false);
+  assert.doesNotMatch(selectedSql, /contact/i);
 });
 
 test("owner can list apps awaiting review", async () => {
