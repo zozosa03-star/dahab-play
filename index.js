@@ -2151,7 +2151,7 @@ export default {
         const status=cleanText(url.searchParams.get("status"),24)||"pending";
         if(!["pending","approved","rejected","all"].includes(status))return json({error:"invalid_status"},400);
         try{await ensureAdInquiryColumns(env);
-          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,quoted_amount_minor,currency,duration_days,placement,payment_reference,payment_status,payment_review_note,published_ad_id,created_at FROM ad_inquiries WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 100").bind(status,status).all();
+          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,quoted_amount_minor,currency,duration_days,placement,payment_reference,payment_status,payment_review_note,published_ad_id,(SELECT enabled FROM ads WHERE id=ad_inquiries.published_ad_id) AS published_ad_enabled,created_at FROM ad_inquiries WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 100").bind(status,status).all();
           return json({inquiries:results||[]});
         }catch{return json({error:"database_error",message:"تعذر تحميل طلبات الإعلانات."},500);}
       }
@@ -2195,6 +2195,20 @@ export default {
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"ad_payment_"+body.status,"ad_inquiry",adPaymentReview[1],JSON.stringify({ note })).run();
           return json({ ok: true, message: body.status === "verified" ? "تم تأكيد الدفع، ويمكن الآن نشر الإعلان." : "تم رفض إثبات الدفع." });
         } catch { return json({ error: "payment_review_failed" }, 500); }
+      }
+      const adCampaignStatus = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/status$/i);
+      if (adCampaignStatus && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        if (typeof body?.enabled !== "boolean") return json({ error: "invalid_status" }, 400);
+        try {
+          const inquiry = await env.DB.prepare("SELECT id,status,payment_status,published_ad_id FROM ad_inquiries WHERE id=? LIMIT 1").bind(adCampaignStatus[1]).first();
+          if (!inquiry?.published_ad_id) return json({ error: "campaign_not_published" }, 409);
+          if (body.enabled && (inquiry.status !== "approved" || inquiry.payment_status !== "verified")) return json({ error: "approval_and_payment_required" }, 409);
+          const result = await env.DB.prepare("UPDATE ads SET enabled=?,updated_by=? WHERE id=? AND advertiser_inquiry_id=?").bind(body.enabled ? 1 : 0,uid,inquiry.published_ad_id,inquiry.id).run();
+          if (!result.meta?.changes) return json({ error: "campaign_not_found" }, 404);
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,body.enabled ? "ad_campaign_resumed" : "ad_campaign_paused","ad",inquiry.published_ad_id,JSON.stringify({ inquiry_id: inquiry.id })).run();
+          return json({ ok: true, enabled: body.enabled, message: body.enabled ? "تمت إعادة نشر الإعلان." : "تم إيقاف الإعلان." });
+        } catch { return json({ error: "campaign_status_update_failed" }, 500); }
       }
       const adPublish = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/publish$/i);
       if (adPublish && request.method === "POST") {
