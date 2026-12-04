@@ -48,7 +48,7 @@
 </section>
 <section class="view panel" id="view-updates" hidden><div class="topline"><h2>تحديثات التطبيقات</h2><button id="refresh-updates">تحديث القائمة</button></div><div id="updates-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-ads" hidden><h2>طلبات الإعلانات</h2><div id="ads-list">جارٍ التحميل...</div></section>
-<section class="view panel" id="view-my-ads" hidden><div class="topline"><h2>إعلاناتي</h2><button id="new-owner-ad" type="button">إنشاء إعلان جديد</button></div><p class="note">إعلانات المالك الذاتية مجانية. اختر نوع المحتوى والموضع والمدة، وأضف رابط الوجهة عند الضغط.</p><form id="owner-ad-form" hidden><input type="hidden" name="id"><label class="field">عنوان الإعلان<input name="title" required minlength="2" maxlength="120"></label><label class="field">نوع المحتوى<select name="content_type"><option value="html">HTML</option><option value="text">نص</option><option value="image">صورة</option><option value="gif">GIF</option><option value="video">فيديو</option></select></label><label class="field">النص أو كود HTML<textarea name="text_content" maxlength="60000" rows="6"></textarea></label><label class="field">رابط الصورة أو GIF أو الفيديو (HTTPS)<input name="asset_url" type="url" placeholder="https://..."></label><label class="field">رابط الوجهة عند الضغط (HTTPS)<input name="target_url" type="url" placeholder="https://..."></label><label class="field">موضع العرض<select name="placement"><option value="home_banner">البنر الرئيسي</option><option value="home_slider">سلايدر الصور</option><option value="video">مساحة الفيديو</option><option value="gif">مساحة GIF</option><option value="ticker">الشريط النصي</option><option value="featured">ظهور مميز</option></select></label><label class="field">مدة العرض بالأيام<input name="duration_days" type="number" min="1" max="365" value="7"></label><label class="field"><input name="enabled" type="checkbox" checked> نشر الإعلان فور الحفظ</label><div class="actions"><button class="primary" type="submit">حفظ الإعلان</button><button id="preview-owner-ad" type="button">معاينة</button><button id="cancel-owner-ad" type="button">إلغاء</button></div></form><div id="owner-ad-preview" class="panel" hidden></div><div id="my-ads-list">جارٍ التحميل...</div></section>
+<section class="view panel" id="view-my-ads" hidden><div class="topline"><h2>إعلاناتي</h2><button id="new-owner-ad" type="button">إنشاء إعلان جديد</button></div><p class="note">إعلانات المالك الذاتية مجانية. اختر نوع المحتوى والموضع والمدة، وأضف رابط الوجهة عند الضغط.</p><form id="owner-ad-form" hidden><input type="hidden" name="id"><label class="field">عنوان الإعلان<input name="title" required minlength="2" maxlength="120"></label><label class="field">نوع المحتوى<select name="content_type"><option value="html">HTML</option><option value="text">نص</option><option value="image">صورة</option><option value="gif">GIF</option><option value="video">فيديو</option></select></label><label class="field">النص أو كود HTML<textarea name="text_content" maxlength="60000" rows="6"></textarea></label><label class="field">رابط الصورة أو GIF أو الفيديو (HTTPS)<input name="asset_url" type="url" placeholder="https://..."></label><label class="field">رابط الوجهة عند الضغط (HTTPS)<input name="target_url" type="url" placeholder="https://..."></label><label class="field">موضع العرض<select name="placement"><option value="home_banner">البنر الرئيسي</option><option value="home_slider">سلايدر الصور</option><option value="video">مساحة الفيديو</option><option value="gif">مساحة GIF</option><option value="ticker">الشريط النصي</option><option value="featured">ظهور مميز</option><option value="bottom_banner">بنر سفلي ثابت</option></select></label><label class="field">مدة العرض بالأيام<input name="duration_days" type="number" min="1" max="365" value="7"></label><label class="field"><input name="enabled" type="checkbox" checked> نشر الإعلان فور الحفظ</label><div class="actions"><button class="primary" type="submit">حفظ الإعلان</button><button id="preview-owner-ad" type="button">معاينة</button><button id="cancel-owner-ad" type="button">إلغاء</button></div></form><div id="owner-ad-preview" class="panel" hidden></div><div id="my-ads-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-users" hidden><h2>حسابات المستخدمين والمطورين</h2><div id="users-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-automation" hidden>
 <div class="topline"><h2>مركز النشر التلقائي</h2><button id="refresh-automation">تحديث الحالة</button></div>
@@ -245,7 +245,7 @@ tools.addEventListener("click",async e=>{
   if(kind==="ad-quote"){
    const amount=prompt("السعر بالليرة السورية؟");if(amount===null)return;
    const days=prompt("مدة الإعلان بالأيام (1 إلى 365)؟","7");if(days===null)return;
-   const placement=prompt("موضع العرض: home_banner / home_slider / video / gif / ticker / featured","home_banner");if(placement===null)return;
+   const placement=prompt("موضع العرض: home_banner / home_slider / video / gif / ticker / featured / bottom_banner","home_banner");if(placement===null)return;
    path="/api/owner/ads/"+id+"/review";payload={status:"approved",amount_minor:Number(amount),duration_days:Number(days),placement};
   }else if(kind==="ad-payment")path="/api/owner/ads/"+id+"/payment";
   else if(kind==="ad-publish"){path="/api/owner/ads/"+id+"/publish";payload={};}
@@ -263,7 +263,43 @@ async function loadMyAds(){const box=$("#my-ads-list");box.textContent="جارٍ
 $("#new-owner-ad").addEventListener("click",()=>{const f=$("#owner-ad-form");f.reset();f.elements.id.value="";f.hidden=false;$("#owner-ad-preview").hidden=true});
 $("#cancel-owner-ad").addEventListener("click",()=>{$("#owner-ad-form").hidden=true;$("#owner-ad-preview").hidden=true});
 $("#preview-owner-ad").addEventListener("click",()=>{const f=$("#owner-ad-form"),box=$("#owner-ad-preview");box.replaceChildren();const type=f.elements.content_type.value;if(type==="html"){const frame=document.createElement("iframe");frame.setAttribute("sandbox","allow-scripts allow-forms allow-popups");frame.setAttribute("referrerpolicy","no-referrer");frame.style.cssText="width:100%;min-height:300px;border:0;border-radius:12px;background:#fff";frame.srcdoc=f.elements.text_content.value;box.append(frame)}else if(type==="image"||type==="gif"){const img=document.createElement("img");img.src=f.elements.asset_url.value;img.alt=f.elements.title.value;img.style.maxWidth="100%";box.append(img)}else if(type==="video"){const video=document.createElement("video");video.src=f.elements.asset_url.value;video.controls=true;video.muted=true;video.style.maxWidth="100%";box.append(video)}else{const p=document.createElement("p");p.textContent=f.elements.text_content.value;box.append(p)}box.hidden=false});
-$("#owner-ad-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');b.disabled=true;try{const d=await api("/api/owner/ads/manage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:f.elements.id.value||undefined,title:f.elements.title.value,content_type:f.elements.content_type.value,text_content:f.elements.text_content.value,html_code:f.elements.content_type.value==="html"?f.elements.text_content.value:"",asset_url:f.elements.asset_url.value,target_url:f.elements.target_url.value,pl$("#my-ads-list").addEventListener("click",async e=>{const edit=e.target.closest("[data-my-ad-edit]"),del=e.target.closest("[data-my-ad-delete]"),toggle=e.target.closest("[data-my-ad-toggle]");try{if(edit){const d=await api("/api/owner/ads/manage");const a=(d.ads||[]).find(x=>x.id===edit.dataset.myAdEdit);if(!a)return;const f=$("#owner-ad-form");f.hidden=false;f.elements.id.value=a.id;f.elements.title.value=a.title;f.elements.content_type.value=a.content_type||"html";f.elements.text_content.value=a.content_type==="html"?a.html_code||"":a.text_content||"";f.elements.asset_url.value=a.image_url||"";f.elements.target_url.value=a.target_url||"";f.elements.placement.value=a.placement||"home_banner";f.elements.enabled.checked=!!a.enabled;return}if(del){if(!confirm("حذف الإعلان نهائياً؟"))return;await api("/api/owner/ads/manage/"+del.dataset.myAdDelete,{method:"DELETE"})}if(toggle){const d=await api("/api/owner/ads/manage");const a=(d.ads||[]).find(x=>x.id===toggle.dataset.myAdToggle);if(!a)return;await api("/api/owner/ads/manage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:a.id,title:a.title,content_type:a.content_type||"html",text_content:a.text_content||"",html_code:a.html_code||"",asset_url:a.image_url||"",target_url:a.target_url||"",placement:a.placement||"home_banner",enabled:toggle.dataset.enabled==="1"})})}await loadMyAds();await loadOverview()}catch(err){msg(err.message)}});
+$("#owner-ad-form").addEventListener("submit",async e=>{
+ e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');b.disabled=true;
+ try{
+  const d=await api("/api/owner/ads/manage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+   id:f.elements.id.value||undefined,title:f.elements.title.value,content_type:f.elements.content_type.value,
+   text_content:f.elements.text_content.value,html_code:f.elements.content_type.value==="html"?f.elements.text_content.value:"",
+   asset_url:f.elements.asset_url.value,target_url:f.elements.target_url.value,placement:f.elements.placement.value,
+   duration_days:Number(f.elements.duration_days.value),enabled:f.elements.enabled.checked
+  })});
+  msg(d.message||"تم حفظ الإعلان.");f.hidden=true;$("#owner-ad-preview").hidden=true;await loadMyAds();await loadOverview();
+ }catch(err){msg(err.message)}finally{b.disabled=false}
+});
+$("#my-ads-list").addEventListener("click",async e=>{
+ const edit=e.target.closest("[data-my-ad-edit]"),del=e.target.closest("[data-my-ad-delete]"),toggle=e.target.closest("[data-my-ad-toggle]");
+ try{
+  if(edit){
+   const d=await api("/api/owner/ads/manage"),a=(d.ads||[]).find(x=>x.id===edit.dataset.myAdEdit);if(!a)return;
+   const f=$("#owner-ad-form");f.hidden=false;f.elements.id.value=a.id;f.elements.title.value=a.title;
+   f.elements.content_type.value=a.content_type||"html";f.elements.text_content.value=a.content_type==="html"?a.html_code||"":a.text_content||"";
+   f.elements.asset_url.value=a.image_url||"";f.elements.target_url.value=a.target_url||"";
+   f.elements.placement.value=a.placement||"home_banner";
+   f.elements.duration_days.value=a.starts_at&&a.ends_at?Math.max(1,Math.ceil((Date.parse(a.ends_at)-Date.parse(a.starts_at))/86400000)):7;
+   f.elements.enabled.checked=!!a.enabled;$("#owner-ad-preview").hidden=true;return;
+  }
+  if(del){if(!confirm("حذف الإعلان نهائياً؟"))return;await api("/api/owner/ads/manage/"+del.dataset.myAdDelete,{method:"DELETE"})}
+  if(toggle){
+   const d=await api("/api/owner/ads/manage"),a=(d.ads||[]).find(x=>x.id===toggle.dataset.myAdToggle);if(!a)return;
+   const duration=a.starts_at&&a.ends_at?Math.max(1,Math.ceil((Date.parse(a.ends_at)-Date.parse(a.starts_at))/86400000)):7;
+   await api("/api/owner/ads/manage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+    id:a.id,title:a.title,content_type:a.content_type||"html",text_content:a.text_content||"",html_code:a.html_code||"",
+    asset_url:a.image_url||"",target_url:a.target_url||"",placement:a.placement||"home_banner",
+    duration_days:duration,enabled:toggle.dataset.enabled==="1"
+   })});
+  }
+  await loadMyAds();await loadOverview();
+ }catch(err){msg(err.message)}
+});
 
 checkSession();
 </script>
