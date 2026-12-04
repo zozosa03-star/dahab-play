@@ -30,6 +30,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
+      - name: Install Android 16 SDK and build tools
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
       - name: Restore the permanent release signing key
         shell: bash
         env:
