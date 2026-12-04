@@ -1681,6 +1681,12 @@ private fun StoreRoot(
                     Text(if (selected == "رئيسية") "اكتشف عالم دهب بلاي" else selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("تطبيقات وألعاب ومحتوى في مكان واحد", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
                 }
+                if (selected == "رئيسية" && ads.any { it.placement == "ticker" }) {
+                    item {
+                        val tickerText = ads.filter { it.placement == "ticker" }.joinToString("   ✦   ") { it.textContent.ifBlank { it.title } }
+                        Text(tickerText, color = Emerald, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF8E8), RoundedCornerShape(10.dp)).padding(12.dp))
+                    }
+                }
                 item {
                     OutlinedTextField(
                         value = searchText,
