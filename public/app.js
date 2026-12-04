@@ -1582,3 +1582,124 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",show,{once:true});else show();
 })();
+
+
+/* Render every active owner-approved campaign placement from the shared ads API. */
+(function initLiveAdPlacements(){
+  const hosts = {
+    ticker: document.querySelector("#ad-ticker"),
+    slider: document.querySelector("#ad-slider"),
+    video: document.querySelector("#ad-video"),
+    gif: document.querySelector("#ad-gif"),
+    featured: document.querySelector("#ad-featured"),
+    bottom: document.querySelector("#ad-bottom")
+  };
+  if (!Object.values(hosts).some(Boolean)) return;
+  function safeAdUrl(value) {
+    try {
+      const url = new URL(String(value || ""), location.origin);
+      if (url.protocol === "https:" || url.origin === location.origin) return url.href;
+    } catch {}
+    return "";
+  }
+  function makeAdContent(ad, compact = false) {
+    const card = document.createElement("article");
+    card.className = "live-ad-card";
+    const title = document.createElement("strong");
+    title.textContent = String(ad.title || "إعلان دهب بلاي").slice(0, 120);
+    card.append(title);
+    const mediaUrl = safeAdUrl(ad.creative_url || ad.image_url);
+    if (ad.content_type === "html" && typeof ad.html_code === "string" && ad.html_code.trim()) {
+      const frame = document.createElement("iframe");
+      frame.title = title.textContent;
+      frame.setAttribute("sandbox", "");
+      frame.setAttribute("referrerpolicy", "no-referrer");
+      frame.srcdoc = ad.html_code;
+      card.append(frame);
+    } else if (ad.content_type === "video" && mediaUrl) {
+      const video = document.createElement("video");
+      video.src = mediaUrl;
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      card.append(video);
+    } else if (["image", "gif"].includes(ad.content_type) && mediaUrl) {
+      const image = document.createElement("img");
+      image.src = mediaUrl;
+      image.alt = title.textContent;
+      image.loading = "lazy";
+      card.append(image);
+    }
+    const copyText = String(ad.text_content || ad.description || "").trim();
+    if (copyText && ad.content_type !== "html") {
+      const copy = document.createElement("p");
+      copy.textContent = copyText.slice(0, 2000);
+      card.append(copy);
+    }
+    const target = safeAdUrl(ad.target_url);
+    if (target) {
+      const link = document.createElement("a");
+      link.href = target;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer sponsored";
+      link.setAttribute("aria-label", "فتح " + title.textContent);
+      link.append(card);
+      return link;
+    }
+    return card;
+  }
+  function renderSingle(host, ad, className) {
+    if (!host || !ad) return;
+    host.replaceChildren(makeAdContent(ad, true));
+    host.classList.add(className);
+    host.hidden = false;
+  }
+  async function load() {
+    try {
+      const response = await fetch("/api/ads", { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } });
+      if (!response.ok) return;
+      const data = await response.json();
+      const ads = Array.isArray(data.ads) ? data.ads : [];
+      const byPlacement = name => ads.filter(ad => ad.placement === name);
+      const tickerAds = byPlacement("ticker");
+      if (hosts.ticker && tickerAds.length) {
+        const text = document.createElement("span");
+        text.textContent = tickerAds.map(ad => ad.text_content || ad.title || "").join("   ✦   ");
+        hosts.ticker.replaceChildren(text);
+        hosts.ticker.hidden = false;
+      }
+      const sliderAds = byPlacement("home_slider");
+      if (hosts.slider && sliderAds.length) {
+        const slides = sliderAds.map((ad, index) => {
+          const slide = document.createElement("div");
+          slide.className = "live-ad-slide" + (index === 0 ? " active" : "");
+          slide.append(makeAdContent(ad));
+          hosts.slider.append(slide);
+          return slide;
+        });
+        hosts.slider.hidden = false;
+        if (slides.length > 1) {
+          let current = 0;
+          window.setInterval(() => {
+            slides[current]?.classList.remove("active");
+            current = (current + 1) % slides.length;
+            slides[current]?.classList.add("active");
+          }, 3000);
+        }
+      }
+      renderSingle(hosts.video, byPlacement("video")[0], "live-ad-video-content");
+      renderSingle(hosts.gif, byPlacement("gif")[0], "live-ad-gif-content");
+      if (hosts.featured) {
+        const featured = byPlacement("featured");
+        if (featured.length) {
+          hosts.featured.replaceChildren(...featured.map(ad => makeAdContent(ad)));
+          hosts.featured.hidden = false;
+        }
+      }
+      renderSingle(hosts.bottom, byPlacement("bottom_banner")[0], "live-ad-bottom-content");
+    } catch {
+      /* Ads are optional; the storefront remains usable if the feed is unavailable. */
+    }
+  }
+  load();
+})();
