@@ -8,6 +8,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import androidx.compose.foundation.lazy.items
+import coil.compose.AsyncImage
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -532,7 +533,8 @@ class ComposeStoreActivity : ComponentActivity() {
                             category = item.optString("category", ""),
                             version = item.optString("version", ""),
                             downloads = item.optInt("downloads", 0),
-                            downloadPath = if (item.isNull("download_url")) "" else item.optString("download_url", "")
+                            downloadPath = if (item.isNull("download_url")) "" else item.optString("download_url", ""),
+                            iconUrl = if (item.isNull("icon_url")) "" else item.optString("icon_url", "")
                         ))
                     }
                 }
@@ -629,7 +631,8 @@ private data class StoreApp(
     val category: String,
     val version: String,
     val downloads: Int,
-    val downloadPath: String
+    val downloadPath: String,
+    val iconUrl: String
 )
 
 private val storeSections = listOf("رئيسية", "ألعاب", "تواصل", "تعليم", "تطبيقات", "كتب", "مدونات")
@@ -691,6 +694,7 @@ private fun StoreRoot(
     var appliedQuery by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<StoreApp>>(emptyList()) }
     var loadingApps by remember { mutableStateOf(true) }
+    var openedApp by remember { mutableStateOf<StoreApp?>(null) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var ads by remember { mutableStateOf<List<AdCard>>(emptyList()) }
     var loadingAds by remember { mutableStateOf(true) }
@@ -969,7 +973,29 @@ private fun StoreRoot(
                         }
                     }
                 }
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "مدفوعات المطورين")) {
+                if (openedApp != null) {
+                    val app = openedApp!!
+                    item {
+                        TextButton(onClick = { openedApp = null }) { Text("رجوع إلى التطبيقات") }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                            if (app.iconUrl.isNotBlank()) {
+                                AsyncImage(model = app.iconUrl, contentDescription = app.name, modifier = Modifier.size(112.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            } else {
+                                Box(Modifier.size(112.dp).background(Emerald, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                                    Text(app.name.take(1), color = Gold, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Text(app.name, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                            Text(app.description.ifBlank { "لا يوجد وصف متاح لهذا التطبيق حالياً." }, color = Ink, fontSize = 14.sp)
+                            Text("التصنيف: ${app.category}  •  الإصدار: ${app.version}  •  التنزيلات: ${app.downloads}", color = Ink.copy(alpha = .62f), fontSize = 12.sp)
+                            if (app.downloadPath.isNotBlank()) {
+                                Button(onClick = { onDownload(app.downloadPath) }, modifier = Modifier.fillMaxWidth()) { Text("تثبيت / تنزيل") }
+                            } else {
+                                Text("رابط التنزيل غير متاح حالياً.", color = Ink.copy(alpha = .6f))
+                            }
+                        }
+                    }
+                } else if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "مدفوعات المطورين")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -1533,24 +1559,25 @@ private fun StoreRoot(
                 } else if (apps.isEmpty()) {
                     item { Text("ما في تطبيقات منشورة بهالقسم حالياً.", color = Ink.copy(alpha = .65f)) }
                 } else {
-                    items(apps, key = { it.id }) { app ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(app.name, color = Emerald, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                                if (app.description.isNotBlank()) Text(app.description, color = Ink.copy(alpha = .72f), fontSize = 13.sp)
-                                Text("التصنيف: ${app.category}  •  الإصدار: ${app.version}  •  التنزيلات: ${app.downloads}", color = Ink.copy(alpha = .55f), fontSize = 11.sp)
-                                if (app.downloadPath.isNotBlank()) {
-                                    Button(onClick = { onDownload(app.downloadPath) }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("تنزيل التطبيق")
+                    items(apps.chunked(4), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { app ->
+                                Column(
+                                    modifier = Modifier.weight(1f).clickable { openedApp = app }.padding(vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (app.iconUrl.isNotBlank()) {
+                                        AsyncImage(model = app.iconUrl, contentDescription = app.name, modifier = Modifier.size(64.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    } else {
+                                        Box(Modifier.size(64.dp).background(Emerald, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                                            Text(app.name.take(1), color = Gold, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                        }
                                     }
-                                } else {
-                                    Text("رابط التنزيل غير متاح حالياً.", color = Ink.copy(alpha = .55f), fontSize = 12.sp)
+                                    Text(app.name, color = Ink, fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             }
+                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
