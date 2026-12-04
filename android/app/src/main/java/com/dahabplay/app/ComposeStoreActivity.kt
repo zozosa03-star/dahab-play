@@ -957,6 +957,18 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E8)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .55f))
+                    ) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("دهب بلاي قيد التطوير", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("نعمل على استكمال المتجر وتحسين ميزاته. قد لا تكون بعض الخدمات متاحة حالياً.", color = Ink.copy(alpha = .78f), fontSize = 12.sp, lineHeight = 17.sp)
+                        }
+                    }
+                }
                 if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "مدفوعات المطورين")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
