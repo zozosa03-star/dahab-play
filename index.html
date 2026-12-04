@@ -13,7 +13,12 @@
 <div class="development-notice" role="status"><strong>دهب بلاي قيد التطوير</strong><span>نعمل على استكمال المتجر وتحسين ميزاته. قد لا تكون بعض الخدمات متاحة حالياً.</span></div>
 <main>
 <section class="hero"><div><small>متجر التطبيقات العربي</small><h1>اكتشف تطبيقك القادم</h1><p>تطبيقات وألعاب في مكان واحد، مع مراجعة قبل النشر.</p></div><div class="coin">D</div></section>
-<section class="ad"><span>مساحة إعلانية</span><small>إعلانات آمنة يديرها مالك المتجر</small></section>
+<section id="ad-home-banner" class="ad ad-slot" aria-label="إعلان رئيسي" hidden></section>
+<section id="ad-ticker" class="ad-ticker" aria-label="إعلانات نصية" hidden></section>
+<section id="ad-slider" class="ad-slider" aria-label="معرض الإعلانات" hidden></section>
+<section id="ad-video" class="ad-media-slot" aria-label="إعلان فيديو" hidden></section>
+<section id="ad-gif" class="ad-media-slot" aria-label="إعلان GIF" hidden></section>
+<section id="ad-featured" class="ad-featured" aria-label="إعلانات مميزة" hidden></section>
 <div class="section-head"><h2>التطبيقات المميزة</h2><span id="count">جارٍ التحميل...</span></div>
 <section id="apps" class="apps"><article class="empty">عم نحمل التطبيقات...</article></section>
 </main>
@@ -23,6 +28,7 @@
   <form id="chat-form" class="chat-form"><input id="chat-input" maxlength="1000" placeholder="اكتب سؤالك..." autocomplete="off" aria-label="رسالتك"><button type="submit">إرسال</button></form>
 </section>
 <button id="bot-open" class="bot-open" type="button" aria-controls="assistant" aria-expanded="false">✦ اسأل دهب</button>
+<aside id="ad-bottom" class="ad-bottom" aria-label="إعلان سفلي" hidden></aside>
 <footer>دهب بلاي © <span id="year"></span> · <a href="#privacy">سياسة الخصوصية</a> · <a href="#terms">شروط الاستخدام</a></footer>
 <script src="/app.js"></script>
 </body></html>
