@@ -1,6 +1,7 @@
 package com.dahabplay.app
 
 import android.os.Bundle
+import android.os.Build
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.app.DownloadManager
@@ -8,6 +9,9 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import androidx.compose.foundation.lazy.items
+import coil.ImageLoader
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
 import coil.compose.AsyncImage
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
@@ -822,6 +826,11 @@ private fun StoreRoot(
     var adActionError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val animatedAdImageLoader = remember(context) {
+        ImageLoader.Builder(context).components {
+            if (Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) else add(GifDecoder.Factory())
+        }.build()
+    }
 
     LaunchedEffect(Unit) {
         ads = loadAds()
@@ -1015,7 +1024,7 @@ private fun StoreRoot(
                             contentAlignment = Alignment.Center
                         ) {
                             if ((fixedAd.contentType == "image" || fixedAd.contentType == "gif") && fixedAd.imageUrl.startsWith("https://")) {
-                                AsyncImage(model = fixedAd.imageUrl, contentDescription = fixedAd.title, modifier = Modifier.fillMaxWidth().height(60.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                AsyncImage(model = fixedAd.imageUrl, contentDescription = fixedAd.title, modifier = Modifier.fillMaxWidth().height(60.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                             } else {
                                 Text(fixedAd.textContent.ifBlank { fixedAd.title }, color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
@@ -1719,7 +1728,7 @@ private fun StoreRoot(
                             }) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(slide.title, color = Emerald, fontWeight = FontWeight.Bold)
-                                    if (slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(190.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    if (slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(190.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                                     if (slide.textContent.isNotBlank()) Text(slide.textContent, color = Ink)
                                 }
                             }
@@ -1799,7 +1808,7 @@ private fun StoreRoot(
                                         Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
                                         if (ad.contentType == "html" && ad.htmlCode.isNotBlank()) AdHtmlContent(ad.htmlCode)
                                         if (ad.contentType == "video" && ad.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(ad.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(190.dp), update = { video -> if (!video.isPlaying) video.start() })
-                                        if ((ad.contentType == "image" || ad.contentType == "gif") && ad.imageUrl.startsWith("https://")) AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                        if ((ad.contentType == "image" || ad.contentType == "gif") && ad.imageUrl.startsWith("https://")) AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                                         if (ad.textContent.isNotBlank()) Text(ad.textContent, color = Ink)
                                         if (ad.description.isNotBlank()) Text(ad.description, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                     }
