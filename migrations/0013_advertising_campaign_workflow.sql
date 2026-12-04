@@ -21,3 +21,5 @@ CREATE INDEX IF NOT EXISTS idx_ads_public_placement
 ON ads(enabled, placement, starts_at, ends_at);
 CREATE INDEX IF NOT EXISTS idx_ad_inquiries_payment
 ON ad_inquiries(payment_status, status, created_at);
+
+ALTER TABLE ads ADD COLUMN file_type TEXT;
