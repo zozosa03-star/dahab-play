@@ -245,10 +245,11 @@ tools.addEventListener("click",async e=>{
   if(kind==="ad-quote"){
    const amount=prompt("السعر بالليرة السورية؟");if(amount===null)return;
    const days=prompt("مدة الإعلان بالأيام (1 إلى 365)؟","7");if(days===null)return;
-   const placement=prompt("موضع العرض: home_banner / home_slider / video / gif / ticker / featured / bottom_banner / bottom_banner","home_banner");if(placement===null)return;
+   const placement=prompt("موضع العرض: home_banner / home_slider / video / gif / ticker / featured / bottom_banner","home_banner");if(placement===null)return;
    path="/api/owner/ads/"+id+"/review";payload={status:"approved",amount_minor:Number(amount),duration_days:Number(days),placement};
   }else if(kind==="ad-payment")path="/api/owner/ads/"+id+"/payment";
   else if(kind==="ad-publish"){path="/api/owner/ads/"+id+"/publish";payload={};}
+  else if(kind==="ad-status"){path="/api/owner/ads/"+id+"/status";payload={enabled:b.dataset.enabled==="1"};}
   else path=kind==="app-review"?"/api/owner/apps/"+id+"/review":kind==="app-status"?"/api/owner/apps/"+id+"/status":kind==="update-review"?"/api/owner/updates/"+id+"/review":kind==="ad-review"?"/api/owner/ads/"+id+"/review":"/api/owner/users/"+id+"/status";
   const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
   msg(d.message||"تم.");await loadOverview();
