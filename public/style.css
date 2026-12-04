@@ -1033,3 +1033,9 @@ html[data-store-theme="light"] .welcome-announcement-bot small{color:#655b49}
 @keyframes dahab-bot-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-42px)}}
 .bot-open:hover,.bot-open:focus-visible,.bot-open.is-chat-open{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.bot-open{animation:none;will-change:auto}}
+
+
+.development-notice{max-width:1100px;margin:14px auto 0;padding:13px 16px;border:1px solid #e4d3ac;border-right:4px solid #9a6b13;border-radius:12px;background:#fffaf0;color:#4d3a16;display:flex;flex-direction:column;gap:4px;line-height:1.6}
+.development-notice strong{color:#805a10;font-size:14px}
+.development-notice span{font-size:12px;color:#687078}
+@media(max-width:600px){.development-notice{margin:10px 12px 0}}
