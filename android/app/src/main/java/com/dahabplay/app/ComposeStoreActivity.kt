@@ -6,6 +6,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
 import android.net.Uri
 import android.os.Environment
 import androidx.compose.foundation.lazy.items
@@ -76,10 +79,28 @@ class ComposeStoreActivity : ComponentActivity() {
     private var authUser by mutableStateOf<AuthUser?>(null)
     private var cloudRefreshVersion by mutableIntStateOf(0)
     private var cloudStoreSections by mutableStateOf(storeSections)
+    private val pendingInstallDownloads = mutableMapOf<Long, String>()
+    private val installDownloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            val packageName = pendingInstallDownloads.remove(id) ?: return
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
+            val uri = manager.getUriForDownloadedFile(id) ?: return
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            runCatching { startActivity(installIntent) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sessionCookie = getSharedPreferences("dahab_native", MODE_PRIVATE).getString("session", "") ?: ""
+        val downloadFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installDownloadReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(installDownloadReceiver, downloadFilter)
         setContent {
             DahabTheme {
                 StoreRoot(
@@ -131,7 +152,9 @@ class ComposeStoreActivity : ComponentActivity() {
                     onDeleteOwnerAd = { id -> deleteOwnerAd(id) },
                     onAuthenticate = { email, password, displayName, create, developer -> authenticate(email, password, displayName, create, developer) },
                     onLogout = { logout() },
-                    onDownload = { path -> enqueueVerifiedDownload(path) },
+                    onDownload = { path, packageName -> enqueueVerifiedDownload(path, packageName) },
+                    onOpenInstalledApp = { packageName -> openInstalledApp(packageName) },
+                    onUninstallInstalledApp = { packageName -> requestUninstall(packageName) },
                     onOpenLegacy = { startActivity(android.content.Intent(this, NativeStoreActivity::class.java)) }
                 )
             }
@@ -729,7 +752,8 @@ class ComposeStoreActivity : ComponentActivity() {
                             version = item.optString("version", ""),
                             downloads = item.optInt("downloads", 0),
                             downloadPath = if (item.isNull("download_url")) "" else item.optString("download_url", ""),
-                            iconUrl = if (item.isNull("icon_url")) "" else item.optString("icon_url", "")
+                            iconUrl = if (item.isNull("icon_url")) "" else item.optString("icon_url", ""),
+                            packageName = item.optString("package_name", "")
                         ))
                     }
                 }
@@ -741,7 +765,24 @@ class ComposeStoreActivity : ComponentActivity() {
         }
     }
 
-    private fun enqueueVerifiedDownload(path: String) {
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(installDownloadReceiver) }
+        super.onDestroy()
+    }
+
+    private fun openInstalledApp(packageName: String) {
+        if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        runCatching { startActivity(launch) }
+    }
+
+    private fun requestUninstall(packageName: String) {
+        if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return
+        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
+        runCatching { startActivity(intent) }
+    }
+
+    private fun enqueueVerifiedDownload(path: String, packageName: String) {
         try {
             if (!path.matches(Regex("^/api/apps/[0-9a-fA-F-]{36}/download$"))) return
             val uri = Uri.parse(baseUrl + path)
@@ -757,7 +798,8 @@ class ComposeStoreActivity : ComponentActivity() {
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "dahabplay-" + System.currentTimeMillis() + ".apk")
             // Preserve the signed-in user session so completed downloads can earn configured points.
             if (sessionCookie.isNotBlank()) request.addRequestHeader("Cookie", sessionCookie)
-            manager.enqueue(request)
+            val downloadId = manager.enqueue(request)
+            if (packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) pendingInstallDownloads[downloadId] = packageName
         } catch (_: Exception) {
             // The native store screen remains available as a fallback for download errors.
         }
@@ -834,7 +876,8 @@ private data class StoreApp(
     val version: String,
     val downloads: Int,
     val downloadPath: String,
-    val iconUrl: String
+    val iconUrl: String,
+    val packageName: String
 )
 
 private val storeSections = listOf("رئيسية", "تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة")
@@ -890,7 +933,9 @@ private fun StoreRoot(
     onDeleteOwnerAd: suspend (String) -> String?,
     onAuthenticate: suspend (String, String, String, Boolean, Boolean) -> String?,
     onLogout: suspend () -> String?,
-    onDownload: (String) -> Unit,
+    onDownload: (String, String) -> Unit,
+    onOpenInstalledApp: (String) -> Unit,
+    onUninstallInstalledApp: (String) -> Unit,
     onOpenLegacy: () -> Unit
 ) {
     var selected by remember { mutableStateOf("رئيسية") }
@@ -1246,8 +1291,13 @@ private fun StoreRoot(
                             Text(app.name, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                             Text(app.description.ifBlank { "لا يوجد وصف متاح لهذا التطبيق حالياً." }, color = Ink, fontSize = 14.sp)
                             Text("التصنيف: ${app.category}  •  الإصدار: ${app.version}  •  التنزيلات: ${app.downloads}", color = Ink.copy(alpha = .62f), fontSize = 12.sp)
-                            if (app.downloadPath.isNotBlank()) {
-                                Button(onClick = { onDownload(app.downloadPath) }, modifier = Modifier.fillMaxWidth()) { Text("تثبيت / تنزيل") }
+                            val installed = app.packageName.isNotBlank() && runCatching { context.packageManager.getLaunchIntentForPackage(app.packageName) != null }.getOrDefault(false)
+                            if (installed) {
+                                Button(onClick = { onOpenInstalledApp(app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("فتح التطبيق") }
+                                OutlinedButton(onClick = { onUninstallInstalledApp(app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("إلغاء تثبيت التطبيق") }
+                            } else if (app.downloadPath.isNotBlank()) {
+                                Button(onClick = { onDownload(app.downloadPath, app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("تنزيل وتثبيت") }
+                                Text("بعد اكتمال التنزيل ستظهر شاشة تثبيت Android لتأكيد التثبيت.", color = Ink.copy(alpha = .6f), fontSize = 12.sp)
                             } else {
                                 Text("رابط التنزيل غير متاح حالياً.", color = Ink.copy(alpha = .6f))
                             }
