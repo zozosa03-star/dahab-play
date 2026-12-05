@@ -26,6 +26,56 @@ test("health endpoint reports the API is alive", async () => {
   assert.equal(body.ok, true);
 });
 
+test("owner can save a validated manual ad order", async () => {
+  const ids = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+  const updates = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return { run: async () => { updates.push({ sql, values }); return { meta: { changes: 1 } }; } };
+        },
+        all: async () => ({ results: ids.map(id => ({ id })) })
+      };
+    },
+    batch: async statements => {
+      for (const statement of statements) await statement.run();
+      return [];
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/manage/reorder", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ ids: [...ids].reverse() })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 200);
+  assert.deepEqual(updates.filter(item => /UPDATE ads SET sort_order/.test(item.sql)).map(item => item.values), [[0, ids[1]], [1, ids[0]]]);
+  assert.ok(updates.some(item => /owner_ads_reordered/.test(item.values[2])));
+});
+
+test("owner ad ordering rejects duplicate IDs", async () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const response = await worker.fetch(request("/api/owner/ads/manage/reorder", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ ids: [id, id] })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB: {} });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error, "invalid_order");
+});
+
+test("owner panel exposes controls to move and persist ad ordering", async () => {
+  const [adminHtml, adminScript] = await Promise.all([
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8")
+  ]);
+  assert.match(adminHtml, /id="save-ad-order"/);
+  assert.match(adminScript, /data-my-ad-move="up"/);
+  assert.match(adminScript, /data-my-ad-move="down"/);
+  assert.match(adminScript, /\/api\/owner\/ads\/manage\/reorder/);
+});
+
 test("public ad feed orders ads using the owner's saved manual order", async () => {
   let query = "";
   const DB = {
