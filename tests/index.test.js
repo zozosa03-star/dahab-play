@@ -40,6 +40,9 @@ test("web storefront explicitly applies cloud light and dark themes", async () =
   assert.match(cloudScript, /dataset\.storeTheme = appearance\.theme === "light" \? "light" : "dark"/);
   assert.match(stylesheet, /html\[data-store-theme="light"\]/);
   assert.match(stylesheet, /html\[data-store-theme="dark"\]/);
+  const adminScript = await readFile(new URL("../public/admin.js", import.meta.url), "utf8");
+  assert.match(adminScript, /p\.style\.background=background/);
+  assert.match(adminScript, /heading\.style\.color=primary/);
 });
 
 test("owner cloud panel exposes shared category controls and applies them to the config editor", async () => {
