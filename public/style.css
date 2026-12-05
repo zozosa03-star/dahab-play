@@ -875,7 +875,7 @@ html[data-store-theme="dark"]{
   --gold-soft:#292419;--gold-line:#5d4b29;--muted:#aaa69b;
 }
 html[data-store-theme="dark"],html[data-store-theme="dark"] body{
-  background:#10100f!important;color:#f8f5ed!important;
+  background:var(--bg)!important;color:var(--dahab-text,#f8f5ed)!important;
 }
 html[data-store-theme="dark"] .top,
 html[data-store-theme="dark"] .cats,
@@ -885,13 +885,13 @@ html[data-store-theme="dark"] .store-content,
 html[data-store-theme="dark"] main,
 html[data-store-theme="dark"] .view-panel,
 html[data-store-theme="dark"] .bottom-nav{
-  background:#10100f!important;color:#f8f5ed!important;border-color:#343127!important;
+  background:var(--bg)!important;color:var(--dahab-text,#f8f5ed)!important;border-color:var(--gold-line,#343127)!important;
 }
-html[data-store-theme="dark"] .top{background:#10100fee!important;box-shadow:0 3px 16px #0008!important}
+html[data-store-theme="dark"] .top{background:color-mix(in srgb,var(--bg) 94%,transparent)!important;box-shadow:0 3px 16px #0008!important}
 html[data-store-theme="dark"] .brand,
 html[data-store-theme="dark"] .section-head h2,
 html[data-store-theme="dark"] h2,
-html[data-store-theme="dark"] h3{color:#e7c46b!important}
+html[data-store-theme="dark"] h3{color:var(--gold)!important}
 html[data-store-theme="dark"] .app,
 html[data-store-theme="dark"] .empty,
 html[data-store-theme="dark"] .reserved-apps,
@@ -899,18 +899,18 @@ html[data-store-theme="dark"] .reserved-app-slot,
 html[data-store-theme="dark"] .store-menu,
 html[data-store-theme="dark"] .settings-card,
 html[data-store-theme="dark"] #points-panel{
-  background:#1b1a17!important;color:#f8f5ed!important;border-color:#514329!important;
+  background:var(--panel)!important;color:var(--dahab-text,#f8f5ed)!important;border-color:var(--gold-line,#514329)!important;
 }
 html[data-store-theme="dark"] input,
 html[data-store-theme="dark"] select,
 html[data-store-theme="dark"] textarea,
 html[data-store-theme="dark"] .search-capsule{
-  background:#24231f!important;color:#f8f5ed!important;border-color:#62583b!important;
+  background:var(--panel)!important;color:var(--dahab-text,#f8f5ed)!important;border-color:var(--gold-line,#62583b)!important;
 }
 html[data-store-theme="dark"] button,
 html[data-store-theme="dark"] .menu-link,
 html[data-store-theme="dark"] .view-button{
-  background:#29271f!important;color:#f8f5ed!important;border-color:#494332!important;
+  background:var(--dahab-primary,var(--panel))!important;color:var(--dahab-text,#f8f5ed)!important;border-color:var(--gold)!important;
 }
 html[data-store-theme="dark"] .top button,
 html[data-store-theme="dark"] .top-actions #install-app,
@@ -919,30 +919,36 @@ html[data-store-theme="dark"] .settings-section-toggle,
 html[data-store-theme="dark"] #settings-install-app,
 html[data-store-theme="dark"] .prayer-audio-actions button,
 html[data-store-theme="dark"] .prayer-clock-settings button{
-  background:#292419!important;color:#f1d58c!important;border-color:#80652f!important;
+  background:var(--dahab-primary,var(--panel))!important;color:var(--gold)!important;border-color:var(--gold)!important;
 }
-html[data-store-theme="dark"] .settings-section-icon{background:#493a1e!important;color:#f7d987!important}
+html[data-store-theme="dark"] .settings-section-icon{background:var(--panel)!important;color:var(--gold)!important}
 html[data-store-theme="dark"] .settings-section-body,
 html[data-store-theme="dark"] #prayer-center .prayer-settings-body{
-  background:#171612!important;color:#f8f5ed!important;border-color:#5d4b29!important;
+  background:var(--panel)!important;color:var(--dahab-text,#f8f5ed)!important;border-color:var(--gold-line,#5d4b29)!important;
 }
-html[data-store-theme="dark"] #prayer-audio-status{background:#242118!important;color:#f1d58c!important;border-color:#5d4b29!important}
+html[data-store-theme="dark"] #prayer-audio-status{background:var(--panel)!important;color:var(--dahab-text,#f8f5ed)!important;border-color:var(--gold)!important}
 html[data-store-theme="dark"] .app p,
 html[data-store-theme="dark"] .app .meta,
 html[data-store-theme="dark"] .panel-note,
 html[data-store-theme="dark"] .section-head span,
-html[data-store-theme="dark"] footer{color:#aaa69b!important}
+html[data-store-theme="dark"] footer{color:var(--dahab-text,#aaa69b)!important}
 html[data-store-theme="dark"] .prayer-compact-meta,
-html[data-store-theme="dark"] .prayer-time-card{background:#211f19!important;border-color:#51452c!important}
+html[data-store-theme="dark"] .prayer-time-card{background:var(--panel)!important;border-color:var(--gold-line,#51452c)!important}
 html[data-store-theme="dark"] .prayer-compact-line span,
-html[data-store-theme="dark"] .prayer-compact-line strong{color:#e5d8b9!important}
+html[data-store-theme="dark"] .prayer-compact-line strong{color:var(--dahab-text,#e5d8b9)!important}
 html[data-store-theme="dark"] #auth-dialog,
 html[data-store-theme="dark"] #advertise-dialog,
 html[data-store-theme="dark"] #app-detail-dialog{
-  background:#171713!important;color:#f8f5ed!important;border-color:#5d4b29!important;
+  background:var(--panel)!important;color:var(--dahab-text,#f8f5ed)!important;border-color:var(--gold-line,#5d4b29)!important;
 }
-html[data-store-theme="dark"] .prayer-audio-actions button,
-html[data-store-theme="dark"] .prayer-clock-settings button{min-height:42px}
+html[data-store-theme="dark"] .ad,
+html[data-store-theme="dark"] [data-advertisement]{
+  background:var(--dahab-ad-background,var(--panel))!important;
+  color:var(--dahab-ad-text,var(--dahab-text,#f8f5ed))!important;
+  border-color:var(--dahab-ad-highlight,var(--gold))!important;
+}
+html[data-store-theme="dark"] .ad strong,
+html[data-store-theme="dark"] [data-advertisement] strong{color:var(--dahab-ad-highlight,var(--gold))!important}
 @media(max-width:600px){.prayer-audio-actions button,.prayer-clock-settings button{flex:1 1 100%}}
 
 
