@@ -42,6 +42,22 @@ test("confirmed Sham Cash account is shown to advertisers and developers", async
   assert.match(developer, /payment-info|account_identifier|شام كاش/);
 });
 
+test("Sham Cash wallet is shown to advertisers and lifetime developers", async () => {
+  const [worker, developer, migration, home] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/developer.html", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0010_developer_lifetime_payments.sql", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8")
+  ]);
+  assert.match(migration, /9731711f46350e9c572ddde3350cb1b5/);
+  assert.match(worker, /AS sham_cash_account FROM ad_inquiries/);
+  assert.match(home, /advertiseShamCashAccount\.textContent/);
+  assert.match(developer, /\/api\/developer\/payment-info/);
+  assert.match(developer, /\/api\/developer\/payment-request/);
+  assert.match(developer, /developer-payment-wallet/);
+  assert.match(developer, /uploadPanel\.hidden=!lifetimeActivated/);
+});
+
 test("owner advertising quotes use the agreed default campaign rates", async () => {
   const admin = await readFile(new URL("../public/admin.js", import.meta.url), "utf8");
   assert.match(admin, /label:"بانر الرئيسية",price:50000/);
