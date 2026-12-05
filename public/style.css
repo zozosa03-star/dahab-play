@@ -1178,3 +1178,21 @@ html[data-store-theme="light"] [data-advertisement] strong{color:var(--dahab-ad-
 .live-ad-ticker-track a{
   color:var(--dahab-ad-highlight,var(--gold));
 }
+
+
+/* The placement containers themselves must follow the cloud palette too. */
+.live-ad-ticker,.live-ad-slider,.live-ad-video,.live-ad-gif,.live-ad-featured{
+  background:var(--dahab-ad-background,var(--dahab-primary))!important;
+  color:var(--dahab-ad-text,#fff)!important;
+  border-color:var(--dahab-ad-highlight,var(--gold))!important;
+}
+.live-ad-ticker{background:var(--dahab-ad-background,var(--dahab-primary))!important;color:var(--dahab-ad-text,#fff)!important}
+.live-ad-bottom{
+  background:color-mix(in srgb,var(--dahab-ad-background,var(--dahab-primary)) 95%,transparent)!important;
+  border-top-color:var(--dahab-ad-highlight,var(--gold))!important;
+}
+.live-ad-featured>a,.live-ad-featured>article{
+  background:var(--dahab-ad-background,var(--dahab-primary))!important;
+  color:var(--dahab-ad-text,#fff)!important;
+  border:1px solid var(--dahab-ad-highlight,var(--gold));
+}
