@@ -1033,6 +1033,7 @@ private fun StoreRoot(
     var editingAdAsset by remember { mutableStateOf("") }
     var editingAdTarget by remember { mutableStateOf("") }
     var editingAdPlacement by remember { mutableStateOf("home_banner") }
+    var editingAdPlacementExpanded by remember { mutableStateOf(false) }
     var editingAdDays by remember { mutableStateOf("7") }
     var editingAdEnabled by remember { mutableStateOf(true) }
     var adActionError by remember { mutableStateOf<String?>(null) }
@@ -1927,7 +1928,28 @@ private fun StoreRoot(
                                 OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("النص أو كود HTML") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                                 OutlinedTextField(value = editingAdAsset, onValueChange = { editingAdAsset = it }, label = { Text("رابط الصورة أو GIF أو الفيديو (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = editingAdTarget, onValueChange = { editingAdTarget = it }, label = { Text("رابط الوجهة عند الضغط (مطلوب، HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = editingAdPlacement, onValueChange = { editingAdPlacement = it }, label = { Text("الموضع: home_banner / home_slider / video / gif / ticker / featured / bottom_banner") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                val adPlacements = listOf(
+                                    "home_banner" to "بنر الرئيسية",
+                                    "home_slider" to "سلايدر الصور",
+                                    "video" to "إعلان فيديو",
+                                    "gif" to "إعلان GIF",
+                                    "ticker" to "الشريط النصي المتحرك",
+                                    "featured" to "إعلان مميز",
+                                    "bottom_banner" to "البنر السفلي الثابت"
+                                )
+                                Box {
+                                    OutlinedButton(onClick = { editingAdPlacementExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("موضع الإعلان: " + (adPlacements.firstOrNull { it.first == editingAdPlacement }?.second ?: "بنر الرئيسية"))
+                                    }
+                                    DropdownMenu(expanded = editingAdPlacementExpanded, onDismissRequest = { editingAdPlacementExpanded = false }) {
+                                        adPlacements.forEach { (value, label) ->
+                                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                editingAdPlacement = value
+                                                editingAdPlacementExpanded = false
+                                            })
+                                        }
+                                    }
+                                }
                                 OutlinedTextField(value = editingAdDays, onValueChange = { editingAdDays = it.filter(Char::isDigit).take(3) }, label = { Text("مدة العرض بالأيام (1–365)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(checked = editingAdEnabled, onCheckedChange = { editingAdEnabled = it })
