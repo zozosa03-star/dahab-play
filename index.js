@@ -2167,7 +2167,13 @@ export default {
         const enabled = body?.enabled === true ? 1 : 0;
         const duration = Number(body?.duration_days);
         if (title.length < 2 || !["html","text","image","gif","video"].includes(contentType) || !["home_banner","home_slider","video","gif","ticker","featured","bottom_banner"].includes(placement)) return json({ error: "invalid_fields", message: "تحقق من عنوان الإعلان ونوعه ومكان عرضه." }, 400);
-        if (["image","gif","video"].includes(contentType) && !assetUrl) return json({ error: "asset_required", message: "أدخل رابط الصورة أو GIF أو الفيديو." }, 400);
+        if (["image","gif","video"].includes(contentType) && !assetUrl && !creativeFile) {
+          let savedAsset = null;
+          if (body?.id) {
+            try { savedAsset = await env.DB.prepare("SELECT asset_key FROM ads WHERE id=?").bind(id).first(); } catch {}
+          }
+          if (!savedAsset?.asset_key) return json({ error: "asset_required", message: "ارفع ملف الإعلان أو أدخل رابطه." }, 400);
+        }
         if (assetUrl) { try { if (new URL(assetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_asset_url" }, 400); } }
         if (creativeFile) {
           const allowed = ["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm"];
