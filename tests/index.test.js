@@ -999,3 +999,66 @@ test("native downloads forward the signed-in session for download rewards", asyn
   assert.match(downloadFunction, /sessionCookie\.isNotBlank\(\)/);
   assert.match(downloadFunction, /request\.addRequestHeader\("Cookie", sessionCookie\)/);
 });
+
+test("owner can verify an advertiser payment reference only after it is submitted", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return { run: async () => {
+          statements.push({ sql, values });
+          return { meta: { changes: 1 } };
+        } };
+      } };
+    }
+  };
+  const id = "88888888-8888-4888-8888-888888888888";
+  const response = await worker.fetch(request("/api/owner/ads/" + id + "/payment", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "verified", note: "تمت مطابقة العملية" })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 200);
+  const update = statements.find(item => /UPDATE ad_inquiries SET payment_status/.test(item.sql));
+  assert.ok(update);
+  assert.equal(update.values[0], "verified");
+  assert.equal(update.values[2], id);
+  assert.match(update.sql, /payment_status='pending_verification'/);
+  assert.ok(statements.some(item => /INSERT INTO audit_log/.test(item.sql)));
+});
+
+test("verified advertiser campaign publishes with an explicit finite schedule", async () => {
+  const statements = [];
+  const inquiryId = "99999999-9999-4999-8999-999999999999";
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          first: async () => ({
+            id: inquiryId, title: "حملة اختبار", description: "وصف إعلان اختباري",
+            target_url: "https://example.com", status: "approved", payment_status: "verified",
+            duration_days: 7, placement: "home_banner", ad_type: "banner_code",
+            html_code: "<div>creative</div>", file_key: null, file_type: null
+          }),
+          run: async () => ({ meta: { changes: 1 } })
+        };
+      } };
+    },
+    batch: async items => {
+      statements.push(...items.map(item => item.sql));
+      return [];
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/" + inquiryId + "/publish", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: "{}"
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(body.id);
+  assert.match(body.message, /تم نشر الإعلان حتى/);
+  assert.ok(statements.some(sql => /INSERT INTO ads/.test(sql) && /ends_at/.test(sql)));
+  assert.ok(statements.some(sql => /UPDATE ad_inquiries SET published_ad_id/.test(sql)));
+  assert.ok(statements.some(sql => /INSERT INTO audit_log/.test(sql)));
+});
