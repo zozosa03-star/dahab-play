@@ -1862,7 +1862,10 @@ export default {
         let body; try { body = await request.json(); } catch { return json({ error:"invalid_json" },400); }
         const appId = cleanText(body?.app_id,64);
         const points = Number(body?.points);
-        const enabled = body?.enabled === true ? 1 : 0;
+        if (typeof body?.enabled !== "boolean") {
+          return json({ error:"invalid_app_point_reward_enabled",message:"حدد حالة تفعيل النقاط بوضوح." },400);
+        }
+        const enabled = body.enabled ? 1 : 0;
         if (!/^[0-9a-f-]{36}$/i.test(appId) || !Number.isSafeInteger(points) || points < 1 || points > 1000000) {
           return json({ error:"invalid_app_point_reward",message:"اختر تطبيقاً وحدد عدداً صحيحاً للنقاط أكبر من صفر." },400);
         }
