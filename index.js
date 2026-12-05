@@ -1539,8 +1539,8 @@ export default {
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       try {
-        const { results } = await env.DB.prepare("SELECT id,title,html_code FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 10").all();
-        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=60" });
+        const { results } = await env.DB.prepare("SELECT id,title,html_code,ad_type,target_url FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 40").all();
+        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=30" });
       } catch { return json({ ads: [] }); }
     }
 
@@ -1921,7 +1921,7 @@ export default {
 
       if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT id,title,html_code,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
+          const { results } = await env.DB.prepare("SELECT id,title,html_code,ad_type,target_url,media_url,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
         } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
       }
@@ -1930,13 +1930,21 @@ export default {
         const id = cleanText(body?.id, 64) || crypto.randomUUID();
         const title = cleanText(body?.title, 120);
         const html = typeof body?.html_code === "string" ? body.html_code.trim() : "";
+        const adType = cleanText(body?.ad_type, 24) || "html";
+        const targetUrl = cleanText(body?.target_url, 500);
+        const mediaUrl = cleanText(body?.media_url, 500);
+        const startsAt = cleanText(body?.starts_at, 40) || null;
+        const endsAt = cleanText(body?.ends_at, 40) || null;
         const enabled = body?.enabled === true ? 1 : 0;
-        if (title.length < 2 || html.length < 20 || html.length > 60000) return json({ error: "invalid_fields", message: "اكتب عنواناً والصق كود HTML بين 20 و60000 حرف." }, 400);
+        const datePattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/;
+        if (title.length < 2 || html.length < 20 || html.length > 60000 || !["html","image","gif","video","text"].includes(adType)) return json({ error: "invalid_fields", message: "تحقق من عنوان الإعلان ونوعه ومحتواه." }, 400);
+        if ((startsAt && !datePattern.test(startsAt)) || (endsAt && !datePattern.test(endsAt)) || (startsAt && endsAt && startsAt >= endsAt)) return json({ error: "invalid_ad_dates", message: "تحقق من تاريخ البداية والنهاية." }, 400);
+        for (const value of [targetUrl, mediaUrl]) if (value) { try { if (new URL(value).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_ad_url", message: "روابط الإعلان يجب أن تبدأ بـ HTTPS." }, 400); } }
         try {
-          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled) VALUES (?,?,?, ?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,enabled).run();
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled})).run();
-          return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);
-        } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
+          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,ad_type,target_url,media_url,starts_at,ends_at,enabled) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,ad_type=excluded.ad_type,target_url=excluded.target_url,media_url=excluded.media_url,starts_at=excluded.starts_at,ends_at=excluded.ends_at,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,adType,targetUrl||null,mediaUrl||null,startsAt,endsAt,enabled).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled,ad_type:adType,starts_at:startsAt,ends_at:endsAt})).run();
+          return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان وجدولته/نشره." : "تم حفظ الإعلان كمسودة." }, 201);
+        } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق migration 0013." }, 500); }
       }
       const managedAdPrefix = "/api/owner/ads/manage/";
       const managedAdId = url.pathname.startsWith(managedAdPrefix) ? url.pathname.slice(managedAdPrefix.length) : "";
