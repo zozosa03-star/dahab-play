@@ -1094,12 +1094,12 @@ private fun StoreRoot(
                         }
                     }
                     NavigationBar(containerColor = Emerald, contentColor = Ivory, tonalElevation = 0.dp) {
-                        val icons = listOf(Icons.Default.Home, Icons.Default.SportsEsports, Icons.Default.Forum, Icons.Default.School, Icons.Default.Apps, Icons.Default.MenuBook, Icons.Default.Article)
+                        val icons = listOf(Icons.Default.Home, Icons.Default.Forum, Icons.Default.SportsEsports, Icons.Default.Build, Icons.Default.School, Icons.Default.Apps, Icons.Default.Apps, Icons.Default.MenuBook)
                         cloudSections.forEachIndexed { index, section ->
                             NavigationBarItem(
                                 selected = selected == section,
                                 onClick = { selected = section },
-                                icon = { Icon(icons[index], contentDescription = section, modifier = Modifier.size(19.dp)) },
+                                icon = { Icon(icons.getOrElse(index) { Icons.Default.Apps }, contentDescription = section, modifier = Modifier.size(19.dp)) },
                                 label = { Text(section, fontSize = 9.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Gold,
