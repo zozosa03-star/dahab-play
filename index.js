@@ -2157,7 +2157,7 @@ export default {
           return json({ error: "invalid_order", message: "قائمة ترتيب الإعلانات غير صالحة." }, 400);
         }
         try {
-          const current = await env.DB.prepare("SELECT id FROM ads").all();
+          const current = await env.DB.prepare("SELECT id FROM ads ORDER BY sort_order ASC, created_at DESC LIMIT 100").all();
           const known = (current.results || []).map(ad => ad.id);
           if (known.length !== ids.length || known.some(id => !ids.includes(id))) {
             return json({ error: "stale_order", message: "تغيّرت قائمة الإعلانات. حدّث القائمة ثم أعد الترتيب." }, 409);
