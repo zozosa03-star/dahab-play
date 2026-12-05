@@ -97,6 +97,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadOwnerUsers = { fetchOwnerUsers() },
                     loadOwnerSessions = { fetchOwnerSessions() },
                     loadOwnerAutomation = { fetchOwnerAutomation() },
+                    loadOwner2113Catalog = { fetchOwner2113Catalog() },
+                    onImportOwner2113App = { packageName -> importOwner2113App(packageName) },
                     loadOwnerRewardLevels = { fetchOwnerRewardLevels() },
                     loadOwnerAppPointRewards = { fetchOwnerAppPointRewards() },
                     onSaveOwnerAppPointReward = { appId, points, enabled -> saveOwnerAppPointReward(appId, points, enabled) },
@@ -460,6 +462,29 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/owner/automation", "POST", JSONObject().put("action", "toggle").put("enabled", enabled)).optString("message", "تم تحديث إعداد السحب التلقائي.")
     } catch (e: Exception) { e.message ?: "تعذر تحديث إعداد السحب التلقائي." }
 
+    private suspend fun fetchOwner2113Catalog(): Owner2113Catalog = try {
+        val root = apiRequest("api/owner/apps/2113-catalog")
+        val array = root.optJSONArray("apps") ?: JSONArray()
+        val entries = buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(Owner2113App(
+                    item.optString("name"), item.optString("package_name"), item.optString("version"),
+                    item.optString("license"), item.optString("category"), item.optLong("size"),
+                    item.optString("source"), item.optString("signed_by")
+                ))
+            }
+        }
+        Owner2113Catalog(entries, root.optInt("count"), root.optInt("imported_count"), root.optInt("target_count", 150), "")
+    } catch (e: Exception) {
+        Owner2113Catalog(emptyList(), 0, 0, 150, e.message ?: "تعذر تحميل كتالوج 2113.")
+    }
+
+    private suspend fun importOwner2113App(packageName: String): String? = try {
+        apiRequest("api/owner/apps/import-2113", "POST", JSONObject().put("package_name", packageName))
+            .optString("message", "تم استيراد التطبيق.")
+    } catch (e: Exception) { e.message ?: "تعذر استيراد التطبيق." }
+
     private suspend fun fetchOwnerSessions(): List<OwnerSession> = try {
         val array = apiRequest("api/owner/security").optJSONArray("sessions") ?: JSONArray()
         buildList {
@@ -734,6 +759,8 @@ private data class DeveloperRequestStatus(val status: String, val note: String, 
 private data class OwnerUser(val uid: String, val displayName: String, val email: String, val role: String, val status: String)
 private data class OwnerSession(val id: String, val createdAt: String, val expiresAt: String, val isCurrent: Boolean)
 private data class OwnerAutomation(val enabled: Boolean, val batchSize: Int, val lastRunAt: String, val lastStatus: String, val lastSummary: String, val totalRuns: Int, val imported: Int, val skipped: Int, val failed: Int)
+private data class Owner2113App(val name: String, val packageName: String, val version: String, val license: String, val category: String, val size: Long, val source: String, val signedBy: String)
+private data class Owner2113Catalog(val apps: List<Owner2113App>, val count: Int, val importedCount: Int, val targetCount: Int, val error: String)
 private data class RewardLevels(val bronze: String, val silver: String, val gold: String, val platinum: String)
 private data class OwnerAppPointReward(val appId: String, val name: String, val category: String, val version: String, val points: String, val enabled: Boolean)
 private data class OwnerAdRequest(val id: String, val advertiser: String, val contact: String, val title: String, val description: String, val targetUrl: String, val adType: String, val status: String, val quotedAmount: Long, val currency: String, val durationDays: Int, val placement: String, val paymentReference: String, val paymentStatus: String, val publishedAdId: String, val publishedAdEnabled: Boolean)
@@ -767,6 +794,8 @@ private fun StoreRoot(
     loadOwnerUsers: suspend () -> List<OwnerUser>,
     loadOwnerSessions: suspend () -> List<OwnerSession>,
     loadOwnerAutomation: suspend () -> OwnerAutomation,
+    loadOwner2113Catalog: suspend () -> Owner2113Catalog,
+    onImportOwner2113App: suspend (String) -> String?,
     loadOwnerRewardLevels: suspend () -> RewardLevels,
     loadOwnerAppPointRewards: suspend () -> List<OwnerAppPointReward>,
     onSaveOwnerAppPointReward: suspend (String, String, Boolean) -> String?,
@@ -826,6 +855,8 @@ private fun StoreRoot(
     var ownerUsers by remember { mutableStateOf<List<OwnerUser>>(emptyList()) }
     var ownerSessions by remember { mutableStateOf<List<OwnerSession>>(emptyList()) }
     var ownerAutomation by remember { mutableStateOf(OwnerAutomation(false, 5, "", "", "", 0, 0, 0, 0)) }
+    var owner2113Catalog by remember { mutableStateOf(Owner2113Catalog(emptyList(), 0, 0, 150, "")) }
+    var owner2113Message by remember { mutableStateOf<String?>(null) }
     var rewardLevels by remember { mutableStateOf(RewardLevels("0", "100", "500", "1000")) }
     var rewardLevelsMessage by remember { mutableStateOf<String?>(null) }
     var ownerAppPointRewards by remember { mutableStateOf<List<OwnerAppPointReward>>(emptyList()) }
@@ -917,6 +948,11 @@ private fun StoreRoot(
             ownerAppPointRewardDrafts = ownerAppPointRewards.associate { it.appId to it.points }
             ownerAppPointRewardMessage = null
             sectionBusy = false
+        } else if (selected == "كتالوج 2113" && user?.role == "owner") {
+            sectionBusy = true
+            owner2113Catalog = loadOwner2113Catalog()
+            owner2113Message = null
+            sectionBusy = false
         } else if (selected == "الأتمتة" && user?.role == "owner") {
             sectionBusy = true
             ownerAutomation = loadOwnerAutomation()
@@ -1003,6 +1039,7 @@ private fun StoreRoot(
                         add("إدارة المستخدمين")
                         add("الأمان")
                         add("الأتمتة")
+                        add("كتالوج 2113")
                         add("مستويات النقاط")
                         add("نقاط التطبيقات")
                         add("طلبات الإعلانات")
@@ -1026,6 +1063,7 @@ private fun StoreRoot(
                                     "إدارة المستخدمين" -> { selected = item; ownerUsersError = null }
                                     "الأمان" -> { selected = item; ownerSecurityMessage = null }
                                     "الأتمتة" -> { selected = item; ownerAutomationMessage = null }
+                                    "كتالوج 2113" -> { selected = item; owner2113Message = null }
                                     "مستويات النقاط" -> { selected = item; rewardLevelsMessage = null }
                                     "نقاط التطبيقات" -> { selected = item; ownerAppPointRewardMessage = null }
                                     "طلبات الإعلانات" -> { selected = item; ownerAdRequestError = null }
@@ -1443,6 +1481,40 @@ private fun StoreRoot(
                                     }
                                 }
                                 OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerAppPointRewards = loadOwnerAppPointRewards(); ownerAppPointRewardDrafts = ownerAppPointRewards.associate { it.appId to it.points }; sectionBusy = false } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("تحديث قائمة التطبيقات") }
+                            }
+                        } else if (selected == "كتالوج 2113") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("كتالوج التطبيقات المؤهلة من 2113. الاستيراد يتم بعد التحقق من سياسة المصدر، والحد الإجمالي المعتمد 150 تطبيقاً.", color = Ink)
+                                Text("المتاح في الكتالوج: ${owner2113Catalog.count} • المستورد: ${owner2113Catalog.importedCount} / ${owner2113Catalog.targetCount}", color = Emerald, fontWeight = FontWeight.Bold)
+                                owner2113Catalog.error.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                owner2113Message?.let { Text(it, color = Emerald) }
+                                OutlinedButton(onClick = { scope.launch {
+                                    sectionBusy = true
+                                    owner2113Catalog = loadOwner2113Catalog()
+                                    sectionBusy = false
+                                } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("تحديث الكتالوج") }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (owner2113Catalog.apps.isEmpty() && owner2113Catalog.error.isBlank()) Text("لا توجد تطبيقات مؤهلة حالياً.", color = Ink.copy(alpha = .65f))
+                                owner2113Catalog.apps.forEach { entry ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(entry.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(entry.packageName, color = Ink, fontSize = 12.sp)
+                                            Text("التصنيف: ${entry.category} • الإصدار: ${entry.version}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                            Text("الترخيص: ${entry.license} • المصدر: ${entry.source}", color = Ink.copy(alpha = .7f), fontSize = 11.sp)
+                                            Button(onClick = {
+                                                scope.launch {
+                                                    sectionBusy = true
+                                                    owner2113Message = onImportOwner2113App(entry.packageName)
+                                                    owner2113Catalog = loadOwner2113Catalog()
+                                                    sectionBusy = false
+                                                }
+                                            }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy && owner2113Catalog.importedCount < owner2113Catalog.targetCount) { Text("استيراد هذا التطبيق") }
+                                        }
+                                    }
+                                }
                             }
                         } else if (selected == "الأتمتة") {
                             if (user?.role != "owner") {
