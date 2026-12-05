@@ -285,7 +285,7 @@ test("owner-selected app points require a complete download, retry after interru
             return null;
           },
           run: async () => {
-            if (sql.includes("INSERT INTO app_point_claims")) claim = { id: values[0], status: "pending" };
+            if (sql.includes("INSERT OR IGNORE INTO app_point_claims")) claim = { id: values[0], status: "pending" };
             return { meta: { changes: 1 } };
           }
         };
