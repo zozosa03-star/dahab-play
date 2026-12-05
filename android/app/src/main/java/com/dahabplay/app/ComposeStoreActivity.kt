@@ -1970,6 +1970,7 @@ private fun StoreRoot(
                                 OutlinedButton(onClick = { editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdAsset = ""; editingAdTarget = ""; editingAdEnabled = true; editingAdType = "html"; editingAdPlacement = "home_banner"; editingAdDays = "7"; adActionError = null }, modifier = Modifier.fillMaxWidth()) { Text("إعلان جديد") }
                                 HorizontalDivider()
                                 Text("الإعلانات المحفوظة", color = Emerald, fontWeight = FontWeight.Bold)
+                                adActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (managedAds.isEmpty()) Text("لا توجد إعلانات محفوظة.", color = Ink.copy(alpha = .65f))
                                 managedAds.forEachIndexed { adIndex, ad ->
