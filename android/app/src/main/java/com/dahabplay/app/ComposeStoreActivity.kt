@@ -74,6 +74,7 @@ class ComposeStoreActivity : ComponentActivity() {
     private val baseUrl = "https://dahab-play.zozosa03.workers.dev/"
     private var sessionCookie: String = ""
     private var authUser by mutableStateOf<AuthUser?>(null)
+    private var cloudRefreshVersion by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,6 +83,7 @@ class ComposeStoreActivity : ComponentActivity() {
             DahabTheme {
                 StoreRoot(
                     user = authUser,
+                    cloudRefreshVersion = cloudRefreshVersion,
                     loadAds = { fetchAds() },
                     loadCatalog = { category, query -> fetchCatalog(category, query) },
                     loadAccountSection = { section -> fetchAccountSection(section) },
@@ -134,6 +136,7 @@ class ComposeStoreActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        cloudRefreshVersion += 1
         lifecycleScope.launch { refreshCloudAppearance() }
     }
 
@@ -736,6 +739,7 @@ private val storeSections = listOf("رئيسية", "ألعاب", "تواصل", "
 @Composable
 private fun StoreRoot(
     user: AuthUser?,
+    cloudRefreshVersion: Int,
     loadAds: suspend () -> List<AdCard>,
     loadCatalog: suspend (String, String) -> List<StoreApp>,
     loadAccountSection: suspend (String) -> String,
@@ -870,11 +874,12 @@ private fun StoreRoot(
         }.build()
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(cloudRefreshVersion) {
+        loadingAds = true
         ads = loadAds()
         loadingAds = false
     }
-    LaunchedEffect(selected, appliedQuery) {
+    LaunchedEffect(selected, appliedQuery, cloudRefreshVersion) {
         if (selected in listOf("رئيسية", "ألعاب", "تواصل", "تعليم", "تطبيقات", "كتب", "مدونات")) {
             loadingApps = true
             apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
