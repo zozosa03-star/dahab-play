@@ -2222,16 +2222,16 @@ private fun StoreRoot(
                         } else {
                             ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured") }
                                 .forEach { ad ->
-                                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
+                                Card(colors = CardDefaults.cardColors(containerColor = adBackgroundColorState.value), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
                                     if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
                                 }) {
                                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
+                                        Text(ad.title, color = adHighlightColorState.value, fontWeight = FontWeight.Bold)
                                         if (ad.contentType == "html" && ad.htmlCode.isNotBlank()) AdHtmlContent(ad.htmlCode)
                                         if (ad.contentType == "video" && ad.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(ad.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(200.dp), update = { video -> if (!video.isPlaying) video.start() })
                                         if ((ad.contentType == "image" || ad.contentType == "gif") && ad.imageUrl.startsWith("https://")) AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(if (ad.contentType == "gif") 160.dp else 170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
-                                        if (ad.textContent.isNotBlank()) Text(ad.textContent, color = Ink)
-                                        if (ad.description.isNotBlank()) Text(ad.description, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                        if (ad.textContent.isNotBlank()) Text(ad.textContent, color = adTextColorState.value)
+                                        if (ad.description.isNotBlank()) Text(ad.description, color = adTextColorState.value.copy(alpha = .75f), fontSize = 12.sp)
                                     }
                                 }
                             }
