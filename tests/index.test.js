@@ -834,3 +834,18 @@ test("lifetime developer payments use a separate table from legacy subscriptions
   assert.match(migration, /CREATE TABLE IF NOT EXISTS developer_payment_settings/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS developer_payment_requests/);
 });
+
+
+test("advertising migration adds every owner-managed ad creative column", async () => {
+  const [baseSchema, migration, workerSource] = await Promise.all([
+    readFile(new URL("../schema.sql", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0013_advertising_campaign_workflow.sql", import.meta.url), "utf8"),
+    readFile(new URL("../index.js", import.meta.url), "utf8")
+  ]);
+  const adsTable = baseSchema.match(/CREATE TABLE IF NOT EXISTS ads \(([\s\S]*?)\n\);/);
+  assert.ok(adsTable, "base ads table exists");
+  assert.doesNotMatch(adsTable[1], /\bhtml_code\b/);
+  assert.match(migration, /ALTER TABLE ads ADD COLUMN html_code TEXT;/);
+  assert.match(workerSource, /INSERT INTO ads \([^)]*html_code/);
+  assert.match(workerSource, /SELECT id,title,description,html_code/);
+});
