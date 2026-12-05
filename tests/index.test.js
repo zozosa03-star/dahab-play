@@ -7,6 +7,23 @@ const request = (path, options = {}) =>
   new Request("https://dahab-play.test" + path, options);
 
 
+
+test("owner APK uploads enforce a server-side limit of ten per ten-minute window", async () => {
+  const [workerSource, schema, migration, adminHtml] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../schema.sql", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0016_owner_app_upload_limit.sql", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8")
+  ]);
+  assert.match(workerSource, /async function reserveOwnerAppUploadSlot\(db, ownerUid\)/);
+  assert.match(workerSource, /upload_count < 10/);
+  assert.match(workerSource, /datetime\(owner_app_upload_windows\.window_started_at, '\+10 minutes'\)/);
+  assert.match(workerSource, /owner_upload_rate_limited/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS owner_app_upload_windows/);
+  assert.match(migration, /upload_count INTEGER NOT NULL DEFAULT 0 CHECK\(upload_count BETWEEN 0 AND 10\)/);
+  assert.match(adminHtml, /10 تطبيقات خلال كل 10 دقائق/);
+});
+
 test("Facebook Lite is listed with Meta as developer and an official destination", async () => {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   assert.match(source, /name:"Facebook Lite",category:"تواصل",developer:"Meta"/);
