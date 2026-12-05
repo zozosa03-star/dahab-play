@@ -1264,15 +1264,17 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E8)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .55f))
-                    ) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("دهب بلاي قيد التطوير", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("نعمل على استكمال المتجر وتحسين ميزاته. قد لا تكون بعض الخدمات متاحة حالياً.", color = Ink.copy(alpha = .78f), fontSize = 12.sp, lineHeight = 17.sp)
+                if (selected != "رئيسية") {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E8)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .55f))
+                        ) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("دهب بلاي قيد التطوير", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("نعمل على استكمال المتجر وتحسين ميزاته. قد لا تكون بعض الخدمات متاحة حالياً.", color = Ink.copy(alpha = .78f), fontSize = 12.sp, lineHeight = 17.sp)
+                            }
                         }
                     }
                 }
@@ -2108,10 +2110,8 @@ private fun StoreRoot(
                     item {
                         when {
                             loadingAds -> CircularProgressIndicator(color = Gold, modifier = Modifier.size(26.dp))
-                            ads.none { it.placement in listOf("home_slider", "ticker", "home_banner", "video", "gif", "featured", "bottom_banner") } ->
-                                Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
-                            else -> ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured", "bottom_banner") }
-                                .sortedBy { if (it.placement == "bottom_banner") 1 else 0 }
+                            ads.isEmpty() -> Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
+                            else -> ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured") }
                                 .forEach { ad ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
                                     if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
