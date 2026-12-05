@@ -96,6 +96,8 @@ This document is the implementation source of truth for Dahab Play. It records t
 
 - Custom HTML advertiser creatives in the main banner are rendered in a sandboxed iframe with no script, same-origin, or form permissions; advertiser code is not executed in the parent storefront context.
 
+- Every advertiser inquiry must include a valid HTTPS destination URL; the public form and API both enforce it. Custom HTML in the main banner remains sandboxed, while the whole rendered banner links to that destination on click.
+
 ### Verification and remaining work
 - Latest PR head at this status update: 6c5fe749aff936602587d02c490abeeba28556e2.
 - The most recent confirmed Cloudflare preview deployment is commit c03874370d54239d4d508ae7b5332f284be13ea5, URL https://c85eda23-dahab-play.zozosa03.workers.dev. It predates the latest HEX/light-dark UI commit and is not evidence that that latest commit has been previewed.
