@@ -228,16 +228,24 @@ class ComposeStoreActivity : ComponentActivity() {
                 surfaceColorState.value = parseCloudColor(appearance.optString("surfaceColor", null), Color.White)
                 inkColorState.value = parseCloudColor(appearance.optString("textColor", null), Color(0xFF17231F))
             }
-            config.optJSONObject("navigation")?.optJSONArray("sections")?.let { values ->
-                val labels = mapOf("home" to "رئيسية", "apps" to "تطبيقات", "games" to "ألعاب", "communication" to "تواصل", "education" to "تعليم", "books" to "كتب", "blogs" to "مدونات", "tools" to "أدوات")
-                val configured = buildList {
-                    for (i in 0 until values.length()) {
-                        val raw = values.optString(i).trim()
-                        val label = labels[raw.lowercase()] ?: raw
-                        if (label.isNotBlank() && label !in this && label != "رئيسية") add(label)
+            config.optJSONObject("navigation")?.let { navigation ->
+                val values = navigation.optJSONArray("categories") ?: navigation.optJSONArray("sections")
+                if (values != null) {
+                    val labels = mapOf(
+                        "home" to "رئيسية", "apps" to "تطبيقات", "games" to "ألعاب",
+                        "communication" to "تواصل", "education" to "تعليم", "books" to "كتب",
+                        "blogs" to "مدونات", "tools" to "أدوات"
+                    )
+                    val allowedCategories = setOf("تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة")
+                    val configured = buildList {
+                        for (i in 0 until values.length()) {
+                            val raw = values.optString(i).trim()
+                            val label = labels[raw.lowercase()] ?: raw
+                            if (label in allowedCategories && label !in this) add(label)
+                        }
                     }
+                    cloudStoreSections = (listOf("رئيسية") + configured).take(12)
                 }
-                cloudStoreSections = (listOf("رئيسية") + configured).take(12)
             }
             config.optJSONObject("home")?.optJSONArray("modules")?.let { values ->
                 val allowed = setOf("text", "image_slider", "video", "gif", "bottom_banner")
