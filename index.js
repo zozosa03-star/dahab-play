@@ -204,6 +204,7 @@ async function authRoute(request, env, url) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || password.length > 128) {
     return json({ error: "invalid_credentials", message: "أدخل بريداً صحيحاً وكلمة مرور من 8 إلى 128 خانة." }, 400);
   }
+  let authStage = url.pathname.endsWith("/login") ? "account_lookup" : "account_registration";
   try {
     let uid;
     if (url.pathname === "/api/auth/register") {
@@ -223,11 +224,14 @@ async function authRoute(request, env, url) {
     } else {
       const account = await env.DB.prepare("SELECT a.uid,a.password_hash,a.salt,u.status FROM auth_accounts a JOIN users u ON u.uid=a.uid WHERE a.email=? LIMIT 1").bind(email).first();
       if (!account || account.status !== "active") return json({ error: "invalid_login", message: "البريد أو كلمة المرور غير صحيحة." }, 401);
+      authStage = "password_verification";
       const candidate = await passwordHash(password, account.salt);
       if (candidate !== account.password_hash) return json({ error: "invalid_login", message: "البريد أو كلمة المرور غير صحيحة." }, 401);
       uid = account.uid;
     }
+    authStage = "session_creation";
     const token = await createSession(uid, env);
+    authStage = "user_lookup";
     const user = await env.DB.prepare("SELECT uid,display_name,role FROM users WHERE uid=?").bind(uid).first();
     if (user?.role === "owner") {
       try { await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_login","security",uid,"{}").run(); } catch {}
@@ -235,7 +239,8 @@ async function authRoute(request, env, url) {
     return new Response(JSON.stringify({ ok: true, user }), { status: url.pathname.endsWith("register") ? 201 : 200, headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie(token) } });
   } catch (error) {
     if (String(error?.message || "").includes("UNIQUE")) return json({ error: "email_exists", message: "هذا البريد مسجّل من قبل." }, 409);
-    return json({ error: "auth_failed", message: "تعذر إتمام العملية. تأكد من تطبيق تحديث قاعدة البيانات." }, 500);
+    console.error("Authentication failed at", authStage, String(error?.message || error || "unknown").slice(0, 240));
+    return json({ error: "auth_database_error", stage: authStage, message: "تعذر إكمال تسجيل الدخول بسبب خطأ في قاعدة البيانات (" + authStage + "). لم يتم تغيير الحساب أو كلمة المرور." }, 500);
   }
 }
 
