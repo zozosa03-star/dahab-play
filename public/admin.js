@@ -268,10 +268,21 @@ tools.addEventListener("click",async e=>{
  try{
   const kind=b.dataset.kind,id=b.dataset.id;let path,payload={status:b.dataset.status};
   if(kind==="ad-quote"){
-   const amount=prompt("السعر بالليرة السورية؟");if(amount===null)return;
+   const placements=[
+    {key:"home_banner",label:"بانر الرئيسية",price:50000},
+    {key:"featured",label:"إعلان مميز داخل الأقسام",price:100000},
+    {key:"home_slider",label:"إعلان بارز في السلايدر",price:150000},
+    {key:"video",label:"إعلان فيديو",price:150000},
+    {key:"gif",label:"إعلان GIF",price:100000},
+    {key:"ticker",label:"الشريط النصي",price:50000},
+    {key:"bottom_banner",label:"البانر السفلي",price:50000}
+   ];
+   const menu=placements.map((p,i)=>(i+1)+". "+p.label+" — "+p.price.toLocaleString("ar")+" ل.س / 7 أيام").join("\\n");
+   const choice=prompt("اختر موضع الإعلان ورقمه:\\n"+menu,"1");if(choice===null)return;
+   const selected=placements[Number(choice)-1];if(!selected){msg("اختيار موضع الإعلان غير صحيح.");return;}
+   const amount=prompt("السعر المقترح: "+selected.price.toLocaleString("ar")+" ل.س. يمكنك تعديله إذا لزم.",String(selected.price));if(amount===null)return;
    const days=prompt("مدة الإعلان بالأيام (1 إلى 365)؟","7");if(days===null)return;
-   const placement=prompt("موضع العرض: home_banner / home_slider / video / gif / ticker / featured / bottom_banner","home_banner");if(placement===null)return;
-   path="/api/owner/ads/"+id+"/review";payload={status:"approved",amount_minor:Number(amount),duration_days:Number(days),placement};
+   path="/api/owner/ads/"+id+"/review";payload={status:"approved",amount_minor:Number(amount),duration_days:Number(days),placement:selected.key};
   }else if(kind==="ad-payment")path="/api/owner/ads/"+id+"/payment";
   else if(kind==="ad-publish"){path="/api/owner/ads/"+id+"/publish";payload={};}
   else if(kind==="ad-status"){path="/api/owner/ads/"+id+"/status";payload={enabled:b.dataset.enabled==="1"};}
