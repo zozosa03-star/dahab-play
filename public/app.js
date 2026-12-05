@@ -1663,9 +1663,23 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       const byPlacement = name => ads.filter(ad => ad.placement === name);
       const tickerAds = byPlacement("ticker");
       if (hosts.ticker && tickerAds.length) {
-        const text = document.createElement("span");
-        text.textContent = tickerAds.map(ad => ad.text_content || ad.title || "").join("   ✦   ");
-        hosts.ticker.replaceChildren(text);
+        const content = document.createDocumentFragment();
+        tickerAds.forEach((ad, index) => {
+          if (index) content.append(document.createTextNode("   ✦   "));
+          const label = document.createTextNode(String(ad.text_content || ad.title || "إعلان").slice(0, 2000));
+          const target = safeAdUrl(ad.target_url);
+          if (target) {
+            const link = document.createElement("a");
+            link.href = target;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer sponsored";
+            link.append(label);
+            content.append(link);
+          } else {
+            content.append(label);
+          }
+        });
+        hosts.ticker.replaceChildren(content);
         hosts.ticker.hidden = false;
       }
       const sliderAds = byPlacement("home_slider");
