@@ -1674,12 +1674,45 @@ export default {
       } catch { return json({ error: "payment_submission_failed" }, 503); }
     }
 
+    if (url.pathname === "/api/public/config" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      const defaults = { version: 1, appearance: { accentColor: "#D4AF37", theme: "dark" }, home: { mode: "ads_only", modules: ["text", "image_slider", "video", "gif", "bottom_banner"] }, navigation: { sections: ["home", "apps", "games"] }, features: {} };
+      try {
+        const row = await env.DB.prepare("SELECT config_json,updated_at FROM owner_cloud_config WHERE config_key='storefront' LIMIT 1").first();
+        const config = row ? JSON.parse(row.config_json) : defaults;
+        return json({ config, updated_at: row?.updated_at || null }, 200, { "cache-control": "public, max-age=30, stale-while-revalidate=60" });
+      } catch { return json({ error: "cloud_config_unavailable", message: "إعدادات المتجر السحابية غير متاحة؛ تأكد من تطبيق migration 0012." }, 503); }
+    }
+
+    
     if (url.pathname.startsWith("/api/owner/")) {
       const uid = await requireOwner(request, env);
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
 
+      if (url.pathname === "/api/owner/cloud-config" && request.method === "GET") {
+        try {
+          const row = await env.DB.prepare("SELECT config_json,updated_at FROM owner_cloud_config WHERE config_key='storefront' LIMIT 1").first();
+          const defaults = { version: 1, appearance: { accentColor: "#D4AF37", theme: "dark" }, home: { mode: "ads_only", modules: ["text", "image_slider", "video", "gif", "bottom_banner"] }, navigation: { sections: ["home", "apps", "games"] }, features: {} };
+          return json({ config: row ? JSON.parse(row.config_json) : defaults, updated_at: row?.updated_at || null });
+        } catch { return json({ error: "cloud_config_unavailable", message: "تعذر تحميل إعدادات النظام السحابية. تأكد من تطبيق migration 0012." }, 503); }
+      }
+      if (url.pathname === "/api/owner/cloud-config" && request.method === "PUT") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const config = body?.config;
+        if (!config || typeof config !== "object" || Array.isArray(config)) return json({ error: "invalid_config", message: "الإعدادات يجب أن تكون كائناً بصيغة JSON." }, 400);
+        let serialized; try { serialized = JSON.stringify(config); } catch { return json({ error: "invalid_config" }, 400); }
+        if (serialized.length > 48000 || Number(config.version) !== 1) return json({ error: "config_too_large_or_unsupported", message: "حجم الإعدادات كبير أو إصدارها غير مدعوم." }, 400);
+        if (config.home && config.home.mode !== "ads_only") return json({ error: "invalid_home_mode", message: "الرئيسية في دهب بلاي مخصصة للإعلانات فقط." }, 400);
+        try {
+          await env.DB.prepare("INSERT INTO owner_cloud_config (config_key,config_json,updated_by,updated_at) VALUES ('storefront',?,?,CURRENT_TIMESTAMP) ON CONFLICT(config_key) DO UPDATE SET config_json=excluded.config_json,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(serialized, uid).run();
+          try { await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"cloud_config_updated","configuration","storefront",JSON.stringify({bytes:serialized.length})).run(); } catch {}
+          return json({ ok: true, message: "تم حفظ إعدادات المتجر السحابية." });
+        } catch { return json({ error: "cloud_config_save_failed", message: "تعذر حفظ الإعدادات. تأكد من تطبيق migration 0012." }, 503); }
+      }
+
+      
 
       if (url.pathname === "/api/owner/developer-requests" && request.method === "GET") {
         try {
