@@ -1639,7 +1639,7 @@ export default {
         return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=30" });
       } catch { return json({ ads: [] }); }
     }
-    const publicAdCreative = url.pathname.match(/^\\/api\\/ads\\/([0-9a-f-]{36})\\/creative$/i);
+    const publicAdCreative = url.pathname.match(/^\/api\/ads\/([0-9a-f-]{36})\/creative$/i);
     if (publicAdCreative && request.method === "GET") {
       try {
         const ad = await env.DB.prepare("SELECT asset_key,file_type FROM ads WHERE id=? AND enabled=1 AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP)").bind(publicAdCreative[1]).first();
@@ -1651,7 +1651,7 @@ export default {
         return new Response(object.body, { headers: { "content-type": ad.file_type || "application/octet-stream", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" } });
       } catch { return json({ error: "creative_unavailable" }, 503); }
     }
-    const publicInquiryStatus = url.pathname.match(/^\\/api\\/advertising\\/inquiries\\/([0-9a-f-]{36})$/i);
+    const publicInquiryStatus = url.pathname.match(/^\/api\/advertising\/inquiries\/([0-9a-f-]{36})$/i);
     if (publicInquiryStatus && request.method === "GET") {
       try {
         const inquiry = await env.DB.prepare("SELECT id,title,status,quoted_amount_minor,currency,duration_days,placement,payment_status,payment_review_note,published_ad_id FROM ad_inquiries WHERE id=? LIMIT 1").bind(publicInquiryStatus[1]).first();
@@ -1659,7 +1659,7 @@ export default {
         return json({ inquiry }, 200, { "cache-control": "no-store" });
       } catch { return json({ error: "inquiry_status_unavailable" }, 503); }
     }
-    const advertiserPayment = url.pathname.match(/^\\/api\\/advertising\\/inquiries\\/([0-9a-f-]{36})\\/payment$/i);
+    const advertiserPayment = url.pathname.match(/^\/api\/advertising\/inquiries\/([0-9a-f-]{36})\/payment$/i);
     if (advertiserPayment && request.method === "POST") {
       if (!env.DB || !sameOrigin(request)) return json({ error: "bad_request" }, 400);
       let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
@@ -2170,7 +2170,7 @@ export default {
         }catch{return json({error:"file_unavailable"},503);}
       }
 
-      const adReview = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/review$/i);
+      const adReview = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/review$/i);
       if (adReview && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         const status = body?.status;
@@ -2188,7 +2188,7 @@ export default {
           return json({ ok: true, message: status === "approved" ? "تم قبول الطلب مبدئياً وإرسال السعر والمدة؛ النشر ينتظر تأكيد الدفع." : "تم رفض طلب الإعلان." });
         } catch { return json({ error: "ad_review_failed" }, 500); }
       }
-      const adPaymentReview = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/payment$/i);
+      const adPaymentReview = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/payment$/i);
       if (adPaymentReview && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         if (!["verified","rejected"].includes(body?.status)) return json({ error: "invalid_status" }, 400);
@@ -2200,7 +2200,7 @@ export default {
           return json({ ok: true, message: body.status === "verified" ? "تم تأكيد الدفع، ويمكن الآن نشر الإعلان." : "تم رفض إثبات الدفع." });
         } catch { return json({ error: "payment_review_failed" }, 500); }
       }
-      const adCampaignStatus = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/status$/i);
+      const adCampaignStatus = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/status$/i);
       if (adCampaignStatus && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         if (typeof body?.enabled !== "boolean") return json({ error: "invalid_status" }, 400);
@@ -2218,7 +2218,7 @@ export default {
           return json({ ok: true, enabled: body.enabled, message: body.enabled ? "تمت إعادة نشر الإعلان." : "تم إيقاف الإعلان." });
         } catch { return json({ error: "campaign_status_update_failed" }, 500); }
       }
-      const adPublish = url.pathname.match(/^\\/api\\/owner\\/ads\\/([0-9a-f-]{36})\\/publish$/i);
+      const adPublish = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/publish$/i);
       if (adPublish && request.method === "POST") {
         try {
           const inquiry = await env.DB.prepare("SELECT * FROM ad_inquiries WHERE id=? LIMIT 1").bind(adPublish[1]).first();
