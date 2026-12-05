@@ -86,11 +86,11 @@ test("owner cloud panel exposes all five homepage ad module controls", async () 
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
     readFile(new URL("../public/admin.js", import.meta.url), "utf8")
   ]);
-  assert.match(adminHtml, /id="cloud-home-modules-controls"/);
+  assert.equal((adminHtml.match(/id="cloud-home-modules-controls"/g) || []).length, 1);
   for (const module of ["text", "image_slider", "video", "gif", "bottom_banner"]) {
-    assert.match(adminHtml, new RegExp('data-cloud-module="' + module + '"'));
+    assert.equal((adminHtml.match(new RegExp('data-cloud-module="' + module + '"', "g")) || []).length, 1);
   }
-  assert.match(adminHtml, /id="cloud-home-modules-apply"/);
+  assert.equal((adminHtml.match(/id="cloud-home-modules-apply"/g) || []).length, 1);
   assert.match(adminScript, /function syncCloudHomeModuleInputs\(config\)/);
   assert.match(adminScript, /function applyCloudHomeModuleInputs\(\)/);
   assert.match(adminScript, /config\.home\.modules=/);
