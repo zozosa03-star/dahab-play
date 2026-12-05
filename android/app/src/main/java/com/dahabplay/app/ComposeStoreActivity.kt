@@ -1632,7 +1632,7 @@ private fun StoreRoot(
                                 OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("النص أو كود HTML") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                                 OutlinedTextField(value = editingAdAsset, onValueChange = { editingAdAsset = it }, label = { Text("رابط الصورة أو GIF أو الفيديو (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = editingAdTarget, onValueChange = { editingAdTarget = it }, label = { Text("رابط الوجهة عند الضغط (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = editingAdPlacement, onValueChange = { editingAdPlacement = it }, label = { Text("الموضع: home_banner / home_slider / video / gif / ticker / featured") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = editingAdPlacement, onValueChange = { editingAdPlacement = it }, label = { Text("الموضع: home_banner / home_slider / video / gif / ticker / featured / bottom_banner") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = editingAdDays, onValueChange = { editingAdDays = it.filter(Char::isDigit).take(3) }, label = { Text("مدة العرض بالأيام (1–365)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(checked = editingAdEnabled, onCheckedChange = { editingAdEnabled = it })
