@@ -1,7 +1,18 @@
 name: Deploy Dahab Play to Cloudflare Workers
 
+run-name: Deploy Dahab Play (${{ inputs.source_branch }}) to Cloudflare
+
 on:
   workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "الفرع الذي سيتم نشر الموقع منه"
+        required: true
+        type: choice
+        default: fix/android-build-sdk-and-signing-backup
+        options:
+          - fix/android-build-sdk-and-signing-backup
+          - main
   push:
     branches: [main]
     paths:
@@ -22,8 +33,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout selected source branch
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_branch || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
