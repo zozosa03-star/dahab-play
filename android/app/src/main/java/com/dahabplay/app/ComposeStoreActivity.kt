@@ -1286,7 +1286,7 @@ private fun StoreRoot(
                     val fixedAd = ads.firstOrNull { it.placement == "bottom_banner" }
                     if (fixedAd != null) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(60.dp).background(Emerald).clickable {
+                            modifier = Modifier.fillMaxWidth().height(60.dp).background(adBackgroundColorState.value).clickable {
                                 if (fixedAd.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(fixedAd.targetUrl))) }
                             },
                             contentAlignment = Alignment.Center
@@ -1298,7 +1298,7 @@ private fun StoreRoot(
                             } else if ((fixedAd.contentType == "image" || fixedAd.contentType == "gif") && fixedAd.imageUrl.startsWith("https://")) {
                                 AsyncImage(model = fixedAd.imageUrl, contentDescription = fixedAd.title, modifier = Modifier.fillMaxWidth().height(60.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                             } else {
-                                Text(fixedAd.textContent.ifBlank { fixedAd.title }, color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(fixedAd.textContent.ifBlank { fixedAd.title }, color = adTextColorState.value, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     }
