@@ -5,6 +5,12 @@
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}));
       document.documentElement.dataset.cloudConfig = "error";
+      const warning = document.createElement("div");
+      warning.id = "cloud-config-warning";
+      warning.setAttribute("role", "status");
+      warning.textContent = "يعمل المتجر بالتصميم الافتراضي حالياً؛ تعذر تحميل إعدادات المالك السحابية.";
+      warning.style.cssText = "margin:8px 16px;padding:10px 14px;border:1px solid #d6a23b;border-radius:10px;background:#fff8e6;color:#5b4210;font-size:13px;text-align:center";
+      (document.querySelector("main") || document.body).prepend(warning);
       document.dispatchEvent(new CustomEvent("dahab:cloud-config-error", { detail: { status: response.status, error: detail.error || "cloud_config_unavailable", message: detail.message || "تعذر تحميل إعدادات الواجهة السحابية." } }));
       console.warn("Dahab Play cloud configuration unavailable:", response.status, detail.error || "unknown");
       return;
@@ -14,8 +20,10 @@
     if (!config || Number(config.version) !== 1) return;
     window.DahabCloudConfig = Object.freeze(config);
     const appearance=config.appearance||{}, advertising=config.advertising||{};
-    const vars={ "--gold":appearance.accentColor, "--bg":appearance.backgroundColor, "--panel":appearance.surfaceColor, "--dahab-text":appearance.textColor, "--dahab-primary":appearance.primaryColor, "--dahab-ad-text":advertising.textColor, "--dahab-ad-background":advertising.backgroundColor, "--dahab-ad-highlight":advertising.highlightColor };
+    const vars={ "--gold":appearance.accentColor, "--gold-deep":appearance.accentColor, "--bg":appearance.backgroundColor, "--panel":appearance.surfaceColor, "--surface":appearance.surfaceColor, "--dahab-text":appearance.textColor, "--dahab-primary":appearance.primaryColor, "--dahab-ad-text":advertising.textColor, "--dahab-ad-background":advertising.backgroundColor, "--dahab-ad-highlight":advertising.highlightColor };
     Object.entries(vars).forEach(([name,value])=>{if(typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value))document.documentElement.style.setProperty(name,value)});
+    document.documentElement.dataset.cloudConfig = "loaded";
+    document.getElementById("cloud-config-warning")?.remove();
     const allowed = Array.isArray(config.navigation?.categories) ? new Set(config.navigation.categories.map(String)) : null;
     if (allowed) document.querySelectorAll("#categories [data-category]").forEach(button => { button.hidden = !allowed.has(button.dataset.category); });
     const labels = config.labels && typeof config.labels === "object" ? config.labels : {};
@@ -26,6 +34,12 @@
     document.dispatchEvent(new CustomEvent("dahab:cloud-config", { detail: config }));
   } catch (error) {
     document.documentElement.dataset.cloudConfig = "error";
+    const warning = document.createElement("div");
+    warning.id = "cloud-config-warning";
+    warning.setAttribute("role", "status");
+    warning.textContent = "يعمل المتجر بالتصميم الافتراضي حالياً؛ تعذر الاتصال بإعدادات المالك السحابية.";
+    warning.style.cssText = "margin:8px 16px;padding:10px 14px;border:1px solid #d6a23b;border-radius:10px;background:#fff8e6;color:#5b4210;font-size:13px;text-align:center";
+    (document.querySelector("main") || document.body).prepend(warning);
     document.dispatchEvent(new CustomEvent("dahab:cloud-config-error", { detail: { error: "cloud_config_request_failed", message: "تعذر الاتصال بإعدادات الواجهة السحابية." } }));
     console.warn("Dahab Play cloud configuration request failed:", String(error?.message || error));
     // Keep the storefront usable with built-in defaults, but expose the failure for diagnostics.
