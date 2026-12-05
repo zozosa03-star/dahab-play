@@ -6,6 +6,19 @@ import worker from "../index.js";
 const request = (path, options = {}) =>
   new Request("https://dahab-play.test" + path, options);
 
+
+test("owner login page loads its deferred external script and binds the login form", async () => {
+  const [adminHtml, adminScript] = await Promise.all([
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8")
+  ]);
+  assert.match(adminHtml, /<script src="\\/admin\\.js" defer><\\/script>/);
+  assert.doesNotMatch(adminHtml, /<script>\\s*[\\s\\S]*?<\\/script>/);
+  assert.match(adminScript, /#login-form["']\\)\\.addEventListener\\(["']submit/);
+  assert.match(adminScript, /api\\(["']\\/api\\/auth\\/login/);
+  assert.match(adminScript, /#login-status["']\\)\\.textContent=["']جارٍ التحقق/);
+});
+
 test("health endpoint reports the API is alive", async () => {
   const response = await worker.fetch(request("/api/health"), {});
   assert.equal(response.status, 200);
