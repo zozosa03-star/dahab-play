@@ -24,6 +24,55 @@ test("owner APK uploads enforce a server-side limit of ten per ten-minute window
   assert.match(adminHtml, /10 تطبيقات خلال كل 10 دقائق/);
 });
 
+
+test("website and Android shell use the same live Dahab Play cloud backend", async () => {
+  const [home, appScript, android, worker] = await Promise.all([
+    readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/java/com/dahabplay/app/MainActivity.java", import.meta.url), "utf8"),
+    readFile(new URL("../index.js", import.meta.url), "utf8")
+  ]);
+  assert.match(android, /https:\/\/dahab-play\.zozosa03\.workers\.dev\//);
+  assert.match(android, /addJavascriptInterface\(new DahabBridge\(this\), "DahabNative"\)/);
+  assert.match(home, /\/app\.js\?v=20261206-cloud-core-1/);
+  assert.match(appScript, /fetch\(["']\/api\/apps/);
+  assert.match(appScript, /fetch\(["']\/api\/ads/);
+  assert.match(worker, /url\.pathname === "\/api\/apps" && request\.method === "GET"/);
+  assert.match(worker, /url\.pathname === "\/api\/ads" && request\.method === "GET"/);
+});
+
+test("app details popup, account controls, ads management and prayer alerts have wired UI", async () => {
+  const [home, appScript, adminHtml, adminScript, prayer, native, scheduler, receiver] = await Promise.all([
+    readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/prayer.js", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/java/com/dahabplay/app/MainActivity.java", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/java/com/dahabplay/app/PrayerScheduler.java", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/java/com/dahabplay/app/PrayerAlarmReceiver.java", import.meta.url), "utf8")
+  ]);
+  for (const id of ["app-detail-dialog", "app-detail-title", "app-detail-developer", "app-detail-download", "app-review-form", "prayer-notifications"]) {
+    assert.ok(home.includes('id="' + id + '"'), "missing storefront control: " + id);
+  }
+  assert.match(appScript, /appDetailDialog\.showModal\(\)/);
+  assert.match(appScript, /appDetailDialog\?\.close\(\)/);
+  assert.match(appScript, /app-review-form/);
+  for (const tab of ["apps", "upload", "ads", "my-ads", "users", "developers", "cloud", "security", "messages"]) {
+    assert.ok(adminHtml.includes('data-tab="' + tab + '"'), "missing owner tab: " + tab);
+    assert.ok(adminHtml.includes('id="view-' + tab + '"'), "missing owner view: " + tab);
+  }
+  assert.match(adminScript, /data-user-status/);
+  assert.match(adminScript, /data-my-ad-edit/);
+  assert.match(adminScript, /data-my-ad-delete/);
+  assert.match(adminScript, /\/api\/owner\/cloud-config/);
+  assert.match(adminScript, /\/api\/owner\/users/);
+  assert.match(prayer, /schedulePrayerAlarms/);
+  assert.match(native, /public void schedulePrayerAlarms\(String json\)/);
+  assert.match(scheduler, /setExactAndAllowWhileIdle/);
+  assert.match(receiver, /حان الآن وقت صلاة/);
+});
+
 test("Facebook Lite is listed with Meta as developer and an official destination", async () => {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   assert.match(source, /name:"Facebook Lite",category:"تواصل",developer:"Meta"/);
