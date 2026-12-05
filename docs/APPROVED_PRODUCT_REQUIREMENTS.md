@@ -92,6 +92,8 @@ This document is the implementation source of truth for Dahab Play. It records t
 - Preserved remote asset URL support and ensured a replacement URL does not keep displaying an older uploaded creative.
 - Added owner login failure-stage diagnostics without changing owner credentials or account privileges.
 
+- Fixed the owner-ad upload request parser to accept multipart FormData (including the selected creative file) as well as JSON, with explicit boolean normalization for the publish toggle.
+
 ### Verification and remaining work
 - Latest PR head at this status update: 6c5fe749aff936602587d02c490abeeba28556e2.
 - The most recent confirmed Cloudflare preview deployment is commit c03874370d54239d4d508ae7b5332f284be13ea5, URL https://c85eda23-dahab-play.zozosa03.workers.dev. It predates the latest HEX/light-dark UI commit and is not evidence that that latest commit has been previewed.
