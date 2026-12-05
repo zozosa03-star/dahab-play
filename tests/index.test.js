@@ -907,3 +907,13 @@ test("native HTML ad creatives respect the slider and bottom banner slot heights
   assert.match(composeSource, /AdHtmlContent\(fixedAd\.htmlCode, 60\.dp\)/);
   assert.match(composeSource, /private fun AdHtmlContent\(html: String, height: androidx\.compose\.ui\.unit\.Dp = 640\.dp\)/);
 });
+
+
+test("advertising migration preserves legacy image ads instead of treating them as empty HTML", async () => {
+  const migration = await readFile(new URL("../migrations/0013_advertising_campaign_workflow.sql", import.meta.url), "utf8");
+  const htmlColumn = migration.indexOf("ALTER TABLE ads ADD COLUMN html_code TEXT;");
+  const backfill = migration.indexOf("UPDATE ads\nSET content_type = CASE");
+  assert.ok(htmlColumn >= 0 && backfill > htmlColumn, "HTML column must exist before legacy creative backfill");
+  assert.match(migration.slice(backfill), /WHEN image_url IS NOT NULL AND TRIM\(image_url\) <> '' THEN 'image'/);
+  assert.match(migration.slice(backfill), /ELSE 'text'/);
+});
