@@ -109,6 +109,29 @@ test("owner cloud config rejects unknown or duplicate storefront categories with
   assert.equal(writes, 0);
 });
 
+test("owner cloud config rejects unknown or duplicate home ad modules without writing", async () => {
+  for (const modules of [["text", "unknown"], ["video", "video"], "video"]) {
+    let writes = 0;
+    const DB = {
+      prepare() {
+        return { bind() { return { run: async () => { writes++; return { success: true }; } }; } };
+      }
+    };
+    const response = await worker.fetch(request("/api/owner/cloud-config", {
+      method: "PUT",
+      headers: {
+        authorization: "Bearer owner-token",
+        origin: "https://dahab-play.test",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ config: { version: 1, home: { mode: "ads_only", modules } } })
+    }), ownerEnv(DB));
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, "invalid_home_modules");
+    assert.equal(writes, 0);
+  }
+});
+
 test("owner cloud config rejects invalid HEX colors and theme modes without writing", async () => {
   for (const [appearance, expectedError] of [
     [{ accentColor: "gold", theme: "dark" }, "invalid_colors"],
