@@ -1042,12 +1042,12 @@ private fun StoreRoot(
     }
     LaunchedEffect(selected, appliedQuery, cloudRefreshVersion) {
         if (selected in cloudSections) {
-            if (selected == "رئيسية" && appliedQuery.isBlank()) {
+            if (selected == "رئيسية") {
                 apps = emptyList()
                 loadingApps = false
             } else {
                 loadingApps = true
-                apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
+                apps = loadCatalog(selected, appliedQuery)
                 loadingApps = false
             }
         } else if (selected == "لوحة المالك" && user?.role == "owner") {
