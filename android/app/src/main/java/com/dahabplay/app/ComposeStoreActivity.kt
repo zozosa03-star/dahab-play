@@ -1101,21 +1101,7 @@ private fun StoreRoot(
                     add("طلب مطور")
                     add("إعدادات")
                     if (user?.role == "developer") add("إدارة تطبيقاتي")
-                    if (user?.role == "owner") {
-                        add("لوحة المالك")
-                        add("طلبات المطورين")
-                        add("رسائل الإدارة")
-                        add("إدارة المستخدمين")
-                        add("الأمان")
-                        add("الأتمتة")
-                        add("كتالوج 2113")
-                        add("رفع تطبيق للمالك")
-                        add("مستويات النقاط")
-                        add("نقاط التطبيقات")
-                        add("طلبات الإعلانات")
-                        add("إدارة الإعلانات")
-                        add("مدفوعات المطورين")
-                    }
+                    if (user?.role == "owner") add("لوحة المالك")
                     if (user != null) add("تسجيل الخروج")
                 }
                 drawerItems.forEach { item ->
@@ -1274,6 +1260,20 @@ private fun StoreRoot(
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
                                 Text(sectionText, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
+                                Text("إدارة المالك", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("كل أدوات الإدارة مجمّعة هنا، اختر القسم المطلوب:", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                    listOf(
+                                        "طلبات المطورين", "رسائل الإدارة", "إدارة المستخدمين", "الأمان",
+                                        "الأتمتة", "مستويات النقاط", "نقاط التطبيقات", "طلبات الإعلانات",
+                                        "إدارة الإعلانات", "مدفوعات المطورين", "كتالوج 2113", "رفع تطبيق للمالك"
+                                    ).forEach { destination ->
+                                        OutlinedButton(onClick = { selected = destination }, modifier = Modifier.fillMaxWidth()) {
+                                            Text(destination)
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(color = Gold.copy(alpha = .45f))
                                 Text("طلبات التطبيقات بانتظار المراجعة", color = Emerald, fontWeight = FontWeight.Bold)
                                 ownerReviewError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
