@@ -1617,3 +1617,29 @@ test("owner panel exposes developer review queues and sidebar actions", async ()
   assert.match(worker, /\/api\/owner\/developer-requests/);
   assert.match(worker, /\/api\/owner\/developer-payments/);
 });
+
+test("legal pages distinguish Raaddeeb developer attribution from store owner rights", async () => {
+  const [home, terms, privacy, rights, licenses, permissions, manifest] = await Promise.all([
+    readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/terms.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/privacy.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/rights.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/licenses.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/permissions.html", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/AndroidManifest.xml", import.meta.url), "utf8")
+  ]);
+  assert.match(home, /حقوق تطوير المتجر والبوت محفوظة لـ <strong>Raaddeeb ©<\/strong>/);
+  assert.match(home, /permissions\.html/);
+  assert.match(terms, /15 دولاراً أمريكياً مدى الحياة/);
+  assert.match(terms, /حقوق المحتوى وبلاغات الملكية/);
+  assert.match(privacy, /أذونات تطبيق Android/);
+  assert.match(rights, /حقوق تطوير المتجر والبوت محفوظة لـ Raaddeeb ©/);
+  assert.match(rights, /حساب المالك OWNER/);
+  assert.match(licenses, /Raaddeeb ©/);
+  assert.match(permissions, /الموقع التقريبي والدقيق/);
+  assert.match(permissions, /جدولة المنبهات الدقيقة/);
+  assert.match(permissions, /طلب تثبيت الحزم/);
+  assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
+  assert.match(manifest, /android\.permission\.SCHEDULE_EXACT_ALARM/);
+  assert.match(manifest, /android\.permission\.REQUEST_INSTALL_PACKAGES/);
+});
