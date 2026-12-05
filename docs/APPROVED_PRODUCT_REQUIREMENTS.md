@@ -99,9 +99,11 @@ This document is the implementation source of truth for Dahab Play. It records t
 - Every advertiser inquiry must include a valid HTTPS destination URL; the public form and API both enforce it. Custom HTML in the main banner remains sandboxed, while the whole rendered banner links to that destination on click.
 
 ### Verification and remaining work
-- Latest PR head at this status update: 6c5fe749aff936602587d02c490abeeba28556e2.
-- The most recent confirmed Cloudflare preview deployment is commit c03874370d54239d4d508ae7b5332f284be13ea5, URL https://c85eda23-dahab-play.zozosa03.workers.dev. It predates the latest HEX/light-dark UI commit and is not evidence that that latest commit has been previewed.
-- GitHub Actions for the latest observed commit failed before creating executable job steps; job logs were unavailable (404). This is an infrastructure/runner failure signal, not a passing code test and not proof of a code defect.
-- Owner media upload and scheduling have been committed but still require preview and end-to-end testing against a safe, isolated database/storage environment.
+- Source baseline checked for this update: PR #79 head `6633c58d4d50da4b824c5566c54131abb1c70bba` (branch `fix/cloud-owner-control-compose`, target `work/developer-approval-compose`).
+- Cloudflare's PR bot reports a preview deployment for that exact commit: https://2af2b5bc-dahab-play.zozosa03.workers.dev. The deployment record says `Deployed`; the bot also reports `Preview URL unavailable`, and the preview could not be opened through the available page-inspection channel. Treat deployment status as reported, not as a verified end-to-end working site.
+- GitHub Actions runs for this commit (`47485935456` Validate Dahab Play and `47485935603` Tests) both completed with failure. Their jobs reported `steps: null`; fetching the job log returned 404 BlobNotFound. No build or test command execution, and no passing CI result, has been verified.
+- Code inspection confirms the advertiser inquiry flow requires an HTTPS destination; owner review sets a quoted amount, duration and placement; advertiser payment references remain pending until the owner manually verifies or rejects them; publication and resume endpoints reject requests unless owner approval and verified payment are both present.
+- The owner dashboard currently displays the payment reference and provides manual verify/reject controls. The quote prompt asks for a price in Syrian pounds, and the API stores the currency as SYP.
+- The full advertiser workflow, private creative retrieval, upload, scheduling, and owner login still require end-to-end tests with isolated preview database and storage. The preview has not been used for authenticated or mutating tests.
 - PR #79 remains open and Draft. No production migration, production deployment, PR merge, or APK release has been performed.
 - This is a staged implementation record, not a claim that every approved requirement is complete.
