@@ -1711,6 +1711,13 @@ export default {
         let serialized; try { serialized = JSON.stringify(config); } catch { return json({ error: "invalid_config" }, 400); }
         if (serialized.length > 48000 || Number(config.version) !== 1) return json({ error: "config_too_large_or_unsupported", message: "حجم الإعدادات كبير أو إصدارها غير مدعوم." }, 400);
         if (config.home && config.home.mode !== "ads_only") return json({ error: "invalid_home_mode", message: "الرئيسية في دهب بلاي مخصصة للإعلانات فقط." }, 400);
+        const allowedCategories = ["تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة"];
+        if (config.navigation?.categories !== undefined) {
+          const categories = config.navigation.categories;
+          if (!Array.isArray(categories) || categories.length > allowedCategories.length || new Set(categories).size !== categories.length || categories.some(category => typeof category !== "string" || !allowedCategories.includes(category))) {
+            return json({ error: "invalid_categories", message: "قائمة تصنيفات المتجر غير صالحة أو تحتوي على تصنيف مكرر." }, 400);
+          }
+        }
         try {
           await env.DB.prepare("INSERT INTO owner_cloud_config (config_key,config_json,updated_by,updated_at) VALUES ('storefront',?,?,CURRENT_TIMESTAMP) ON CONFLICT(config_key) DO UPDATE SET config_json=excluded.config_json,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(serialized, uid).run();
           try { await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"cloud_config_updated","configuration","storefront",JSON.stringify({bytes:serialized.length})).run(); } catch {}
