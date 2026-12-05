@@ -346,13 +346,21 @@ async function reserveOwnerAppUploadSlot(db, ownerUid) {
         THEN 1 ELSE owner_app_upload_windows.upload_count + 1 END
     WHERE datetime(owner_app_upload_windows.window_started_at, '+10 minutes') <= CURRENT_TIMESTAMP
        OR owner_app_upload_windows.upload_count < 10
-    RETURNING upload_count, datetime(window_started_at, '+10 minutes') AS reset_at
+    RETURNING upload_count, window_started_at, datetime(window_started_at, '+10 minutes') AS reset_at
   `).bind(ownerUid).first();
-  if (reserved) return { allowed: true, used: Number(reserved.upload_count), limit: 10, window_minutes: 10, reset_at: reserved.reset_at };
+  if (reserved) return { allowed: true, used: Number(reserved.upload_count), limit: 10, window_minutes: 10, window_started_at: reserved.window_started_at, reset_at: reserved.reset_at };
   const current = await db.prepare(
     "SELECT upload_count, datetime(window_started_at, '+10 minutes') AS reset_at FROM owner_app_upload_windows WHERE owner_uid=? LIMIT 1"
   ).bind(ownerUid).first();
   return { allowed: false, used: Number(current?.upload_count || 10), limit: 10, window_minutes: 10, reset_at: current?.reset_at || null };
+}
+
+
+async function releaseOwnerAppUploadSlot(db, ownerUid, windowStartedAt) {
+  if (!windowStartedAt) return;
+  await db.prepare(
+    "UPDATE owner_app_upload_windows SET upload_count=MAX(upload_count-1,0) WHERE owner_uid=? AND window_started_at=?"
+  ).bind(ownerUid, windowStartedAt).run();
 }
 
 const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
@@ -2231,15 +2239,20 @@ export default {
         if (!uploadLimit.allowed) return json({ error: "owner_upload_rate_limited", message: "وصلت إلى الحد الأقصى: 10 تطبيقات خلال 10 دقائق. حاول مجدداً بعد انتهاء الفترة الحالية.", upload_limit: uploadLimit }, 429);
         const id = crypto.randomUUID();
         const objectKey = "apps/" + id + ".apk";
+        let stored = false;
         try {
           await storage.put(objectKey, bytes, { httpMetadata: { contentType: "application/vnd.android.package-archive" }, customMetadata: { appId: id, ownerUid: uid } });
+          stored = true;
           await env.DB.prepare("INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,status) VALUES (?,?,?,?,?,?,?,?, 'approved')").bind(id, uid, name, description, category, version, packageName, objectKey).run();
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, "owner_app_published", "app", id, JSON.stringify({ version, package_name: packageName })).run();
-          return json({ ok: true, app: { id, name, version, status: "approved" }, upload_limit: uploadLimit, message: "تم رفع التطبيق ونشره من حساب المالك." }, 201);
         } catch {
-          try { await storage.delete(objectKey); } catch {}
+          if (stored) { try { await storage.delete(objectKey); } catch {} }
+          try { await releaseOwnerAppUploadSlot(env.DB, uid, uploadLimit.window_started_at); } catch {}
           return json({ error: "owner_upload_failed", message: "تعذر حفظ التطبيق. تحقق من إعدادات قاعدة البيانات والتخزين." }, 500);
         }
+        try {
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, "owner_app_published", "app", id, JSON.stringify({ version, package_name: packageName })).run();
+        } catch { /* Publishing succeeded; an audit-log outage must not orphan the APK. */ }
+        return json({ ok: true, app: { id, name, version, status: "approved" }, upload_limit: uploadLimit, message: "تم رفع التطبيق ونشره من حساب المالك." }, 201);
       }
 
       const reviewMatch = url.pathname.match(/^\/api\/owner\/apps\/([0-9a-f-]{36})\/review$/i);
