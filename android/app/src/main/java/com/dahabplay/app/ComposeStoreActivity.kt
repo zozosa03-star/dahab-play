@@ -297,13 +297,19 @@ class ComposeStoreActivity : ComponentActivity() {
         } catch (e: Exception) { e.message ?: "تعذر تسجيل الدخول." }
     }
 
-    private suspend fun logout(): String? = try {
-        apiRequest("api/auth/logout", "POST", JSONObject())
+    private suspend fun logout(): String? {
+        var serverError: String? = null
+        try {
+            apiRequest("api/auth/logout", "POST", JSONObject())
+        } catch (e: Exception) {
+            serverError = e.message ?: "تعذر إبطال الجلسة على الخادم."
+        }
         sessionCookie = ""
         getSharedPreferences("dahab_native", MODE_PRIVATE).edit().remove("session").apply()
         authUser = null
-        null
-    } catch (e: Exception) { e.message ?: "تعذر تسجيل الخروج." }
+        return if (serverError == null) null
+        else "تم تسجيل الخروج من هذا الجهاز، لكن تعذر إبطال الجلسة على الخادم. أعد المحاولة عند توفر الاتصال."
+    }
 
     private suspend fun fetchDeveloperApps(): List<DeveloperApp> = try {
         val array = apiRequest("api/developer/apps").optJSONArray("apps") ?: JSONArray()
