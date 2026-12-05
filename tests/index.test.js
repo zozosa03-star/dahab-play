@@ -55,6 +55,7 @@ test("Sham Cash wallet is shown to advertisers and lifetime developers", async (
   assert.match(developer, /\/api\/developer\/payment-info/);
   assert.match(developer, /\/api\/developer\/payment-request/);
   assert.match(developer, /developer-payment-wallet/);
+  assert.match(developer, /developer-payment-refresh/);
   assert.match(developer, /uploadPanel\.hidden=!lifetimeActivated/);
 });
 
