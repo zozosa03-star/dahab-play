@@ -277,8 +277,8 @@ tools.addEventListener("click",async e=>{
     {key:"ticker",label:"الشريط النصي",price:50000},
     {key:"bottom_banner",label:"البانر السفلي",price:50000}
    ];
-   const menu=placements.map((p,i)=>(i+1)+". "+p.label+" — "+p.price.toLocaleString("ar")+" ل.س / 7 أيام").join("\\n");
-   const choice=prompt("اختر موضع الإعلان ورقمه:\\n"+menu,"1");if(choice===null)return;
+   const menu=placements.map((p,i)=>(i+1)+". "+p.label+" — "+p.price.toLocaleString("ar")+" ل.س / 7 أيام").join("\n");
+   const choice=prompt("اختر موضع الإعلان ورقمه:\n"+menu,"1");if(choice===null)return;
    const selected=placements[Number(choice)-1];if(!selected){msg("اختيار موضع الإعلان غير صحيح.");return;}
    const amount=prompt("السعر المقترح: "+selected.price.toLocaleString("ar")+" ل.س. يمكنك تعديله إذا لزم.",String(selected.price));if(amount===null)return;
    const days=prompt("مدة الإعلان بالأيام (1 إلى 365)؟","7");if(days===null)return;
