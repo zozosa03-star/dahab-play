@@ -1742,9 +1742,19 @@ private fun StoreRoot(
                 if (selected == "رئيسية" && ads.any { it.placement == "ticker" }) {
                     item {
                         val tickerAds = ads.filter { it.placement == "ticker" }
+                        val tickerScrollState = rememberScrollState()
+                        LaunchedEffect(tickerAds.size) {
+                            while (tickerAds.isNotEmpty()) {
+                                if (tickerScrollState.maxValue > 0) {
+                                    tickerScrollState.animateScrollTo(tickerScrollState.maxValue)
+                                    tickerScrollState.scrollTo(0)
+                                }
+                                delay(700)
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF8E8), RoundedCornerShape(10.dp))
-                                .horizontalScroll(rememberScrollState()).padding(12.dp),
+                                .horizontalScroll(tickerScrollState).padding(12.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
