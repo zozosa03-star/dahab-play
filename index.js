@@ -1642,7 +1642,7 @@ export default {
       if (!env.DB) return json({ ads: [] });
       const placement = cleanText(url.searchParams.get("placement"), 40);
       try {
-        const query = "SELECT id,title,description,html_code,content_type,placement,text_content,image_url,target_url,CASE WHEN asset_key IS NOT NULL THEN '/api/ads/'||id||'/creative' ELSE NULL END AS creative_url,starts_at,ends_at FROM ads WHERE enabled=1 AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP)" + (placement ? " AND placement=?" : "") + " ORDER BY created_at DESC LIMIT 30";
+        const query = "SELECT id,title,description,html_code,content_type,placement,sort_order,text_content,image_url,target_url,CASE WHEN asset_key IS NOT NULL THEN '/api/ads/'||id||'/creative' ELSE NULL END AS creative_url,starts_at,ends_at FROM ads WHERE enabled=1 AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP)" + (placement ? " AND placement=?" : "") + " ORDER BY sort_order ASC, created_at DESC LIMIT 30";
         const { results } = placement ? await env.DB.prepare(query).bind(placement).all() : await env.DB.prepare(query).all();
         return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=30" });
       } catch { return json({ ads: [] }); }
@@ -2149,9 +2149,34 @@ export default {
         } catch { return json({ error: "update_review_failed", message: "تعذرت معالجة التحديث." }, 500); }
       }
 
+      if (url.pathname === "/api/owner/ads/manage/reorder" && request.method === "POST") {
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const ids = Array.isArray(body?.ids) ? body.ids.map(id => cleanText(id, 64)) : null;
+        if (!ids || ids.length > 100 || ids.some(id => !/^[0-9a-f-]{36}$/i.test(id)) || new Set(ids).size !== ids.length) {
+          return json({ error: "invalid_order", message: "قائمة ترتيب الإعلانات غير صالحة." }, 400);
+        }
+        try {
+          const current = await env.DB.prepare("SELECT id FROM ads").all();
+          const known = (current.results || []).map(ad => ad.id);
+          if (known.length !== ids.length || known.some(id => !ids.includes(id))) {
+            return json({ error: "stale_order", message: "تغيّرت قائمة الإعلانات. حدّث القائمة ثم أعد الترتيب." }, 409);
+          }
+          if (ids.length) {
+            await env.DB.batch(ids.map((id, position) =>
+              env.DB.prepare("UPDATE ads SET sort_order=? WHERE id=?").bind(position, id)
+            ));
+          }
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), uid, "owner_ads_reordered", "ads", "all", JSON.stringify({ count: ids.length })).run();
+          return json({ ok: true, message: "تم حفظ ترتيب الإعلانات." });
+        } catch {
+          return json({ error: "ad_reorder_failed", message: "تعذر حفظ الترتيب. تأكد من تطبيق تحديث قاعدة البيانات 0015." }, 500);
+        }
+      }
       if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT id,title,description,html_code,enabled,created_at,starts_at,ends_at,content_type,placement,text_content,image_url,target_url,CASE WHEN starts_at IS NOT NULL AND ends_at IS NOT NULL THEN MAX(1,CAST(julianday(ends_at)-julianday(starts_at)+0.5 AS INTEGER)) ELSE 7 END AS duration_days FROM ads ORDER BY created_at DESC LIMIT 100").all();
+          const { results } = await env.DB.prepare("SELECT id,title,description,html_code,enabled,created_at,starts_at,ends_at,content_type,placement,sort_order,text_content,image_url,target_url,CASE WHEN starts_at IS NOT NULL AND ends_at IS NOT NULL THEN MAX(1,CAST(julianday(ends_at)-julianday(starts_at)+0.5 AS INTEGER)) ELSE 7 END AS duration_days FROM ads ORDER BY sort_order ASC, created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
         } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0013." }, 500); }
       }
