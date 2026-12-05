@@ -19,6 +19,16 @@ test("owner login page loads its deferred external script and binds the login fo
   assert.match(adminScript, /#login-status["']\)\.textContent=["']جارٍ التحقق/);
 });
 
+test("Android storefront applies cloud theme mode and advertising colors", async () => {
+  const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(source, /cloudDarkThemeState\.value = appearance\.optString\("theme"/);
+  assert.match(source, /darkColorScheme\(/);
+  assert.match(source, /lightColorScheme\(/);
+  assert.match(source, /adBackgroundColorState\.value = parseCloudColor/);
+  assert.match(source, /background\(adBackgroundColorState\.value\)/);
+  assert.match(source, /color = adTextColorState\.value/);
+});
+
 test("owner cloud panel exposes shared category controls and applies them to the config editor", async () => {
   const [adminHtml, adminScript, cloudScript, androidSource] = await Promise.all([
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
