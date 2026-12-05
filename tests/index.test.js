@@ -1426,3 +1426,21 @@ test("web owner dashboard exposes per-app download reward controls", async () =>
   assert.match(script, /data-app-point-reward-form/);
   assert.match(script, /enabled:form\.elements\.enabled\.checked/);
 });
+
+test("owner panel exposes developer review queues and sidebar actions", async () => {
+  const [adminHtml, adminScript, worker] = await Promise.all([
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8"),
+    readFile(new URL("../index.js", import.meta.url), "utf8")
+  ]);
+  assert.match(adminHtml, /class="admin-layout"/);
+  assert.match(adminHtml, /data-tab="developers"/);
+  assert.match(adminHtml, /id="view-developers"/);
+  assert.match(adminHtml, /id="developer-requests-list"/);
+  assert.match(adminHtml, /id="developer-payments-list"/);
+  assert.match(adminScript, /async function loadDevelopers\(/);
+  assert.match(adminScript, /developer-request-review/);
+  assert.match(adminScript, /developer-payment-review/);
+  assert.match(worker, /\/api\/owner\/developer-requests/);
+  assert.match(worker, /\/api\/owner\/developer-payments/);
+});
