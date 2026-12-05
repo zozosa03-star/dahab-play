@@ -1334,6 +1334,34 @@ test("app point reward management rejects unauthenticated reads and writes", asy
   assert.equal(databaseTouched, false, "unauthenticated requests must be rejected before database access");
 });
 
+test("app point reward settings reject ambiguous enabled values without writes", async () => {
+  let writes = 0;
+  const env = {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB: {
+      prepare(sql) {
+        return {
+          bind() {
+            return {
+              first: async () => ({ id: "33333333-3333-4333-8333-333333333333" }),
+              run: async () => { writes += 1; return { meta: { changes: 1 } }; }
+            };
+          }
+        };
+      }
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/app-point-rewards", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ app_id: "33333333-3333-4333-8333-333333333333", points: 7, enabled: "true" })
+  }), env);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "invalid_app_point_reward_enabled");
+  assert.equal(writes, 0, "ambiguous enabled values must not modify reward settings");
+});
+
 test("Android account points screen displays reward history labels", async () => {
   const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
   assert.match(source, /"app_download_reward" to "مكافأة تنزيل تطبيق مكتمل"/);
