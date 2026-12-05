@@ -516,8 +516,8 @@ test("points endpoint filters reward offer dates with valid SQLite datetime call
   assert.equal(response.status, 200);
   const offersQuery = statements.find(sql => sql.includes("FROM reward_offers o JOIN apps a"));
   assert.ok(offersQuery);
-  assert.match(offersQuery, /datetime\\(o\\.starts_at\\)<=CURRENT_TIMESTAMP/);
-  assert.match(offersQuery, /datetime\\(o\\.ends_at\\)>CURRENT_TIMESTAMP/);
+  assert.match(offersQuery, /datetime\(o\.starts_at\)<=CURRENT_TIMESTAMP/);
+  assert.match(offersQuery, /datetime\(o\.ends_at\)>CURRENT_TIMESTAMP/);
   assert.doesNotMatch(offersQuery, /o\\.datetime/);
 });
 
