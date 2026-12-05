@@ -853,6 +853,20 @@ test("advertising migration adds every owner-managed ad creative column", async 
 });
 
 
+test("session cookie parsing safely rejects malformed encoding and origin checks include scheme and port", async () => {
+  const workerSource = await readFile(new URL("../index.js", import.meta.url), "utf8");
+  const cookieStart = workerSource.indexOf("function cookieValue");
+  const cookieEnd = workerSource.indexOf("\\nfunction sessionCookie", cookieStart);
+  const originStart = workerSource.indexOf("function sameOrigin");
+  const originEnd = workerSource.indexOf("\\nasync function currentUser", originStart);
+  assert.ok(cookieStart >= 0 && cookieEnd > cookieStart);
+  assert.ok(originStart >= 0 && originEnd > originStart);
+  assert.match(workerSource.slice(cookieStart, cookieEnd), /try \\{ return decodeURIComponent/);
+  assert.match(workerSource.slice(cookieStart, cookieEnd), /catch \\{ return ""/);
+  assert.match(workerSource.slice(originStart, originEnd), /new URL\\(origin\\)\\.origin === new URL\\(request\\.url\\)\\.origin/);
+});
+
+
 test("fresh schema includes all tables and columns required by migrations 0010-0013", async () => {
   const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
   for (const table of [
