@@ -319,6 +319,19 @@ function applyCloudCategoryInputs(){
  $("#cloud-status").textContent="تم تحديث التصنيفات في الإعدادات. اضغط حفظ ونشر الإعدادات السحابية لتطبيقها على الموقع والتطبيق.";
 }
 $("#cloud-categories-apply")?.addEventListener("click",()=>{try{applyCloudCategoryInputs()}catch(e){$("#cloud-status").textContent="تعذر تحديث التصنيفات: "+e.message}});
+const cloudHomeModuleNames=["text","image_slider","video","gif","bottom_banner"];
+function syncCloudHomeModuleInputs(config){
+ const configured=Array.isArray(config?.home?.modules)?new Set(config.home.modules.map(String)):new Set(cloudHomeModuleNames);
+ document.querySelectorAll("[data-cloud-module]").forEach(input=>{input.checked=configured.has(input.dataset.cloudModule)});
+}
+function applyCloudHomeModuleInputs(){
+ const box=$("#cloud-config-json"),config=JSON.parse(box.value);
+ config.home=config.home||{};config.home.mode="ads_only";
+ config.home.modules=Array.from(document.querySelectorAll("[data-cloud-module]:checked"),input=>input.dataset.cloudModule);
+ box.value=JSON.stringify(config,null,2);
+ $("#cloud-status").textContent="تم تحديث وحدات الإعلانات. اضغط حفظ ونشر الإعدادات السحابية لتطبيقها على الموقع والتطبيق.";
+}
+$("#cloud-home-modules-apply")?.addEventListener("click",()=>{try{applyCloudHomeModuleInputs()}catch(e){$("#cloud-status").textContent="تعذر تحديث وحدات الإعلانات: "+e.message}});
 function applyCloudColorInputs(){
  const box=$("#cloud-config-json"),config=JSON.parse(box.value),a=config.appearance||(config.appearance={}),ad=config.advertising||(config.advertising={});
  const val=key=>document.querySelector('[data-cloud-color="'+key+'"]').value;
@@ -330,7 +343,7 @@ $("#cloud-colors-apply").addEventListener("click",()=>{try{applyCloudColorInputs
 async function loadCloudConfig(){
  const box=$("#cloud-config-json"),label=$("#cloud-status");
  label.textContent="جارٍ تحميل الإعدادات السحابية...";
- try{const d=await api("/api/owner/cloud-config");box.value=JSON.stringify(d.config,null,2);syncCloudColorInputs(d.config);syncCloudCategoryInputs(d.config);cloudRenderThemes(d.config);cloudPaintPreview({appearance:d.config.appearance||{},advertising:d.config.advertising||{}});label.textContent=d.updated_at?"آخر تحديث: "+d.updated_at:"لم تُحفظ إعدادات مخصصة بعد؛ المعروض هو الإعداد الافتراضي."}
+ try{const d=await api("/api/owner/cloud-config");box.value=JSON.stringify(d.config,null,2);syncCloudColorInputs(d.config);syncCloudCategoryInputs(d.config);syncCloudHomeModuleInputs(d.config);cloudRenderThemes(d.config);cloudPaintPreview({appearance:d.config.appearance||{},advertising:d.config.advertising||{}});label.textContent=d.updated_at?"آخر تحديث: "+d.updated_at:"لم تُحفظ إعدادات مخصصة بعد؛ المعروض هو الإعداد الافتراضي."}
  catch(e){label.textContent=e.message}
 }
 $("#cloud-refresh").addEventListener("click",loadCloudConfig);
