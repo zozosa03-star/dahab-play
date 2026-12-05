@@ -8,7 +8,7 @@
     if (!config || Number(config.version) !== 1) return;
     window.DahabCloudConfig = Object.freeze(config);
     const appearance=config.appearance||{}, advertising=config.advertising||{};
-    const vars={ "--gold":appearance.accentColor, "--bg":appearance.backgroundColor, "--panel":appearance.surfaceColor, "--dahab-text":appearance.textColor, "--dahab-primary":appearance.primaryColor, "--dahab-background":appearance.backgroundColor, "--dahab-surface":appearance.surfaceColor, "--dahab-text":appearance.textColor, "--dahab-ad-text":advertising.textColor, "--dahab-ad-background":advertising.backgroundColor, "--dahab-ad-highlight":advertising.highlightColor };
+    const vars={ "--gold":appearance.accentColor, "--bg":appearance.backgroundColor, "--panel":appearance.surfaceColor, "--dahab-text":appearance.textColor, "--dahab-primary":appearance.primaryColor, "--dahab-ad-text":advertising.textColor, "--dahab-ad-background":advertising.backgroundColor, "--dahab-ad-highlight":advertising.highlightColor };
     Object.entries(vars).forEach(([name,value])=>{if(typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value))document.documentElement.style.setProperty(name,value)});
     const allowed = Array.isArray(config.navigation?.categories) ? new Set(config.navigation.categories.map(String)) : null;
     if (allowed) document.querySelectorAll("#categories [data-category]").forEach(button => { button.hidden = !allowed.has(button.dataset.category); });
