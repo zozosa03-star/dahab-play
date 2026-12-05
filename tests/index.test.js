@@ -859,8 +859,8 @@ test("fresh schema includes all tables and columns required by migrations 0010-0
     "developer_payment_settings", "developer_payment_requests", "developer_lifetime_subscriptions",
     "app_point_rewards", "app_point_claims"
   ]) assert.match(schema, new RegExp("CREATE TABLE IF NOT EXISTS " + table + "\\b"));
-  const inquiryTable = schema.match(/CREATE TABLE IF NOT EXISTS ad_inquiries \\(([\\s\\S]*?)\\n\\);/);
-  const adsTable = schema.match(/CREATE TABLE IF NOT EXISTS ads \\(([\\s\\S]*?)\\n\\);/);
+  const inquiryTable = schema.match(/CREATE TABLE IF NOT EXISTS ad_inquiries \(([\s\S]*?)\n\);/);
+  const adsTable = schema.match(/CREATE TABLE IF NOT EXISTS ads \(([\s\S]*?)\n\);/);
   assert.ok(inquiryTable, "fresh ad inquiry table exists");
   assert.ok(adsTable, "fresh ads table exists");
   for (const column of ["quoted_amount_minor", "duration_days", "payment_reference", "payment_status", "published_ad_id"]) {
