@@ -26,6 +26,17 @@ test("owner APK uploads enforce a server-side limit of ten per ten-minute window
 });
 
 
+test("owner advertising quotes use the agreed default campaign rates", async () => {
+  const admin = await readFile(new URL("../public/admin.js", import.meta.url), "utf8");
+  assert.match(admin, /label:"بانر الرئيسية",price:50000/);
+  assert.match(admin, /label:"إعلان مميز داخل الأقسام",price:100000/);
+  assert.match(admin, /label:"إعلان بارز في السلايدر",price:150000/);
+  assert.match(admin, /label:"إعلان فيديو",price:150000/);
+  assert.match(admin, /label:"إعلان GIF",price:100000/);
+  assert.match(admin, /label:"الشريط النصي",price:50000/);
+  assert.match(admin, /label:"البانر السفلي",price:50000/);
+});
+
 test("website and Android shell use the same live Dahab Play cloud backend", async () => {
   const [home, appScript, android, worker] = await Promise.all([
     readFile(new URL("../public/index.html", import.meta.url), "utf8"),
