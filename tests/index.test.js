@@ -29,6 +29,16 @@ test("Android storefront applies cloud theme mode and advertising colors", async
   assert.match(source, /color = adTextColorState\.value/);
 });
 
+test("web storefront explicitly applies cloud light and dark themes", async () => {
+  const [cloudScript, stylesheet] = await Promise.all([
+    readFile(new URL("../public/cloud-config.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/style.css", import.meta.url), "utf8")
+  ]);
+  assert.match(cloudScript, /dataset\.storeTheme = appearance\.theme === "light" \? "light" : "dark"/);
+  assert.match(stylesheet, /html\[data-store-theme="light"\]/);
+  assert.match(stylesheet, /html\[data-store-theme="dark"\]/);
+});
+
 test("owner cloud panel exposes shared category controls and applies them to the config editor", async () => {
   const [adminHtml, adminScript, cloudScript, androidSource] = await Promise.all([
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
