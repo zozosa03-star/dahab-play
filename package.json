@@ -22,7 +22,9 @@
     "db:rewards:local": "wrangler d1 execute dahab-play --local --file=./migrations/0009_reward_offers_and_levels.sql",
     "db:rewards:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0009_reward_offers_and_levels.sql",
     "db:cloud:local": "wrangler d1 execute dahab-play --local --file=./migrations/0012_owner_cloud_config.sql",
-    "db:cloud:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0012_owner_cloud_config.sql"
+    "db:cloud:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0012_owner_cloud_config.sql",
+    "db:ads:local": "wrangler d1 execute dahab-play --local --file=./migrations/0013_owner_ads_creative.sql",
+    "db:ads:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0013_owner_ads_creative.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
