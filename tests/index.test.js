@@ -62,7 +62,7 @@ test("app details popup, account controls, ads management and prayer alerts have
     assert.ok(adminHtml.includes('data-tab="' + tab + '"'), "missing owner tab: " + tab);
     assert.ok(adminHtml.includes('id="view-' + tab + '"'), "missing owner view: " + tab);
   }
-  assert.match(adminScript, /data-user-status/);
+  assert.match(adminScript, /data-kind="user-status"/);
   assert.match(adminScript, /data-my-ad-edit/);
   assert.match(adminScript, /data-my-ad-delete/);
   assert.match(adminScript, /\/api\/owner\/cloud-config/);
