@@ -107,7 +107,8 @@ CREATE TABLE IF NOT EXISTS ads (
   asset_key TEXT,
   advertiser_inquiry_id TEXT,
   updated_by TEXT,
-  file_type TEXT
+  file_type TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 1000000
 );
 
 -- Owner-managed fixed fees. Amounts are stored in minor currency units.
