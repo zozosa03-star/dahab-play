@@ -1732,7 +1732,9 @@ private fun StoreRoot(
                             }) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(slide.title, color = Emerald, fontWeight = FontWeight.Bold)
-                                    if (slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(200.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
+                                    if (slide.contentType == "html" && slide.htmlCode.isNotBlank()) AdHtmlContent(slide.htmlCode)
+                                    if (slide.contentType == "video" && slide.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(slide.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(200.dp), update = { video -> if (!video.isPlaying) video.start() })
+                                    if ((slide.contentType == "image" || slide.contentType == "gif") && slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(200.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                                     if (slide.textContent.isNotBlank()) Text(slide.textContent, color = Ink)
                                 }
                             }
