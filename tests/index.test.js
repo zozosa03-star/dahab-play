@@ -899,3 +899,11 @@ test("native bottom banner renders HTML and video creatives", async () => {
   assert.match(composeSource, /fixedAd\.contentType == "video"/);
   assert.match(composeSource, /fixedAd\.contentType == "gif"/);
 });
+
+
+test("native HTML ad creatives respect the slider and bottom banner slot heights", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(composeSource, /AdHtmlContent\(slide\.htmlCode, 200\.dp\)/);
+  assert.match(composeSource, /AdHtmlContent\(fixedAd\.htmlCode, 60\.dp\)/);
+  assert.match(composeSource, /private fun AdHtmlContent\(html: String, height: androidx\.compose\.ui\.unit\.Dp = 640\.dp\)/);
+});
