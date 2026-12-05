@@ -2178,7 +2178,7 @@ export default {
         try {
           const { results } = await env.DB.prepare("SELECT id,title,description,html_code,enabled,created_at,starts_at,ends_at,content_type,placement,sort_order,text_content,image_url,target_url,CASE WHEN starts_at IS NOT NULL AND ends_at IS NOT NULL THEN MAX(1,CAST(julianday(ends_at)-julianday(starts_at)+0.5 AS INTEGER)) ELSE 7 END AS duration_days FROM ads ORDER BY sort_order ASC, created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
-        } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0013." }, 500); }
+        } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0015." }, 500); }
       }
       if (url.pathname === "/api/owner/ads/manage" && request.method === "POST") {
         let body, creativeFile = null;
@@ -2258,7 +2258,7 @@ export default {
           return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);
         } catch {
           if (assetKey) { try { await getAppFiles(env)?.delete(assetKey); } catch {} }
-          return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0013." }, 500);
+          return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديثات قاعدة البيانات 0013 و0015." }, 500);
         }
       }
       const managedAdPrefix = "/api/owner/ads/manage/";
