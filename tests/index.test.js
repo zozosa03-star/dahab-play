@@ -65,6 +65,33 @@ test("owner ad ordering rejects duplicate IDs", async () => {
   assert.equal(body.error, "invalid_order");
 });
 
+test("owner ad ordering rejects IDs that do not match the current ad list", async () => {
+  const knownId = "11111111-1111-4111-8111-111111111111";
+  const unknownId = "22222222-2222-4222-8222-222222222222";
+  let writes = 0;
+  const DB = {
+    prepare() {
+      return {
+        bind() { return { run: async () => { writes++; return { meta: { changes: 1 } }; } }; },
+        all: async () => ({ results: [{ id: knownId }] })
+      };
+    },
+    batch: async statements => {
+      for (const statement of statements) await statement.run();
+      return [];
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/manage/reorder", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ ids: [unknownId] })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.error, "stale_order");
+  assert.equal(writes, 0);
+});
+
 test("fresh local database applies the ad-order migration after the base schema", async () => {
   const [schema, cloudMigration, migration, packageJson] = await Promise.all([
     readFile(new URL("../schema.sql", import.meta.url), "utf8"),
