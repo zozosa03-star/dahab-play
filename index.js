@@ -864,6 +864,10 @@ async function import2113App(request, env, uid) {
   if (actualHash !== expectedHash) {
     return json({ error: "apk_hash_mismatch", message: "فشل تطابق SHA-256؛ لم يتم حفظ الملف." }, 422);
   }
+  let uploadQuota;
+  try { uploadQuota = await reserveOwnerAppUploadSlot(env.DB, uid); }
+  catch { return json({ error: "upload_limit_unavailable" }, 503); }
+  if (!uploadQuota.allowed) return json({ error: "owner_upload_rate_limited", message: "الحد 10 تطبيقات خلال 10 دقائق. حاول بعد انتهاء الفترة.", upload_limit: uploadQuota }, 429);
 
   const categoryMap = {
     "System Tools": "أدوات", "Productivity": "أدوات", "Network & Privacy": "أدوات",
@@ -905,12 +909,14 @@ async function import2113App(request, env, uid) {
     } catch {}
   } catch {
     try { await storage.delete(objectKey); } catch {}
+    try { await releaseOwnerAppUploadSlot(env.DB, uid, uploadQuota.window_started_at); } catch {}
     return json({ error: "import_failed", message: "تم التحقق من الملف لكن تعذر حفظه في سحابة دهب بلاي." }, 500);
   }
 
   return json({
     ok: true,
     app: { id, name, version, package_name: packageName, status: "approved", sha256: actualHash },
+    upload_limit: uploadQuota,
     message: "تم استيراد " + name + " والتحقق من SHA-256 وحفظه في سحابة دهب بلاي."
   }, 201);
 }
