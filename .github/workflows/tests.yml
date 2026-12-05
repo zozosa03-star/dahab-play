@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/android-build-sdk-and-signing-backup
       - feature/app-database-smart-bot
 jobs:
   node-tests:
