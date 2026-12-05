@@ -844,12 +844,32 @@ test("advertising migration adds every owner-managed ad creative column", async 
   ]);
   const adsTable = baseSchema.match(/CREATE TABLE IF NOT EXISTS ads \(([\s\S]*?)\n\);/);
   assert.ok(adsTable, "base ads table exists");
-  assert.doesNotMatch(adsTable[1], /\bhtml_code\b/);
+  assert.match(adsTable[1], /\bhtml_code\b/);
+  assert.match(adsTable[1], /\bcontent_type\b/);
+  assert.match(adsTable[1], /\bplacement\b/);
   assert.match(migration, /ALTER TABLE ads ADD COLUMN html_code TEXT;/);
   assert.match(workerSource, /INSERT INTO ads \([^)]*html_code/);
   assert.match(workerSource, /SELECT id,title,description,html_code/);
 });
 
+
+test("fresh schema includes all tables and columns required by migrations 0010-0013", async () => {
+  const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
+  for (const table of [
+    "developer_payment_settings", "developer_payment_requests", "developer_lifetime_subscriptions",
+    "app_point_rewards", "app_point_claims"
+  ]) assert.match(schema, new RegExp("CREATE TABLE IF NOT EXISTS " + table + "\\b"));
+  const inquiryTable = schema.match(/CREATE TABLE IF NOT EXISTS ad_inquiries \\(([\\s\\S]*?)\\n\\);/);
+  const adsTable = schema.match(/CREATE TABLE IF NOT EXISTS ads \\(([\\s\\S]*?)\\n\\);/);
+  assert.ok(inquiryTable, "fresh ad inquiry table exists");
+  assert.ok(adsTable, "fresh ads table exists");
+  for (const column of ["quoted_amount_minor", "duration_days", "payment_reference", "payment_status", "published_ad_id"]) {
+    assert.match(inquiryTable[1], new RegExp("\\b" + column + "\\b"));
+  }
+  for (const column of ["content_type", "html_code", "placement", "text_content", "asset_key", "advertiser_inquiry_id", "file_type"]) {
+    assert.match(adsTable[1], new RegExp("\\b" + column + "\\b"));
+  }
+});
 
 test("ticker ads preserve each ad destination link", async () => {
   const appSource = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
