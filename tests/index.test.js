@@ -891,3 +891,11 @@ test("owner-created ads require an HTTPS destination URL", async () => {
   assert.match(workerSource, /if \(!targetUrl\) return json\(\{ error: "target_url_required"/);
   assert.match(composeSource, /رابط الوجهة عند الضغط \(مطلوب، HTTPS\)/);
 });
+
+
+test("native bottom banner renders HTML and video creatives", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(composeSource, /fixedAd\.contentType == "html"/);
+  assert.match(composeSource, /fixedAd\.contentType == "video"/);
+  assert.match(composeSource, /fixedAd\.contentType == "gif"/);
+});
