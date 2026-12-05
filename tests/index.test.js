@@ -1315,6 +1315,25 @@ test("owner advertising colors target rendered web ad placements", async () => {
 });
 
 
+test("app point reward management rejects unauthenticated reads and writes", async () => {
+  let databaseTouched = false;
+  const env = {
+    DB: { prepare() { databaseTouched = true; throw new Error("database must not be queried"); } }
+  };
+  const getResponse = await worker.fetch(request("/api/owner/app-point-rewards"), env);
+  assert.equal(getResponse.status, 401);
+  assert.equal((await getResponse.json()).error, "unauthorized");
+
+  const postResponse = await worker.fetch(request("/api/owner/app-point-rewards", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ app_id: "11111111-1111-4111-8111-111111111111", points: 10, enabled: true })
+  }), env);
+  assert.equal(postResponse.status, 401);
+  assert.equal((await postResponse.json()).error, "unauthorized");
+  assert.equal(databaseTouched, false, "unauthenticated requests must be rejected before database access");
+});
+
 test("web owner dashboard exposes per-app download reward controls", async () => {
   const [html, script] = await Promise.all([
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
