@@ -78,8 +78,21 @@ This document is the implementation source of truth for Dahab Play. It records t
 - Test the full owner workflow, developer approval/payment review, advertiser approval/payment review, ad scheduling/expiry, cloud theme persistence after reload, points award after a complete download, and a real APK download on a phone.
 - Do not claim a feature is shipped or working based only on code presence or a successful build.
 
-## 9. Current implementation status when this document was added
-- PR #79 (fix/cloud-owner-control-compose → work/developer-approval-compose) contains the initial cloud owner configuration panel, eight color controls, JSON editor, theme save/restore/delete, public config loading, and migration 0014_owner_cloud_config.sql.
-- PR #79 is still open and must remain unmerged until CI, preview, owner login, theme persistence, and migration safety are verified.
-- The Cloudflare preview is tied to commit 125d705be2cabcbb564e9fbe0f16c85eba511451; this does not establish that all product requirements above are implemented.
-- This document is a requirements baseline, not a claim that every feature has already been implemented.
+## 9. Implementation status (updated 2026-12-05)
+### Implemented in PR #79 (not yet production-released)
+- Added the approved requirements baseline and linked it from README.
+- Integrated the owner cloud-configuration API and owner-only panel, with eight storefront/advertising color controls, JSON editor, live preview, named theme save/restore/delete, HEX entry, and light/dark mode selection.
+- Added migration 0014 for cloud configuration; added migration 0013 advertising workflow fields and corrected the duplicate html_code alteration.
+- Added public cloud-config loading, application of validated presentation variables, and activation of the selected dark theme.
+- Kept the home page advertising-focused and removed featured app tiles/wallet shortcuts from that view.
+- Added owner ad creative upload from device (JPEG/PNG/WebP/GIF/MP4/WebM, max 25 MiB), content-signature checks, private object storage, HTTPS destination validation, and explicit start/end scheduling fields.
+- Preserved remote asset URL support and ensured a replacement URL does not keep displaying an older uploaded creative.
+- Added owner login failure-stage diagnostics without changing owner credentials or account privileges.
+
+### Verification and remaining work
+- Latest PR head at this status update: 6c5fe749aff936602587d02c490abeeba28556e2.
+- The most recent confirmed Cloudflare preview deployment is commit c03874370d54239d4d508ae7b5332f284be13ea5, URL https://c85eda23-dahab-play.zozosa03.workers.dev. It predates the latest HEX/light-dark UI commit and is not evidence that that latest commit has been previewed.
+- GitHub Actions for the latest observed commit failed before creating executable job steps; job logs were unavailable (404). This is an infrastructure/runner failure signal, not a passing code test and not proof of a code defect.
+- Owner media upload and scheduling have been committed but still require preview and end-to-end testing against a safe, isolated database/storage environment.
+- PR #79 remains open and Draft. No production migration, production deployment, PR merge, or APK release has been performed.
+- This is a staged implementation record, not a claim that every approved requirement is complete.
