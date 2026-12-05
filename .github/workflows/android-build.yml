@@ -29,7 +29,10 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "9.6.0"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android 17 extension SDK and build tools
+        run: sdkmanager --install "platforms;android-37-ext2" "build-tools;37.0.0"
       - name: Restore the permanent release signing key
         shell: bash
         env:
@@ -102,7 +105,10 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "9.6.0"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android 17 extension SDK and build tools
+        run: sdkmanager --install "platforms;android-37-ext2" "build-tools;37.0.0"
       - name: Assemble debug APK
         run: gradle -p android :app:assembleDebug
       - name: Upload debug APK for review

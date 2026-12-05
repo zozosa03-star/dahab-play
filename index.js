@@ -38,7 +38,9 @@ async function passwordHash(password, saltHex) {
 function cookieValue(request, name) {
   const cookies = request.headers.get("cookie") || "";
   const entry = cookies.split(";").map(part => part.trim()).find(part => part.startsWith(name + "="));
-  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : "";
+  if (!entry) return "";
+  try { return decodeURIComponent(entry.slice(name.length + 1)); }
+  catch { return ""; }
 }
 function sessionCookie(token, maxAge = SESSION_TTL_SECONDS) {
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Lax`;
@@ -46,7 +48,7 @@ function sessionCookie(token, maxAge = SESSION_TTL_SECONDS) {
 function sameOrigin(request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
-  try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
+  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
 async function currentUser(request, env) {
   if (!env.DB) return null;
@@ -202,6 +204,7 @@ async function authRoute(request, env, url) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || password.length > 128) {
     return json({ error: "invalid_credentials", message: "أدخل بريداً صحيحاً وكلمة مرور من 8 إلى 128 خانة." }, 400);
   }
+  let authStage = url.pathname.endsWith("/login") ? "account_lookup" : "account_registration";
   try {
     let uid;
     if (url.pathname === "/api/auth/register") {
@@ -210,7 +213,7 @@ async function authRoute(request, env, url) {
       uid = crypto.randomUUID();
       const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
       const hash = await passwordHash(password, salt);
-      const requestedRole = body?.account_type === "developer" ? "developer" : "user";
+      const requestedRole = "user";
       await env.DB.prepare("INSERT INTO users (uid,display_name,role,status) VALUES (?,?,?,'active')").bind(uid, displayName, requestedRole).run();
       try {
         await env.DB.prepare("INSERT INTO auth_accounts (uid,email,password_hash,salt) VALUES (?,?,?,?)").bind(uid, email, hash, salt).run();
@@ -221,11 +224,14 @@ async function authRoute(request, env, url) {
     } else {
       const account = await env.DB.prepare("SELECT a.uid,a.password_hash,a.salt,u.status FROM auth_accounts a JOIN users u ON u.uid=a.uid WHERE a.email=? LIMIT 1").bind(email).first();
       if (!account || account.status !== "active") return json({ error: "invalid_login", message: "البريد أو كلمة المرور غير صحيحة." }, 401);
+      authStage = "password_verification";
       const candidate = await passwordHash(password, account.salt);
       if (candidate !== account.password_hash) return json({ error: "invalid_login", message: "البريد أو كلمة المرور غير صحيحة." }, 401);
       uid = account.uid;
     }
+    authStage = "session_creation";
     const token = await createSession(uid, env);
+    authStage = "user_lookup";
     const user = await env.DB.prepare("SELECT uid,display_name,role FROM users WHERE uid=?").bind(uid).first();
     if (user?.role === "owner") {
       try { await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_login","security",uid,"{}").run(); } catch {}
@@ -233,7 +239,8 @@ async function authRoute(request, env, url) {
     return new Response(JSON.stringify({ ok: true, user }), { status: url.pathname.endsWith("register") ? 201 : 200, headers: { "content-type": "application/json; charset=utf-8", "set-cookie": sessionCookie(token) } });
   } catch (error) {
     if (String(error?.message || "").includes("UNIQUE")) return json({ error: "email_exists", message: "هذا البريد مسجّل من قبل." }, 409);
-    return json({ error: "auth_failed", message: "تعذر إتمام العملية. تأكد من تطبيق تحديث قاعدة البيانات." }, 500);
+    console.error("Authentication failed at", authStage, String(error?.message || error || "unknown").slice(0, 240));
+    return json({ error: "auth_database_error", stage: authStage, message: "تعذر إكمال تسجيل الدخول بسبب خطأ في قاعدة البيانات (" + authStage + "). لم يتم تغيير الحساب أو كلمة المرور." }, 500);
   }
 }
 
@@ -788,7 +795,7 @@ async function uploadDeveloperApp(request, env) {
   const uid = await requireDeveloper(request, env);
   if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب مطوّر مفعّل." }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
-  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
+  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_lifetime_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
   if (!lifetimePlan) return json({ error: "developer_payment_required", message: "يلزم تأكيد دفع باقة المطوّر مدى الحياة بقيمة 15 دولاراً قبل رفع التطبيقات." }, 402);
   const storage = getAppFiles(env);
   if (!storage?.put || !storage?.delete) {
@@ -860,7 +867,7 @@ async function submitDeveloperUpdate(request, env, appId) {
   const uid = await requireDeveloper(request, env);
   if (!uid) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
-  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
+  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_lifetime_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
   if (!lifetimePlan) return json({ error: "developer_payment_required", message: "يلزم تأكيد باقة المطوّر مدى الحياة قبل إرسال التحديثات." }, 402);
   const storage = getAppFiles(env);
   if (!storage?.put || !storage?.delete) return json({ error: "storage_not_configured", message: "التخزين السحابي غير مضبوط." }, 503);
@@ -911,7 +918,7 @@ async function downloadApprovedApp(appId, request, env) {
   if (offerId) {
     if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً للمشاركة في عرض النقاط." }, 401);
     try {
-      const offer = await env.DB.prepare("SELECT id,points,max_redemptions FROM reward_offers WHERE id=? AND app_id=? AND enabled=1 AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) LIMIT 1").bind(offerId, appId).first();
+      const offer = await env.DB.prepare("SELECT id,points,max_redemptions FROM reward_offers WHERE id=? AND app_id=? AND enabled=1 AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP) LIMIT 1").bind(offerId, appId).first();
       if (!offer) return json({ error: "offer_unavailable", message: "عرض النقاط لم يعد متاحاً." }, 404);
       const existing = await env.DB.prepare("SELECT id,status FROM reward_redemptions WHERE offer_id=? AND uid=? LIMIT 1").bind(offerId, user.uid).first();
       if (existing?.status === "completed") return json({ error: "offer_already_redeemed", message: "سبق أن حصلت على نقاط هذا العرض." }, 409);
@@ -926,6 +933,27 @@ async function downloadApprovedApp(appId, request, env) {
     } catch (error) {
       console.error("Reward redemption start failed:", String(error?.message || error).slice(0, 200));
       return json({ error: "offer_redemption_unavailable", message: "تعذر بدء عرض النقاط حالياً." }, 503);
+    }
+  }
+  let appPointClaimId = null;
+  if (user) {
+    try {
+      const reward = await env.DB.prepare("SELECT points FROM app_point_rewards WHERE app_id=? AND enabled=1").bind(appId).first();
+      if (reward) {
+        const existingClaim = await env.DB.prepare("SELECT id,status FROM app_point_claims WHERE app_id=? AND uid=? LIMIT 1").bind(appId,user.uid).first();
+        if (existingClaim?.status !== "completed") {
+          appPointClaimId = existingClaim?.id || crypto.randomUUID();
+          if (!existingClaim) {
+            await env.DB.prepare("INSERT OR IGNORE INTO app_point_claims (id,app_id,uid,points_awarded,status) VALUES (?,?,?,?, 'pending')").bind(appPointClaimId,appId,user.uid,Number(reward.points)).run();
+            const claim = await env.DB.prepare("SELECT id,status FROM app_point_claims WHERE app_id=? AND uid=? LIMIT 1").bind(appId,user.uid).first();
+            appPointClaimId = claim?.status === "completed" ? null : claim?.id || null;
+          } else {
+            await env.DB.prepare("UPDATE app_point_claims SET created_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(appPointClaimId).run();
+          }
+        }
+      }
+    } catch (error) {
+      console.error("App download reward reservation failed:", String(error?.message || error).slice(0, 200));
     }
   }
   const reader = object.body.getReader();
@@ -944,6 +972,16 @@ async function downloadApprovedApp(appId, request, env) {
               ]);
             } catch (error) {
               console.error("Reward completion failed:", String(error?.message || error).slice(0, 200));
+            }
+          }
+          if (appPointClaimId) {
+            try {
+              await env.DB.batch([
+                env.DB.prepare("UPDATE app_point_claims SET status='completed',completed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(appPointClaimId),
+                env.DB.prepare("INSERT OR IGNORE INTO points_ledger (id,uid,delta,reason,reference_id) SELECT ?,uid,points_awarded,'app_download_reward',id FROM app_point_claims WHERE id=? AND status='completed'").bind(crypto.randomUUID(),appPointClaimId)
+              ]);
+            } catch (error) {
+              console.error("App download reward completion failed:", String(error?.message || error).slice(0, 200));
             }
           }
           controller.close();
@@ -1317,7 +1355,7 @@ export default {
           env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE uid=?").bind(user.uid).first(),
           env.DB.prepare("SELECT delta,reason,reference_id,created_at FROM points_ledger WHERE uid=? ORDER BY created_at DESC LIMIT 30").bind(user.uid).all(),
           env.DB.prepare("SELECT bronze_points,silver_points,gold_points,platinum_points FROM reward_level_settings WHERE id=1").first(),
-          env.DB.prepare("SELECT o.id,o.app_id,o.title,o.description,o.image_url,o.points,o.max_redemptions,a.name AS app_name,a.icon_url,a.version,(SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day'))) AS redemptions FROM reward_offers o JOIN apps a ON a.id=o.app_id WHERE o.enabled=1 AND a.status='approved' AND (o.starts_at IS NULL OR o.starts_at<=CURRENT_TIMESTAMP) AND (o.ends_at IS NULL OR o.ends_at>CURRENT_TIMESTAMP) AND (o.max_redemptions=0 OR (SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day')))<o.max_redemptions OR EXISTS (SELECT 1 FROM reward_redemptions pending WHERE pending.offer_id=o.id AND pending.uid=? AND pending.status='pending')) AND NOT EXISTS (SELECT 1 FROM reward_redemptions mine WHERE mine.offer_id=o.id AND mine.uid=? AND mine.status='completed') ORDER BY o.created_at DESC LIMIT 100").bind(user.uid,user.uid).all()
+          env.DB.prepare("SELECT o.id,o.app_id,o.title,o.description,o.image_url,o.points,o.max_redemptions,a.name AS app_name,a.icon_url,a.version,(SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day'))) AS redemptions FROM reward_offers o JOIN apps a ON a.id=o.app_id WHERE o.enabled=1 AND a.status='approved' AND (o.starts_at IS NULL OR datetime(o.starts_at)<=CURRENT_TIMESTAMP) AND (o.ends_at IS NULL OR datetime(o.ends_at)>CURRENT_TIMESTAMP) AND (o.max_redemptions=0 OR (SELECT COUNT(*) FROM reward_redemptions rr WHERE rr.offer_id=o.id AND (rr.status='completed' OR rr.created_at>=datetime('now','-1 day')))<o.max_redemptions OR EXISTS (SELECT 1 FROM reward_redemptions pending WHERE pending.offer_id=o.id AND pending.uid=? AND pending.status='pending')) AND NOT EXISTS (SELECT 1 FROM reward_redemptions mine WHERE mine.offer_id=o.id AND mine.uid=? AND mine.status='completed') ORDER BY o.created_at DESC LIMIT 100").bind(user.uid,user.uid).all()
         ]);
         const points = Number(balanceRow?.balance || 0);
         const levels = settings || { bronze_points: 0, silver_points: 100, gold_points: 500, platinum_points: 1000 };
@@ -1419,6 +1457,35 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/developer/request-status" && request.method === "GET") {
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً." }, 401);
+      if (user.role === "developer" || user.role === "owner") return json({ status: "approved" });
+      try {
+        const requestRow = await env.DB.prepare("SELECT status,review_note,created_at FROM developer_requests WHERE uid=? LIMIT 1").bind(user.uid).first();
+        return json({ status: requestRow?.status || "none", review_note: requestRow?.review_note || "", created_at: requestRow?.created_at || null });
+      } catch { return json({ error: "developer_requests_unavailable", message: "نظام طلبات المطورين غير مهيأ. يلزم تطبيق تحديث قاعدة البيانات 0011." }, 503); }
+    }
+
+    if (url.pathname === "/api/developer/request" && request.method === "POST") {
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً." }, 401);
+      if (user.role === "developer" || user.role === "owner") return json({ error: "already_developer", message: "حسابك لديه صلاحية مطور بالفعل." }, 409);
+      let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const note = cleanText(body?.note, 300);
+      try {
+        const existing = await env.DB.prepare("SELECT status FROM developer_requests WHERE uid=? LIMIT 1").bind(user.uid).first();
+        if (existing?.status === "pending") return json({ error: "request_pending", message: "لديك طلب مطور قيد المراجعة بالفعل." }, 409);
+        if (existing?.status === "approved") return json({ error: "request_already_approved", message: "تمت الموافقة على طلبك بالفعل." }, 409);
+        const id = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO developer_requests (id,uid,note,status) VALUES (?,?,?,'pending') ON CONFLICT(uid) DO UPDATE SET note=excluded.note,status='pending',created_at=CURRENT_TIMESTAMP,reviewed_by=NULL,reviewed_at=NULL,review_note=NULL WHERE developer_requests.status='rejected'")
+          .bind(id, user.uid, note).run();
+        return json({ ok: true, status: "pending", message: "تم إرسال طلب المطور مجاناً، وسيُراجع من إدارة دهب بلاي." }, 201);
+      } catch { return json({ error: "developer_request_failed", message: "تعذر إرسال الطلب حالياً. تأكد من تحديث قاعدة البيانات 0011." }, 503); }
+    }
+
     if (url.pathname === "/api/developer/payment-info" && request.method === "GET") {
       const user = await currentUser(request, env);
       if (!user || user.role !== "developer") return json({ error: "unauthorized" }, 401);
@@ -1426,7 +1493,7 @@ export default {
       try {
         const [settings, subscription, latest] = await Promise.all([
           env.DB.prepare("SELECT provider,account_identifier,amount_usd,plan_name FROM developer_payment_settings WHERE id=1").first(),
-          env.DB.prepare("SELECT plan_name,activated_at FROM developer_subscriptions WHERE uid=?").bind(user.uid).first(),
+          env.DB.prepare("SELECT plan_name,activated_at FROM developer_lifetime_subscriptions WHERE uid=?").bind(user.uid).first(),
           env.DB.prepare("SELECT id,status,transaction_code,submitted_at,review_note FROM developer_payment_requests WHERE uid=? ORDER BY submitted_at DESC LIMIT 1").bind(user.uid).first()
         ]);
         return json({ payment: settings || null, subscription: subscription || null, latest_request: latest || null });
@@ -1442,7 +1509,7 @@ export default {
       const transactionCode = cleanText(body?.transaction_code, 100);
       if (transactionCode.length < 4) return json({ error: "invalid_transaction_code", message: "أدخل كود عملية التحويل بشكل صحيح." }, 400);
       try {
-        const active = await env.DB.prepare("SELECT uid FROM developer_subscriptions WHERE uid=? LIMIT 1").bind(user.uid).first();
+        const active = await env.DB.prepare("SELECT uid FROM developer_lifetime_subscriptions WHERE uid=? LIMIT 1").bind(user.uid).first();
         if (active) return json({ error: "already_activated", message: "باقة المطوّر مدى الحياة مفعّلة لحسابك." }, 409);
         const pending = await env.DB.prepare("SELECT id FROM developer_payment_requests WHERE uid=? AND status='pending' LIMIT 1").bind(user.uid).first();
         if (pending) return json({ error: "request_pending", message: "لديك طلب دفع قيد المراجعة بالفعل." }, 409);
@@ -1490,7 +1557,8 @@ export default {
       const file=form.get("creative"), hasFile=file instanceof File && file.size>0;
       if(advertiser.length<2||contact.length<4||title.length<3||description.length<10||!["image","video","banner_file","banner_code"].includes(adType))
         return json({error:"invalid_fields",message:"عبّي بيانات المعلن واختر نوع الإعلان بشكل صحيح."},400);
-      if(targetUrl){try{if(new URL(targetUrl).protocol!=="https:")throw new Error("bad");}catch{return json({error:"invalid_url",message:"رابط الإعلان لازم يبدأ بـ https://."},400);}}
+      if(!targetUrl)return json({error:"target_url_required",message:"أدخل رابط الوجهة الذي سيفتح عند الضغط على الإعلان."},400);
+      try{if(new URL(targetUrl).protocol!=="https:")throw new Error("bad");}catch{return json({error:"invalid_url",message:"رابط الإعلان لازم يبدأ بـ https://."},400);}
       if(adType==="banner_code"){
         if(htmlCode.length<20||htmlCode.length>60000||hasFile)return json({error:"invalid_creative",message:"أدخل كود البنر بين 20 و60000 حرفاً."},400);
       }else{
@@ -1572,18 +1640,114 @@ export default {
 
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
+      const placement = cleanText(url.searchParams.get("placement"), 40);
       try {
-        const { results } = await env.DB.prepare("SELECT id,title,html_code FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 10").all();
-        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=60" });
+        const query = "SELECT id,title,description,html_code,content_type,placement,sort_order,text_content,image_url,target_url,CASE WHEN asset_key IS NOT NULL THEN '/api/ads/'||id||'/creative' ELSE NULL END AS creative_url,starts_at,ends_at FROM ads WHERE enabled=1 AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP)" + (placement ? " AND placement=?" : "") + " ORDER BY sort_order ASC, created_at DESC LIMIT 30";
+        const { results } = placement ? await env.DB.prepare(query).bind(placement).all() : await env.DB.prepare(query).all();
+        return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=30" });
       } catch { return json({ ads: [] }); }
     }
+    const publicAdCreative = url.pathname.match(/^\/api\/ads\/([0-9a-f-]{36})\/creative$/i);
+    if (publicAdCreative && request.method === "GET") {
+      try {
+        const ad = await env.DB.prepare("SELECT asset_key,file_type FROM ads WHERE id=? AND enabled=1 AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP)").bind(publicAdCreative[1]).first();
+        if (!ad?.asset_key) return json({ error: "creative_not_found" }, 404);
+        const storage = getAppFiles(env);
+        if (!storage) return json({ error: "storage_unavailable" }, 503);
+        const object = await storage.get(ad.asset_key);
+        if (!object?.body) return json({ error: "creative_not_found" }, 404);
+        return new Response(object.body, { headers: { "content-type": ad.file_type || "application/octet-stream", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" } });
+      } catch { return json({ error: "creative_unavailable" }, 503); }
+    }
+    const publicInquiryStatus = url.pathname.match(/^\/api\/advertising\/inquiries\/([0-9a-f-]{36})$/i);
+    if (publicInquiryStatus && request.method === "GET") {
+      try {
+        const inquiry = await env.DB.prepare("SELECT id,title,status,quoted_amount_minor,currency,duration_days,placement,payment_status,payment_review_note,published_ad_id FROM ad_inquiries WHERE id=? LIMIT 1").bind(publicInquiryStatus[1]).first();
+        if (!inquiry) return json({ error: "not_found" }, 404);
+        return json({ inquiry }, 200, { "cache-control": "no-store" });
+      } catch { return json({ error: "inquiry_status_unavailable" }, 503); }
+    }
+    const advertiserPayment = url.pathname.match(/^\/api\/advertising\/inquiries\/([0-9a-f-]{36})\/payment$/i);
+    if (advertiserPayment && request.method === "POST") {
+      if (!env.DB || !sameOrigin(request)) return json({ error: "bad_request" }, 400);
+      let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const reference = cleanText(body?.payment_reference, 120);
+      if (reference.length < 4) return json({ error: "invalid_payment_reference", message: "أدخل كود عملية شام كاش الصحيح." }, 400);
+      try {
+        const result = await env.DB.prepare("UPDATE ad_inquiries SET payment_reference=?,payment_status='pending_verification' WHERE id=? AND status='approved' AND payment_status IN ('awaiting_payment','rejected')").bind(reference, advertiserPayment[1]).run();
+        if (!result.meta?.changes) return json({ error: "payment_not_expected", message: "لا يمكن إرسال إثبات الدفع لهذا الطلب حالياً." }, 409);
+        return json({ ok: true, message: "وصل كود العملية، وينتظر تأكيد المالك." }, 201);
+      } catch { return json({ error: "payment_submission_failed" }, 503); }
+    }
 
+    if (url.pathname === "/api/public/config" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      const defaults = { version: 1, appearance: { accentColor: "#D4AF37", primaryColor: "#073D35", backgroundColor: "#10100F", surfaceColor: "#1B1A17", textColor: "#F8F5ED", theme: "dark" }, advertising: { textColor: "#FFFFFF", backgroundColor: "#073D35", highlightColor: "#D4AF37" }, home: { mode: "ads_only", modules: ["text", "image_slider", "video", "gif", "bottom_banner"] }, navigation: { sections: ["home", "apps", "games"] }, features: {} };
+      try {
+        const row = await env.DB.prepare("SELECT config_json,updated_at FROM owner_cloud_config WHERE config_key='storefront' LIMIT 1").first();
+        const config = row ? JSON.parse(row.config_json) : defaults;
+        return json({ config, updated_at: row?.updated_at || null }, 200, { "cache-control": "public, max-age=30, stale-while-revalidate=60" });
+      } catch { return json({ error: "cloud_config_unavailable", message: "إعدادات المتجر السحابية غير متاحة؛ تأكد من تطبيق migration 0014." }, 503); }
+    }
+
+    
     if (url.pathname.startsWith("/api/owner/")) {
       const uid = await requireOwner(request, env);
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
 
+      if (url.pathname === "/api/owner/cloud-config" && request.method === "GET") {
+        try {
+          const row = await env.DB.prepare("SELECT config_json,updated_at FROM owner_cloud_config WHERE config_key='storefront' LIMIT 1").first();
+          const defaults = { version: 1, appearance: { accentColor: "#D4AF37", theme: "dark" }, home: { mode: "ads_only", modules: ["text", "image_slider", "video", "gif", "bottom_banner"] }, navigation: { sections: ["home", "apps", "games"] }, features: {} };
+          return json({ config: row ? JSON.parse(row.config_json) : defaults, updated_at: row?.updated_at || null });
+        } catch { return json({ error: "cloud_config_unavailable", message: "تعذر تحميل إعدادات النظام السحابية. تأكد من تطبيق migration 0014." }, 503); }
+      }
+      if (url.pathname === "/api/owner/cloud-config" && request.method === "PUT") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const config = body?.config;
+        if (!config || typeof config !== "object" || Array.isArray(config)) return json({ error: "invalid_config", message: "الإعدادات يجب أن تكون كائناً بصيغة JSON." }, 400);
+        let serialized; try { serialized = JSON.stringify(config); } catch { return json({ error: "invalid_config" }, 400); }
+        if (serialized.length > 48000 || Number(config.version) !== 1) return json({ error: "config_too_large_or_unsupported", message: "حجم الإعدادات كبير أو إصدارها غير مدعوم." }, 400);
+        if (config.home && config.home.mode !== "ads_only") return json({ error: "invalid_home_mode", message: "الرئيسية في دهب بلاي مخصصة للإعلانات فقط." }, 400);
+        try {
+          await env.DB.prepare("INSERT INTO owner_cloud_config (config_key,config_json,updated_by,updated_at) VALUES ('storefront',?,?,CURRENT_TIMESTAMP) ON CONFLICT(config_key) DO UPDATE SET config_json=excluded.config_json,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(serialized, uid).run();
+          try { await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"cloud_config_updated","configuration","storefront",JSON.stringify({bytes:serialized.length})).run(); } catch {}
+          return json({ ok: true, message: "تم حفظ إعدادات المتجر السحابية." });
+        } catch { return json({ error: "cloud_config_save_failed", message: "تعذر حفظ الإعدادات. تأكد من تطبيق migration 0014." }, 503); }
+      }
+
+      
+
+      if (url.pathname === "/api/owner/developer-requests" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare("SELECT r.id,r.uid,r.note,r.status,r.created_at,r.review_note,u.display_name,a.email FROM developer_requests r JOIN users u ON u.uid=r.uid LEFT JOIN auth_accounts a ON a.uid=r.uid ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 200").all();
+          return json({ requests: results || [] });
+        } catch { return json({ error: "developer_requests_unavailable", message: "تأكد من تطبيق تحديث قاعدة البيانات 0011." }, 503); }
+      }
+      const developerRequestId = url.pathname.startsWith("/api/owner/developer-requests/") && url.pathname.endsWith("/review") ? url.pathname.slice("/api/owner/developer-requests/".length, -"/review".length) : "";
+      if (/^[0-9a-f-]{36}$/i.test(developerRequestId) && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const status = body?.status;
+        const note = cleanText(body?.note, 300);
+        if (!["approved", "rejected"].includes(status)) return json({ error: "invalid_status", message: "اختر قبول أو رفض." }, 400);
+        try {
+          const requestRow = await env.DB.prepare("SELECT id,uid,status FROM developer_requests WHERE id=? LIMIT 1").bind(developerRequestId).first();
+          if (!requestRow) return json({ error: "developer_request_not_found" }, 404);
+          if (requestRow.status !== "pending") return json({ error: "developer_request_already_reviewed", message: "تمت مراجعة هذا الطلب مسبقاً." }, 409);
+          if (status === "approved") {
+            await env.DB.batch([
+              env.DB.prepare("UPDATE developer_requests SET status='approved',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,review_note=? WHERE id=? AND status='pending'").bind(uid, note, requestRow.id),
+              env.DB.prepare("UPDATE users SET role='developer' WHERE uid=? AND role='user' AND EXISTS (SELECT 1 FROM developer_requests WHERE id=? AND status='approved')").bind(requestRow.uid, requestRow.id)
+            ]);
+          } else {
+            await env.DB.prepare("UPDATE developer_requests SET status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP,review_note=? WHERE id=? AND status='pending'").bind(uid, note, requestRow.id).run();
+          }
+          try { await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, "developer_request_" + status, "developer_request", requestRow.id, JSON.stringify({ uid: requestRow.uid })).run(); } catch {}
+          return json({ ok: true, status, message: status === "approved" ? "تمت الموافقة وتفعيل صلاحية المطور." : "تم رفض طلب المطور." });
+        } catch { return json({ error: "developer_request_review_failed", message: "تعذرت مراجعة الطلب حالياً." }, 503); }
+      }
       if (url.pathname === "/api/owner/developer-payments" && request.method === "GET") {
         try {
           const { results } = await env.DB.prepare("SELECT r.id,r.uid,r.amount_usd,r.transaction_code,r.status,r.submitted_at,a.email,u.display_name FROM developer_payment_requests r JOIN users u ON u.uid=r.uid LEFT JOIN auth_accounts a ON a.uid=r.uid ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.submitted_at DESC LIMIT 200").all();
@@ -1603,7 +1767,7 @@ export default {
           if (status === "approved") {
             await env.DB.batch([
               env.DB.prepare("UPDATE developer_payment_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=?,review_note=? WHERE id=? AND status='pending'").bind(uid,note,payment.id),
-              env.DB.prepare("INSERT INTO developer_subscriptions (uid,plan_name,amount_usd,payment_request_id,activated_by) SELECT ?,'lifetime',15,?,? WHERE EXISTS (SELECT 1 FROM developer_payment_requests WHERE id=? AND status='approved') ON CONFLICT(uid) DO NOTHING").bind(payment.uid,payment.id,uid,payment.id)
+              env.DB.prepare("INSERT INTO developer_lifetime_subscriptions (uid,plan_name,amount_usd,payment_request_id,activated_by) SELECT ?,'lifetime',15,?,? WHERE EXISTS (SELECT 1 FROM developer_payment_requests WHERE id=? AND status='approved') ON CONFLICT(uid) DO NOTHING").bind(payment.uid,payment.id,uid,payment.id)
             ]);
           } else {
             await env.DB.prepare("UPDATE developer_payment_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=?,review_note=? WHERE id=? AND status='pending'").bind(uid,note,payment.id).run();
@@ -1620,7 +1784,16 @@ export default {
         } catch { return json({ error: "reward_offers_unavailable", message: "تأكد من تطبيق تحديث قاعدة البيانات 0009." }, 503); }
       }
       if (url.pathname === "/api/owner/reward-offers" && request.method === "POST") {
-        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        let body, creativeFile = null;
+        try {
+          if ((request.headers.get("content-type") || "").includes("multipart/form-data")) {
+            const form = await request.formData();
+            body = Object.fromEntries(form.entries());
+            creativeFile = form.get("creative");
+            if (!(creativeFile instanceof File) || !creativeFile.size) creativeFile = null;
+            body.enabled = form.get("enabled") === "true";
+          } else body = await request.json();
+        } catch { return json({ error: "invalid_request_body" }, 400); }
         const id = cleanText(body?.id, 64) || crypto.randomUUID();
         const appId = cleanText(body?.app_id, 64);
         const title = cleanText(body?.title, 120);
@@ -1644,6 +1817,33 @@ export default {
         } catch (error) {
           console.error("Reward offer save failed:", String(error?.message || error).slice(0, 240));
           return json({ error: "reward_offer_save_failed", message: "تعذر حفظ العرض. تحقق من تحديث قاعدة البيانات 0009." }, 503);
+        }
+      }
+      if (url.pathname === "/api/owner/app-point-rewards" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare(
+            "SELECT a.id AS app_id,a.name,a.icon_url,a.category,a.version,COALESCE(r.points,0) AS points,COALESCE(r.enabled,0) AS enabled FROM apps a LEFT JOIN app_point_rewards r ON r.app_id=a.id WHERE a.status='approved' ORDER BY a.name COLLATE NOCASE LIMIT 500"
+          ).all();
+          return json({ apps: results || [] });
+        } catch { return json({ error:"app_point_rewards_unavailable",message:"تأكد من تطبيق تحديث قاعدة البيانات 0012." },503); }
+      }
+      if (url.pathname === "/api/owner/app-point-rewards" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error:"invalid_json" },400); }
+        const appId = cleanText(body?.app_id,64);
+        const points = Number(body?.points);
+        const enabled = body?.enabled === true ? 1 : 0;
+        if (!/^[0-9a-f-]{36}$/i.test(appId) || !Number.isSafeInteger(points) || points < 1 || points > 1000000) {
+          return json({ error:"invalid_app_point_reward",message:"اختر تطبيقاً وحدد عدداً صحيحاً للنقاط أكبر من صفر." },400);
+        }
+        try {
+          const app = await env.DB.prepare("SELECT id FROM apps WHERE id=? AND status='approved' LIMIT 1").bind(appId).first();
+          if (!app) return json({ error:"app_not_published",message:"يمكن تحديد النقاط للتطبيقات المنشورة فقط." },400);
+          await env.DB.prepare("INSERT INTO app_point_rewards (app_id,points,enabled,updated_by) VALUES (?,?,?,?) ON CONFLICT(app_id) DO UPDATE SET points=excluded.points,enabled=excluded.enabled,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(appId,points,enabled,uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"app_point_reward_updated","app",appId,JSON.stringify({points,enabled})).run();
+          return json({ ok:true,app_id:appId,points,enabled:!!enabled,message:enabled?"تم تفعيل نقاط هذا التطبيق.":"تم حفظ النقاط مع إيقاف منحها حالياً." });
+        } catch (error) {
+          console.error("App point reward save failed:",String(error?.message || error).slice(0,200));
+          return json({ error:"app_point_reward_save_failed",message:"تعذر حفظ إعداد نقاط التطبيق. تحقق من تحديث قاعدة البيانات 0012." },503);
         }
       }
       if (url.pathname === "/api/owner/reward-levels" && request.method === "GET") {
@@ -1949,24 +2149,117 @@ export default {
         } catch { return json({ error: "update_review_failed", message: "تعذرت معالجة التحديث." }, 500); }
       }
 
+      if (url.pathname === "/api/owner/ads/manage/reorder" && request.method === "POST") {
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const ids = Array.isArray(body?.ids) ? body.ids.map(id => cleanText(id, 64)) : null;
+        if (!ids || ids.length > 100 || ids.some(id => !/^[0-9a-f-]{36}$/i.test(id)) || new Set(ids).size !== ids.length) {
+          return json({ error: "invalid_order", message: "قائمة ترتيب الإعلانات غير صالحة." }, 400);
+        }
+        try {
+          const current = await env.DB.prepare("SELECT id FROM ads ORDER BY sort_order ASC, created_at DESC LIMIT 100").all();
+          const known = (current.results || []).map(ad => ad.id);
+          if (known.length !== ids.length || known.some(id => !ids.includes(id))) {
+            return json({ error: "stale_order", message: "تغيّرت قائمة الإعلانات. حدّث القائمة ثم أعد الترتيب." }, 409);
+          }
+          if (ids.length) {
+            await env.DB.batch(ids.map((id, position) =>
+              env.DB.prepare("UPDATE ads SET sort_order=? WHERE id=?").bind(position, id)
+            ));
+          }
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), uid, "owner_ads_reordered", "ads", "all", JSON.stringify({ count: ids.length })).run();
+          return json({ ok: true, message: "تم حفظ ترتيب الإعلانات." });
+        } catch {
+          return json({ error: "ad_reorder_failed", message: "تعذر حفظ الترتيب. تأكد من تطبيق تحديث قاعدة البيانات 0015." }, 500);
+        }
+      }
       if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT id,title,html_code,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
+          const { results } = await env.DB.prepare("SELECT id,title,description,html_code,enabled,created_at,starts_at,ends_at,content_type,placement,sort_order,text_content,image_url,target_url,CASE WHEN starts_at IS NOT NULL AND ends_at IS NOT NULL THEN MAX(1,CAST(julianday(ends_at)-julianday(starts_at)+0.5 AS INTEGER)) ELSE 7 END AS duration_days FROM ads ORDER BY sort_order ASC, created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
-        } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
+        } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0015." }, 500); }
       }
       if (url.pathname === "/api/owner/ads/manage" && request.method === "POST") {
-        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        let body, creativeFile = null;
+        try {
+          if ((request.headers.get("content-type") || "").includes("multipart/form-data")) {
+            const form = await request.formData();
+            body = Object.fromEntries(form.entries());
+            creativeFile = form.get("creative");
+            if (!(creativeFile instanceof File) || !creativeFile.size) creativeFile = null;
+            body.enabled = form.get("enabled") === "true";
+          } else {
+            body = await request.json();
+            body.enabled = body?.enabled === true;
+          }
+        } catch { return json({ error: "invalid_request_body", message: "تعذر قراءة بيانات الإعلان أو الملف المرفق." }, 400); }
         const id = cleanText(body?.id, 64) || crypto.randomUUID();
         const title = cleanText(body?.title, 120);
+        const contentType = cleanText(body?.content_type || "html", 16);
+        const placement = cleanText(body?.placement || "home_banner", 40);
+        const textContent = cleanText(body?.text_content, 2000);
+        const assetUrl = cleanText(body?.asset_url, 1000);
+        const targetUrl = cleanText(body?.target_url, 1000);
         const html = typeof body?.html_code === "string" ? body.html_code.trim() : "";
         const enabled = body?.enabled === true ? 1 : 0;
-        if (title.length < 2 || html.length < 20 || html.length > 60000) return json({ error: "invalid_fields", message: "اكتب عنواناً والصق كود HTML بين 20 و60000 حرف." }, 400);
+        const duration = Number(body?.duration_days);
+        if (title.length < 2 || !["html","text","image","gif","video"].includes(contentType) || !["home_banner","home_slider","video","gif","ticker","featured","bottom_banner"].includes(placement)) return json({ error: "invalid_fields", message: "تحقق من عنوان الإعلان ونوعه ومكان عرضه." }, 400);
+        if (["image","gif","video"].includes(contentType) && !assetUrl && !creativeFile) {
+          let savedAsset = null;
+          if (body?.id) {
+            try { savedAsset = await env.DB.prepare("SELECT asset_key FROM ads WHERE id=?").bind(id).first(); } catch {}
+          }
+          if (!savedAsset?.asset_key) return json({ error: "asset_required", message: "ارفع ملف الإعلان أو أدخل رابطه." }, 400);
+        }
+        if (assetUrl) { try { if (new URL(assetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_asset_url" }, 400); } }
+        if (creativeFile) {
+          const allowed = ["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm"];
+          if (creativeFile.size > 25 * 1024 * 1024 || !allowed.includes(creativeFile.type)) return json({ error: "invalid_file", message: "ارفع صورة أو GIF أو فيديو MP4/WebM لا يتجاوز 25 ميغابايت." }, 400);
+          if ((contentType === "image" || contentType === "gif") && !creativeFile.type.startsWith("image/")) return json({ error: "wrong_file_type", message: "هذا الإعلان يحتاج ملف صورة أو GIF." }, 400);
+          if (contentType === "video" && !creativeFile.type.startsWith("video/")) return json({ error: "wrong_file_type", message: "إعلان الفيديو يحتاج MP4 أو WebM." }, 400);
+        }
+        if (!targetUrl) return json({ error: "target_url_required", message: "أدخل رابط الوجهة لكل إعلان قبل حفظه." }, 400);
+        try { if (new URL(targetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_target_url" }, 400); }
+        if (contentType === "html" && (html.length < 20 || html.length > 60000)) return json({ error: "invalid_html", message: "أدخل كود HTML صالحاً بين 20 و60000 حرف." }, 400);
+        if (contentType === "text" && textContent.length < 2) return json({ error: "invalid_text" }, 400);
+        if (!Number.isInteger(duration) || duration < 1 || duration > 365) return json({ error: "invalid_duration" }, 400);
+        let existingSchedule = null;
+        if (body?.id) { try { existingSchedule = await env.DB.prepare("SELECT starts_at,ends_at FROM ads WHERE id=?").bind(id).first(); } catch {} }
+        const now = new Date();
+        const previousEnd = existingSchedule?.ends_at ? new Date(existingSchedule.ends_at) : null;
+        const restartExpired = enabled === 1 && previousEnd && previousEnd <= now;
+        const start = body?.starts_at ? new Date(body.starts_at) : restartExpired ? now : existingSchedule?.starts_at ? new Date(existingSchedule.starts_at) : now;
+        const end = body?.ends_at ? new Date(body.ends_at) : duration ? new Date(start.getTime() + duration * 86400000) : existingSchedule?.ends_at ? new Date(existingSchedule.ends_at) : null;
+        if (!Number.isFinite(start.getTime()) || (end && (!Number.isFinite(end.getTime()) || end <= start))) return json({ error: "invalid_schedule" }, 400);
+        const sqlDate = value => value.toISOString().slice(0,19).replace("T"," ");
+        let assetKey = null, fileType = null;
         try {
-          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled) VALUES (?,?,?, ?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,enabled).run();
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled})).run();
+          if (creativeFile) {
+            const storage = getAppFiles(env);
+            if (!storage) return json({ error: "storage_unavailable", message: "رفع الملفات غير متاح؛ يلزم إعداد التخزين السحابي." }, 503);
+            const bytes = await creativeFile.arrayBuffer();
+            const sig = new Uint8Array(bytes.slice(0, 16));
+            const ascii = (a,b) => String.fromCharCode(...sig.slice(a,b));
+            const valid = creativeFile.type === "image/jpeg" ? sig[0]===255&&sig[1]===216 :
+              creativeFile.type === "image/png" ? ascii(0,4)==="\x89PNG" :
+              creativeFile.type === "image/gif" ? ascii(0,4)==="GIF8" :
+              creativeFile.type === "image/webp" ? ascii(0,4)==="RIFF"&&ascii(8,12)==="WEBP" :
+              creativeFile.type === "video/mp4" ? ascii(4,8)==="ftyp" :
+              creativeFile.type === "video/webm" ? sig[0]===26&&sig[1]===69&&sig[2]===223&&sig[3]===163 : false;
+            if (!valid) return json({ error: "invalid_file_signature", message: "محتوى الملف لا يطابق نوعه." }, 400);
+            const ext = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif","video/mp4":"mp4","video/webm":"webm"}[creativeFile.type];
+            assetKey = "owner-ads/" + id + "/creative." + ext;
+            fileType = creativeFile.type;
+            await storage.put(assetKey, bytes, { httpMetadata: { contentType: fileType }, customMetadata: { adId: id } });
+          }
+          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled,starts_at,ends_at,content_type,placement,text_content,image_url,target_url,asset_key,file_type,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled,starts_at=excluded.starts_at,ends_at=excluded.ends_at,content_type=excluded.content_type,placement=excluded.placement,text_content=excluded.text_content,image_url=excluded.image_url,target_url=excluded.target_url,asset_key=CASE WHEN excluded.image_url IS NOT NULL AND excluded.image_url<>'' THEN NULL ELSE COALESCE(excluded.asset_key,ads.asset_key) END,file_type=CASE WHEN excluded.image_url IS NOT NULL AND excluded.image_url<>'' THEN NULL ELSE COALESCE(excluded.file_type,ads.file_type) END,updated_by=excluded.updated_by").bind(id,title,textContent||"إعلان أنشأه المالك",contentType==="html"?html:null,enabled,sqlDate(start),end?sqlDate(end):null,contentType,placement,textContent||null,assetUrl||null,targetUrl||null,assetKey,fileType,uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled,content_type:contentType,placement,uploaded:!!assetKey})).run();
           return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);
-        } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
+        } catch {
+          if (assetKey) { try { await getAppFiles(env)?.delete(assetKey); } catch {} }
+          return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديثات قاعدة البيانات 0013 و0015." }, 500);
+        }
       }
       const managedAdPrefix = "/api/owner/ads/manage/";
       const managedAdId = url.pathname.startsWith(managedAdPrefix) ? url.pathname.slice(managedAdPrefix.length) : "";
@@ -1981,9 +2274,9 @@ export default {
 
       if (url.pathname === "/api/owner/ads" && request.method === "GET") {
         const status=cleanText(url.searchParams.get("status"),24)||"pending";
-        if(!["pending","approved","rejected"].includes(status))return json({error:"invalid_status"},400);
+        if(!["pending","approved","rejected","all"].includes(status))return json({error:"invalid_status"},400);
         try{await ensureAdInquiryColumns(env);
-          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
+          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,quoted_amount_minor,currency,duration_days,placement,payment_reference,payment_status,payment_review_note,published_ad_id,(SELECT enabled FROM ads WHERE id=ad_inquiries.published_ad_id) AS published_ad_enabled,created_at FROM ad_inquiries WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 100").bind(status,status).all();
           return json({inquiries:results||[]});
         }catch{return json({error:"database_error",message:"تعذر تحميل طلبات الإعلانات."},500);}
       }
@@ -2002,15 +2295,70 @@ export default {
       if (adReview && request.method === "POST") {
         let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
         const status = body?.status;
+        const amount = Number(body?.amount_minor);
+        const duration = Number(body?.duration_days);
+        const placement = cleanText(body?.placement || "home_banner", 40);
         if (!["approved", "rejected"].includes(status)) return json({ error: "invalid_status" }, 400);
+        if (status === "approved" && (!Number.isSafeInteger(amount) || amount < 1 || !Number.isInteger(duration) || duration < 1 || duration > 365 || !["home_banner","home_slider","video","gif","ticker","featured","bottom_banner"].includes(placement))) return json({ error: "invalid_quote", message: "حدد سعراً ومدة من يوم إلى 365 يوماً ومكان عرض صحيحاً." }, 400);
         try {
-          const result = await env.DB.prepare("UPDATE ad_inquiries SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(status, uid, adReview[1]).run();
+          const result = status === "approved"
+            ? await env.DB.prepare("UPDATE ad_inquiries SET status='approved',quoted_amount_minor=?,currency='SYP',duration_days=?,placement=?,payment_status='awaiting_payment',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(amount,duration,placement,uid,adReview[1]).run()
+            : await env.DB.prepare("UPDATE ad_inquiries SET status='rejected',payment_status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(uid,adReview[1]).run();
           if (!result.meta?.changes) return json({ error: "not_pending" }, 409);
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "ad_inquiry_approved" : "ad_inquiry_rejected", "ad_inquiry", adReview[1], "{}").run();
-          return json({ ok: true, message: status === "approved" ? "تم قبول طلب الإعلان مبدئياً." : "تم رفض طلب الإعلان." });
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, status === "approved" ? "ad_inquiry_quoted" : "ad_inquiry_rejected", "ad_inquiry", adReview[1], JSON.stringify({ amount_minor: status === "approved" ? amount : null, duration_days: status === "approved" ? duration : null, placement })).run();
+          return json({ ok: true, message: status === "approved" ? "تم قبول الطلب مبدئياً وإرسال السعر والمدة؛ النشر ينتظر تأكيد الدفع." : "تم رفض طلب الإعلان." });
         } catch { return json({ error: "ad_review_failed" }, 500); }
       }
-
+      const adPaymentReview = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/payment$/i);
+      if (adPaymentReview && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        if (!["verified","rejected"].includes(body?.status)) return json({ error: "invalid_status" }, 400);
+        const note = cleanText(body?.note, 300);
+        try {
+          const result = await env.DB.prepare("UPDATE ad_inquiries SET payment_status=?,payment_review_note=? WHERE id=? AND status='approved' AND payment_status='pending_verification' AND payment_reference IS NOT NULL").bind(body.status,note,adPaymentReview[1]).run();
+          if (!result.meta?.changes) return json({ error: "payment_not_pending" }, 409);
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"ad_payment_"+body.status,"ad_inquiry",adPaymentReview[1],JSON.stringify({ note })).run();
+          return json({ ok: true, message: body.status === "verified" ? "تم تأكيد الدفع، ويمكن الآن نشر الإعلان." : "تم رفض إثبات الدفع." });
+        } catch { return json({ error: "payment_review_failed" }, 500); }
+      }
+      const adCampaignStatus = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/status$/i);
+      if (adCampaignStatus && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        if (typeof body?.enabled !== "boolean") return json({ error: "invalid_status" }, 400);
+        try {
+          const inquiry = await env.DB.prepare("SELECT id,status,payment_status,published_ad_id FROM ad_inquiries WHERE id=? LIMIT 1").bind(adCampaignStatus[1]).first();
+          if (!inquiry?.published_ad_id) return json({ error: "campaign_not_published" }, 409);
+          if (body.enabled && (inquiry.status !== "approved" || inquiry.payment_status !== "verified")) return json({ error: "approval_and_payment_required" }, 409);
+          if (body.enabled) {
+            const schedule = await env.DB.prepare("SELECT ends_at IS NOT NULL AND datetime(ends_at)<=CURRENT_TIMESTAMP AS expired FROM ads WHERE id=?").bind(inquiry.published_ad_id).first();
+            if (schedule?.expired) return json({ error: "campaign_expired", message: "انتهت مدة الإعلان؛ أنشئ حملة جديدة بمدة جديدة." }, 409);
+          }
+          const result = await env.DB.prepare("UPDATE ads SET enabled=?,updated_by=? WHERE id=? AND advertiser_inquiry_id=?").bind(body.enabled ? 1 : 0,uid,inquiry.published_ad_id,inquiry.id).run();
+          if (!result.meta?.changes) return json({ error: "campaign_not_found" }, 404);
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,body.enabled ? "ad_campaign_resumed" : "ad_campaign_paused","ad",inquiry.published_ad_id,JSON.stringify({ inquiry_id: inquiry.id })).run();
+          return json({ ok: true, enabled: body.enabled, message: body.enabled ? "تمت إعادة نشر الإعلان." : "تم إيقاف الإعلان." });
+        } catch { return json({ error: "campaign_status_update_failed" }, 500); }
+      }
+      const adPublish = url.pathname.match(/^\/api\/owner\/ads\/([0-9a-f-]{36})\/publish$/i);
+      if (adPublish && request.method === "POST") {
+        try {
+          const inquiry = await env.DB.prepare("SELECT * FROM ad_inquiries WHERE id=? LIMIT 1").bind(adPublish[1]).first();
+          if (!inquiry) return json({ error: "not_found" }, 404);
+          if (inquiry.status !== "approved" || inquiry.payment_status !== "verified") return json({ error: "approval_and_payment_required", message: "لا يمكن النشر قبل موافقة الإعلان وتأكيد الدفع." }, 409);
+          const id = inquiry.published_ad_id || crypto.randomUUID();
+          const start = new Date();
+          const end = new Date(start.getTime() + Number(inquiry.duration_days || 0) * 86400000);
+          const sqlDate = value => value.toISOString().slice(0,19).replace("T"," ");
+          if (!Number.isFinite(end.getTime()) || Number(inquiry.duration_days) < 1) return json({ error: "invalid_campaign_duration" }, 409);
+          const contentType = inquiry.ad_type === "video" ? "video" : inquiry.ad_type === "banner_code" ? "html" : inquiry.file_type === "image/gif" ? "gif" : "image";
+          await env.DB.batch([
+            env.DB.prepare("INSERT INTO ads (id,title,description,target_url,starts_at,ends_at,enabled,content_type,placement,text_content,html_code,asset_key,file_type,advertiser_inquiry_id,updated_by) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=1,starts_at=excluded.starts_at,ends_at=excluded.ends_at,updated_by=excluded.updated_by").bind(id,inquiry.title,inquiry.description,inquiry.target_url,sqlDate(start),sqlDate(end),contentType,inquiry.placement,null,inquiry.html_code,inquiry.file_key,inquiry.file_type,inquiry.id,uid),
+            env.DB.prepare("UPDATE ad_inquiries SET published_ad_id=? WHERE id=?").bind(id,inquiry.id),
+            env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"ad_campaign_published","ad",id,JSON.stringify({ inquiry_id: inquiry.id, duration_days: inquiry.duration_days, placement: inquiry.placement }))
+          ]);
+          return json({ ok: true, id, message: "تم نشر الإعلان حتى " + end.toISOString() });
+        } catch { return json({ error: "ad_publish_failed", message: "تعذر نشر الإعلان." }, 500); }
+      }
       if (url.pathname === "/api/owner/users" && request.method === "GET") {
         try {
           const { results } = await env.DB.prepare("SELECT u.uid,u.display_name,u.role,u.status,u.created_at,a.email FROM users u LEFT JOIN auth_accounts a ON a.uid=u.uid ORDER BY u.created_at DESC LIMIT 200").all();

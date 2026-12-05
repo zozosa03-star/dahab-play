@@ -1,13 +1,21 @@
 package com.dahabplay.app
 
 import android.os.Bundle
+import android.os.Build
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
 import android.net.Uri
 import android.os.Environment
 import androidx.compose.foundation.lazy.items
+import coil.ImageLoader
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
+import coil.compose.AsyncImage
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -18,6 +26,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,7 +45,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
@@ -43,10 +55,21 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val Emerald = Color(0xFF073D32)
-private val Gold = Color(0xFFD6AD55)
-private val Ivory = Color(0xFFF5F4EF)
-private val Ink = Color(0xFF17231F)
+private val emeraldColorState = mutableStateOf(Color(0xFF073D32))
+private val goldColorState = mutableStateOf(Color(0xFFD6AD55))
+private val ivoryColorState = mutableStateOf(Color(0xFFF5F4EF))
+private val surfaceColorState = mutableStateOf(Color.White)
+private val inkColorState = mutableStateOf(Color(0xFF17231F))
+private val Emerald: Color get() = emeraldColorState.value
+private val Gold: Color get() = goldColorState.value
+private val Ivory: Color get() = ivoryColorState.value
+private val StoreSurface: Color get() = surfaceColorState.value
+private val Ink: Color get() = inkColorState.value
+
+private fun parseCloudColor(value: String?, fallback: Color): Color {
+    if (value == null || !value.matches(Regex("^#[0-9a-fA-F]{6}$"))) return fallback
+    return runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrDefault(fallback)
+}
 
 private data class AuthUser(val uid: String, val displayName: String, val role: String)
 
@@ -54,14 +77,36 @@ class ComposeStoreActivity : ComponentActivity() {
     private val baseUrl = "https://dahab-play.zozosa03.workers.dev/"
     private var sessionCookie: String = ""
     private var authUser by mutableStateOf<AuthUser?>(null)
+    private var cloudRefreshVersion by mutableIntStateOf(0)
+    private var cloudStoreSections by mutableStateOf(storeSections)
+    private val pendingInstallDownloads = mutableMapOf<Long, String>()
+    private val installDownloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            val packageName = pendingInstallDownloads.remove(id) ?: return
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
+            val uri = manager.getUriForDownloadedFile(id) ?: return
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            runCatching { startActivity(installIntent) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sessionCookie = getSharedPreferences("dahab_native", MODE_PRIVATE).getString("session", "") ?: ""
+        val downloadFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installDownloadReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(installDownloadReceiver, downloadFilter)
         setContent {
             DahabTheme {
                 StoreRoot(
                     user = authUser,
+                    cloudRefreshVersion = cloudRefreshVersion,
+                    cloudSections = cloudStoreSections,
                     loadAds = { fetchAds() },
                     loadCatalog = { category, query -> fetchCatalog(category, query) },
                     loadAccountSection = { section -> fetchAccountSection(section) },
@@ -73,12 +118,21 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadOwnerUsers = { fetchOwnerUsers() },
                     loadOwnerSessions = { fetchOwnerSessions() },
                     loadOwnerAutomation = { fetchOwnerAutomation() },
+                    loadOwner2113Catalog = { fetchOwner2113Catalog() },
+                    onImportOwner2113App = { packageName -> importOwner2113App(packageName) },
+                    onUploadOwnerPackage = { uri, name, description, category, version, packageName -> uploadOwnerPackage(uri, name, description, category, version, packageName) },
                     loadOwnerRewardLevels = { fetchOwnerRewardLevels() },
+                    loadOwnerAppPointRewards = { fetchOwnerAppPointRewards() },
+                    onSaveOwnerAppPointReward = { appId, points, enabled -> saveOwnerAppPointReward(appId, points, enabled) },
                     onSaveOwnerRewardLevels = { levels -> saveOwnerRewardLevels(levels) },
                     onSetOwnerAutomation = { enabled -> setOwnerAutomation(enabled) },
                     onRevokeOtherSessions = { revokeOtherOwnerSessions() },
                     loadOwnerAdRequests = { fetchOwnerAdRequests() },
                     onReviewOwnerAdRequest = { id, approve -> reviewOwnerAdRequest(id, approve) },
+                     onReviewOwnerAdQuote = { id, amount, days, placement -> reviewOwnerAdQuote(id, amount, days, placement) },
+                     onReviewOwnerAdPayment = { id, verified -> reviewOwnerAdPayment(id, verified) },
+                     onPublishOwnerAd = { id -> publishOwnerAdCampaign(id) },
+                     onSetOwnerAdCampaignStatus = { id, enabled -> setOwnerAdCampaignStatus(id, enabled) },
                     onSetOwnerUserStatus = { uid, active -> setOwnerUserStatus(uid, active) },
                     loadAccountMessages = { fetchAccountMessages() },
                     onSubmitSupportMessage = { name, email, kind, subject, message -> submitSupportMessage(name, email, kind, subject, message) },
@@ -86,15 +140,22 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadDeveloperPayment = { fetchDeveloperPayment() },
                     onSubmitDeveloperPayment = { code -> submitDeveloperPayment(code) },
                     loadOwnerDeveloperPayments = { fetchOwnerDeveloperPayments() },
+                    loadOwnerDeveloperRequests = { fetchOwnerDeveloperRequests() },
+                    onReviewDeveloperRequest = { id, approved, note -> reviewDeveloperRequest(id, approved, note) },
+                    loadDeveloperRequestStatus = { fetchDeveloperRequestStatus() },
+                    onSubmitDeveloperRequest = { note -> submitDeveloperRequest(note) },
                     onReviewOwnerDeveloperPayment = { id, approved, note -> reviewOwnerDeveloperPayment(id, approved, note) },
                     onUploadDeveloperPackage = { uri, name, description, category, version, packageName, updateId -> uploadDeveloperPackage(uri, name, description, category, version, packageName, updateId) },
                     onReplyOwnerMessage = { id, reply -> replyOwnerMessage(id, reply) },
                     onReviewOwnerApp = { id, approve -> reviewOwnerApp(id, approve) },
-                    onSaveOwnerAd = { id, title, html, enabled -> saveOwnerAd(id, title, html, enabled) },
+                    onSaveOwnerAd = { id, title, type, content, asset, target, placement, days, enabled -> saveOwnerAd(id, title, type, content, asset, target, placement, days, enabled) },
                     onDeleteOwnerAd = { id -> deleteOwnerAd(id) },
+                    onReorderOwnerAds = { ids -> reorderOwnerAds(ids) },
                     onAuthenticate = { email, password, displayName, create, developer -> authenticate(email, password, displayName, create, developer) },
                     onLogout = { logout() },
-                    onDownload = { path -> enqueueVerifiedDownload(path) },
+                    onDownload = { path, packageName -> enqueueVerifiedDownload(path, packageName) },
+                    onOpenInstalledApp = { packageName -> openInstalledApp(packageName) },
+                    onUninstallInstalledApp = { packageName -> requestUninstall(packageName) },
                     onOpenLegacy = { startActivity(android.content.Intent(this, NativeStoreActivity::class.java)) }
                 )
             }
@@ -102,9 +163,16 @@ class ComposeStoreActivity : ComponentActivity() {
         lifecycleScope.launch { authUser = fetchSession() }
     }
 
+    override fun onResume() {
+        super.onResume()
+        cloudRefreshVersion += 1
+        lifecycleScope.launch { refreshCloudAppearance() }
+    }
+
     private suspend fun apiRequest(path: String, method: String = "GET", payload: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
         val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            useCaches = false
             connectTimeout = 15000
             readTimeout = 20000
             setRequestProperty("Accept", "application/json")
@@ -134,6 +202,34 @@ class ComposeStoreActivity : ComponentActivity() {
         }
     }
 
+    private suspend fun refreshCloudAppearance() {
+        try {
+            val root = apiRequest("api/public/config")
+            val config = root.optJSONObject("config") ?: return
+            val appearance = config.optJSONObject("appearance")
+            if (appearance != null) {
+                emeraldColorState.value = parseCloudColor(appearance.optString("primaryColor", null), Color(0xFF073D32))
+                goldColorState.value = parseCloudColor(appearance.optString("accentColor", null), Color(0xFFD6AD55))
+                ivoryColorState.value = parseCloudColor(appearance.optString("backgroundColor", null), Color(0xFFF5F4EF))
+                surfaceColorState.value = parseCloudColor(appearance.optString("surfaceColor", null), Color.White)
+                inkColorState.value = parseCloudColor(appearance.optString("textColor", null), Color(0xFF17231F))
+            }
+            config.optJSONObject("navigation")?.optJSONArray("sections")?.let { values ->
+                val labels = mapOf("home" to "رئيسية", "apps" to "تطبيقات", "games" to "ألعاب", "communication" to "تواصل", "education" to "تعليم", "books" to "كتب", "blogs" to "مدونات", "tools" to "أدوات")
+                val configured = buildList {
+                    for (i in 0 until values.length()) {
+                        val raw = values.optString(i).trim()
+                        val label = labels[raw.lowercase()] ?: raw
+                        if (label.isNotBlank() && label !in this && label != "رئيسية") add(label)
+                    }
+                }
+                cloudStoreSections = (listOf("رئيسية") + configured).take(12)
+            }
+        } catch (_: Exception) {
+            // Keep the last known appearance when the network is unavailable.
+        }
+    }
+
     private suspend fun fetchSession(): AuthUser? {
         return try {
             val user = apiRequest("api/auth/session").optJSONObject("user") ?: return null
@@ -150,7 +246,7 @@ class ComposeStoreActivity : ComponentActivity() {
     private suspend fun authenticate(email: String, password: String, displayName: String, create: Boolean, developer: Boolean): String? {
         return try {
             val payload = JSONObject().put("email", email.trim()).put("password", password)
-            if (create) payload.put("display_name", displayName.trim()).put("account_type", if (developer) "developer" else "user")
+            if (create) payload.put("display_name", displayName.trim())
             val result = apiRequest(if (create) "api/auth/register" else "api/auth/login", "POST", payload)
             val user = result.optJSONObject("user") ?: return "لم يرجع الخادم بيانات الحساب."
             authUser = AuthUser(user.optString("uid"), user.optString("display_name", "حسابي"), user.optString("role", "user"))
@@ -191,6 +287,24 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/developer/payment-request", "POST", JSONObject().put("transaction_code", code.trim()))
             .optString("message", "تم إرسال طلب الدفع للمراجعة.")
     } catch (e: Exception) { e.message ?: "تعذر إرسال طلب الدفع." }
+
+    private suspend fun fetchDeveloperRequestStatus(): DeveloperRequestStatus = try {
+        val root = apiRequest("api/developer/request-status")
+        DeveloperRequestStatus(root.optString("status", "none"), root.optString("review_note"), root.optString("created_at"))
+    } catch (e: Exception) { DeveloperRequestStatus("error", e.message ?: "تعذر تحميل حالة الطلب.", "") }
+
+    private suspend fun submitDeveloperRequest(note: String): String? = try {
+        apiRequest("api/developer/request", "POST", JSONObject().put("note", note.trim())).optString("message", "تم إرسال الطلب.")
+    } catch (e: Exception) { e.message ?: "تعذر إرسال الطلب." }
+
+    private suspend fun fetchOwnerDeveloperRequests(): List<DeveloperRequest> = try {
+        val array = apiRequest("api/owner/developer-requests").optJSONArray("requests") ?: JSONArray()
+        buildList { for (i in 0 until array.length()) { val item = array.optJSONObject(i) ?: continue; add(DeveloperRequest(item.optString("id"), item.optString("uid"), item.optString("display_name"), item.optString("email"), item.optString("note"), item.optString("status"), item.optString("created_at"))) } }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun reviewDeveloperRequest(id: String, approved: Boolean, note: String): String? = try {
+        apiRequest("api/owner/developer-requests/$id/review", "POST", JSONObject().put("status", if (approved) "approved" else "rejected").put("note", note)).optString("message", "تمت مراجعة الطلب.")
+    } catch (e: Exception) { e.message ?: "تعذرت مراجعة الطلب." }
 
     private suspend fun fetchOwnerDeveloperPayments(): List<OwnerDeveloperPayment> = try {
         val array = apiRequest("api/owner/developer-payments").optJSONArray("requests") ?: JSONArray()
@@ -272,19 +386,62 @@ class ComposeStoreActivity : ComponentActivity() {
     }
 
     private suspend fun fetchOwnerAdRequests(): List<OwnerAdRequest> = try {
-        val array = apiRequest("api/owner/ads?status=pending").optJSONArray("inquiries") ?: JSONArray()
+        val array = apiRequest("api/owner/ads?status=all").optJSONArray("inquiries") ?: JSONArray()
         buildList {
             for (itemIndex in 0 until array.length()) {
                 val item = array.optJSONObject(itemIndex) ?: continue
-                add(OwnerAdRequest(item.optString("id"), item.optString("advertiser"), item.optString("contact"), item.optString("title"), item.optString("description"), item.optString("target_url"), item.optString("ad_type")))
+                add(OwnerAdRequest(item.optString("id"), item.optString("advertiser"), item.optString("contact"), item.optString("title"), item.optString("description"), item.optString("target_url"), item.optString("ad_type"), item.optString("status"), item.optLong("quoted_amount_minor",0L), item.optString("currency","SYP"), item.optInt("duration_days",0), item.optString("placement","home_banner"), item.optString("payment_reference"), item.optString("payment_status"), item.optString("published_ad_id"), item.optInt("published_ad_enabled",0) == 1))
             }
         }
     } catch (_: Exception) { emptyList() }
+
+
+    private suspend fun reviewOwnerAdQuote(id: String, amount: String, days: String, placement: String): String? = try {
+        val value = amount.trim().toLongOrNull() ?: return "أدخل سعراً صحيحاً بالليرة السورية."
+        val duration = days.trim().toIntOrNull() ?: return "أدخل مدة صحيحة بالأيام."
+        if (value < 1 || duration !in 1..365) return "السعر يجب أن يكون موجباً والمدة من يوم إلى 365 يوماً."
+        apiRequest("api/owner/ads/" + id + "/review", "POST", JSONObject().put("status","approved").put("amount_minor",value).put("duration_days",duration).put("placement",placement))
+        null
+    } catch (e: Exception) { e.message ?: "تعذر تسعير طلب الإعلان." }
+
+    private suspend fun reviewOwnerAdPayment(id: String, verified: Boolean): String? = try {
+        apiRequest("api/owner/ads/" + id + "/payment", "POST", JSONObject().put("status", if (verified) "verified" else "rejected"))
+        null
+    } catch (e: Exception) { e.message ?: "تعذرت مراجعة إثبات الدفع." }
+
+    private suspend fun publishOwnerAdCampaign(id: String): String? = try {
+        apiRequest("api/owner/ads/" + id + "/publish", "POST", JSONObject())
+        null
+    } catch (e: Exception) { e.message ?: "تعذر نشر الحملة الإعلانية." }
+
+    private suspend fun setOwnerAdCampaignStatus(id: String, enabled: Boolean): String? = try {
+        apiRequest("api/owner/ads/" + id + "/status", "POST", JSONObject().put("enabled", enabled))
+        null
+    } catch (e: Exception) { e.message ?: "تعذر تغيير حالة الإعلان." }
 
     private suspend fun reviewOwnerAdRequest(id: String, approve: Boolean): String? = try {
         apiRequest("api/owner/ads/" + id + "/review", "POST", JSONObject().put("status", if (approve) "approved" else "rejected"))
         null
     } catch (e: Exception) { e.message ?: "تعذرت مراجعة طلب الإعلان." }
+
+    private suspend fun fetchOwnerAppPointRewards(): List<OwnerAppPointReward> = try {
+        val array = apiRequest("api/owner/app-point-rewards").optJSONArray("apps") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(OwnerAppPointReward(item.optString("app_id"), item.optString("name"), item.optString("category"), item.optString("version"), item.optInt("points", 0).toString(), item.optInt("enabled", 0) == 1))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun saveOwnerAppPointReward(appId: String, points: String, enabled: Boolean): String? {
+        val amount = points.toIntOrNull() ?: return "أدخل عدداً صحيحاً للنقاط."
+        if (amount < 1 || amount > 1000000) return "عدد النقاط يجب أن يكون بين 1 و1,000,000."
+        return try {
+            apiRequest("api/owner/app-point-rewards", "POST", JSONObject().put("app_id", appId).put("points", amount).put("enabled", enabled))
+                .optString("message", "تم حفظ إعداد نقاط التطبيق.")
+        } catch (e: Exception) { e.message ?: "تعذر حفظ إعداد النقاط." }
+    }
 
     private suspend fun fetchOwnerRewardLevels(): RewardLevels = try {
         val levels = apiRequest("api/owner/reward-levels").optJSONObject("levels") ?: JSONObject()
@@ -329,6 +486,90 @@ class ComposeStoreActivity : ComponentActivity() {
     private suspend fun setOwnerAutomation(enabled: Boolean): String? = try {
         apiRequest("api/owner/automation", "POST", JSONObject().put("action", "toggle").put("enabled", enabled)).optString("message", "تم تحديث إعداد السحب التلقائي.")
     } catch (e: Exception) { e.message ?: "تعذر تحديث إعداد السحب التلقائي." }
+
+    private suspend fun uploadOwnerPackage(
+        uri: Uri, name: String, description: String, category: String, version: String, packageName: String
+    ): String? = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            if (name.trim().length < 2 || version.isBlank() || packageName.isBlank()) return@withContext "أدخل اسم التطبيق والإصدار واسم الحزمة."
+            val resolver = contentResolver
+            val header = resolver.openInputStream(uri)?.use { input ->
+                val bytes = ByteArray(4)
+                if (input.read(bytes) != 4) return@withContext "ملف APK غير صالح."
+                bytes
+            } ?: return@withContext "تعذر قراءة ملف APK."
+            if (header[0] != 0x50.toByte() || header[1] != 0x4b.toByte() || header[2] != 0x03.toByte() || header[3] != 0x04.toByte()) {
+                return@withContext "الملف المحدد ليس APK صالحاً."
+            }
+            val boundary = "DahabOwner" + System.currentTimeMillis().toString()
+            val conn = (URL(baseUrl + "api/owner/apps").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 30000
+                readTimeout = 120000
+                doOutput = true
+                setChunkedStreamingMode(64 * 1024)
+                setRequestProperty("Cookie", sessionCookie)
+                setRequestProperty("Origin", baseUrl.trimEnd('/'))
+                setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            }
+            connection = conn
+            conn.outputStream.use { output ->
+                val fields = mapOf("name" to name.trim(), "description" to description.trim(), "category" to category.trim(), "version" to version.trim(), "package_name" to packageName.trim())
+                fields.forEach { (key, value) ->
+                    output.write("--$boundary\r\n".toByteArray())
+                    output.write("Content-Disposition: form-data; name=\"$key\"\r\n\r\n".toByteArray())
+                    output.write(value.toByteArray(Charsets.UTF_8))
+                    output.write("\r\n".toByteArray())
+                }
+                output.write("--$boundary\r\n".toByteArray())
+                output.write("Content-Disposition: form-data; name=\"apk\"; filename=\"owner-upload.apk\"\r\n".toByteArray())
+                output.write("Content-Type: application/vnd.android.package-archive\r\n\r\n".toByteArray())
+                val input = resolver.openInputStream(uri) ?: return@withContext "تعذر قراءة ملف APK."
+                input.use { stream ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 100L * 1024L * 1024L) return@withContext "حجم ملف APK يتجاوز 100 ميغابايت."
+                        output.write(buffer, 0, count)
+                    }
+                    if (total < 4L) return@withContext "ملف APK فارغ أو غير صالح."
+                }
+                output.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+            val status = conn.responseCode
+            val stream = if (status >= 400) conn.errorStream else conn.inputStream
+            val result = JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}")
+            if (status >= 400) result.optString("message", "فشل رفع التطبيق.") else result.optString("message", "تم رفع التطبيق ونشره.")
+        } catch (e: Exception) { e.message ?: "تعذر رفع ملف APK." }
+        finally { connection?.disconnect() }
+    }
+
+    private suspend fun fetchOwner2113Catalog(): Owner2113Catalog = try {
+        val root = apiRequest("api/owner/apps/2113-catalog")
+        val array = root.optJSONArray("apps") ?: JSONArray()
+        val entries = buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(Owner2113App(
+                    item.optString("name"), item.optString("package_name"), item.optString("version"),
+                    item.optString("license"), item.optString("category"), item.optLong("size"),
+                    item.optString("source"), item.optString("signed_by")
+                ))
+            }
+        }
+        Owner2113Catalog(entries, root.optInt("count"), root.optInt("imported_count"), root.optInt("target_count", 150), "")
+    } catch (e: Exception) {
+        Owner2113Catalog(emptyList(), 0, 0, 150, e.message ?: "تعذر تحميل كتالوج 2113.")
+    }
+
+    private suspend fun importOwner2113App(packageName: String): String? = try {
+        apiRequest("api/owner/apps/import-2113", "POST", JSONObject().put("package_name", packageName))
+            .optString("message", "تم استيراد التطبيق.")
+    } catch (e: Exception) { e.message ?: "تعذر استيراد التطبيق." }
 
     private suspend fun fetchOwnerSessions(): List<OwnerSession> = try {
         val array = apiRequest("api/owner/security").optJSONArray("sessions") ?: JSONArray()
@@ -430,13 +671,14 @@ class ComposeStoreActivity : ComponentActivity() {
         buildList {
             for (i in 0 until array.length()) {
                 val ad = array.optJSONObject(i) ?: continue
-                add(ManagedAd(ad.optString("id"), ad.optString("title"), ad.optString("html_code"), ad.optInt("enabled") == 1))
+                add(ManagedAd(ad.optString("id"), ad.optString("title"), ad.optString("html_code"), ad.optInt("enabled") == 1, ad.optString("content_type","html"), ad.optString("placement","home_banner"), ad.optString("text_content"), ad.optString("image_url"), ad.optString("target_url"), ad.optInt("duration_days",7), ad.optInt("sort_order",1000000)))
             }
         }
     } catch (_: Exception) { emptyList() }
 
-    private suspend fun saveOwnerAd(id: String, title: String, html: String, enabled: Boolean): String? = try {
-        val payload = JSONObject().put("title", title).put("html_code", html).put("enabled", enabled)
+    private suspend fun saveOwnerAd(id: String, title: String, type: String, content: String, asset: String, target: String, placement: String, days: String, enabled: Boolean): String? = try {
+        val payload = JSONObject().put("title", title).put("content_type", type).put("text_content", content).put("asset_url", asset).put("target_url", target).put("placement", placement).put("duration_days", days.toIntOrNull() ?: 0).put("enabled", enabled)
+        if (type == "html") payload.put("html_code", content)
         if (id.isNotBlank()) payload.put("id", id)
         apiRequest("api/owner/ads/manage", "POST", payload)
         null
@@ -446,6 +688,13 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/owner/ads/manage/" + id, "DELETE")
         null
     } catch (e: Exception) { e.message ?: "تعذر حذف الإعلان." }
+
+    private suspend fun reorderOwnerAds(ids: List<String>): String? = try {
+        val ordered = JSONArray()
+        ids.forEach { ordered.put(it) }
+        apiRequest("api/owner/ads/manage/reorder", "POST", JSONObject().put("ids", ordered))
+        null
+    } catch (e: Exception) { e.message ?: "تعذر حفظ ترتيب الإعلانات." }
 
     private suspend fun fetchAccountSection(section: String): String = try {
         when (section) {
@@ -510,7 +759,9 @@ class ComposeStoreActivity : ComponentActivity() {
                             category = item.optString("category", ""),
                             version = item.optString("version", ""),
                             downloads = item.optInt("downloads", 0),
-                            downloadPath = if (item.isNull("download_url")) "" else item.optString("download_url", "")
+                            downloadPath = if (item.isNull("download_url")) "" else item.optString("download_url", ""),
+                            iconUrl = if (item.isNull("icon_url")) "" else item.optString("icon_url", ""),
+                            packageName = item.optString("package_name", "")
                         ))
                     }
                 }
@@ -522,7 +773,24 @@ class ComposeStoreActivity : ComponentActivity() {
         }
     }
 
-    private fun enqueueVerifiedDownload(path: String) {
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(installDownloadReceiver) }
+        super.onDestroy()
+    }
+
+    private fun openInstalledApp(packageName: String) {
+        if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        runCatching { startActivity(launch) }
+    }
+
+    private fun requestUninstall(packageName: String) {
+        if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return
+        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
+        runCatching { startActivity(intent) }
+    }
+
+    private fun enqueueVerifiedDownload(path: String, packageName: String) {
         try {
             if (!path.matches(Regex("^/api/apps/[0-9a-fA-F-]{36}/download$"))) return
             val uri = Uri.parse(baseUrl + path)
@@ -536,7 +804,10 @@ class ComposeStoreActivity : ComponentActivity() {
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "dahabplay-" + System.currentTimeMillis() + ".apk")
-            manager.enqueue(request)
+            // Preserve the signed-in user session so completed downloads can earn configured points.
+            if (sessionCookie.isNotBlank()) request.addRequestHeader("Cookie", sessionCookie)
+            val downloadId = manager.enqueue(request)
+            if (packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) pendingInstallDownloads[downloadId] = packageName
         } catch (_: Exception) {
             // The native store screen remains available as a fallback for download errors.
         }
@@ -557,7 +828,9 @@ class ComposeStoreActivity : ComponentActivity() {
                 buildList {
                     for (i in 0 until array.length()) {
                         val item = array.optJSONObject(i) ?: continue
-                        add(AdCard(item.optString("title", "إعلان دهب بلاي"), item.optString("html_code", "")))
+                        val rawCreativeUrl = item.optString("image_url").ifBlank { item.optString("creative_url") }
+                        val creativeUrl = if (rawCreativeUrl.startsWith("/")) baseUrl.trimEnd('/') + rawCreativeUrl else rawCreativeUrl
+                        add(AdCard(item.optString("title", "إعلان دهب بلاي"), item.optString("description"), item.optString("content_type","html"), item.optString("placement","home_banner"), item.optString("text_content"), item.optString("html_code"), creativeUrl, item.optString("target_url")))
                     }
                 }
             } finally {
@@ -576,7 +849,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
             primary = Emerald,
             secondary = Gold,
             background = Ivory,
-            surface = Color.White,
+            surface = StoreSurface,
             onPrimary = Ivory,
             onSecondary = Ink,
             onBackground = Ink
@@ -585,19 +858,24 @@ private fun DahabTheme(content: @Composable () -> Unit) {
     )
 }
 
-private data class AdCard(val title: String, val htmlCode: String)
-private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean)
+private data class AdCard(val title: String, val description: String, val contentType: String, val placement: String, val textContent: String, val htmlCode: String, val imageUrl: String, val targetUrl: String)
+private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean, val contentType: String, val placement: String, val textContent: String, val assetUrl: String, val targetUrl: String, val durationDays: Int, val sortOrder: Int)
 private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
 private data class OwnerPendingUpdate(val id: String, val appId: String, val appName: String, val version: String, val currentVersion: String)
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
 private data class DeveloperApp(val id: String, val name: String, val version: String, val status: String)
 private data class DeveloperPaymentInfo(val accountIdentifier: String, val amountUsd: Int, val active: Boolean, val latestStatus: String, val transactionCode: String, val reviewNote: String)
 private data class OwnerDeveloperPayment(val id: String, val uid: String, val displayName: String, val email: String, val amountUsd: Int, val transactionCode: String, val status: String, val submittedAt: String)
+private data class DeveloperRequest(val id: String, val uid: String, val displayName: String, val email: String, val note: String, val status: String, val createdAt: String)
+private data class DeveloperRequestStatus(val status: String, val note: String, val createdAt: String)
 private data class OwnerUser(val uid: String, val displayName: String, val email: String, val role: String, val status: String)
 private data class OwnerSession(val id: String, val createdAt: String, val expiresAt: String, val isCurrent: Boolean)
 private data class OwnerAutomation(val enabled: Boolean, val batchSize: Int, val lastRunAt: String, val lastStatus: String, val lastSummary: String, val totalRuns: Int, val imported: Int, val skipped: Int, val failed: Int)
+private data class Owner2113App(val name: String, val packageName: String, val version: String, val license: String, val category: String, val size: Long, val source: String, val signedBy: String)
+private data class Owner2113Catalog(val apps: List<Owner2113App>, val count: Int, val importedCount: Int, val targetCount: Int, val error: String)
 private data class RewardLevels(val bronze: String, val silver: String, val gold: String, val platinum: String)
-private data class OwnerAdRequest(val id: String, val advertiser: String, val contact: String, val title: String, val description: String, val targetUrl: String, val adType: String)
+private data class OwnerAppPointReward(val appId: String, val name: String, val category: String, val version: String, val points: String, val enabled: Boolean)
+private data class OwnerAdRequest(val id: String, val advertiser: String, val contact: String, val title: String, val description: String, val targetUrl: String, val adType: String, val status: String, val quotedAmount: Long, val currency: String, val durationDays: Int, val placement: String, val paymentReference: String, val paymentStatus: String, val publishedAdId: String, val publishedAdEnabled: Boolean)
 private data class StoreApp(
     val id: String,
     val name: String,
@@ -605,15 +883,19 @@ private data class StoreApp(
     val category: String,
     val version: String,
     val downloads: Int,
-    val downloadPath: String
+    val downloadPath: String,
+    val iconUrl: String,
+    val packageName: String
 )
 
-private val storeSections = listOf("رئيسية", "ألعاب", "تواصل", "تعليم", "تطبيقات", "كتب", "مدونات")
+private val storeSections = listOf("رئيسية", "تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StoreRoot(
     user: AuthUser?,
+    cloudRefreshVersion: Int,
+    cloudSections: List<String>,
     loadAds: suspend () -> List<AdCard>,
     loadCatalog: suspend (String, String) -> List<StoreApp>,
     loadAccountSection: suspend (String) -> String,
@@ -625,12 +907,21 @@ private fun StoreRoot(
     loadOwnerUsers: suspend () -> List<OwnerUser>,
     loadOwnerSessions: suspend () -> List<OwnerSession>,
     loadOwnerAutomation: suspend () -> OwnerAutomation,
+    loadOwner2113Catalog: suspend () -> Owner2113Catalog,
+    onImportOwner2113App: suspend (String) -> String?,
+    onUploadOwnerPackage: suspend (Uri, String, String, String, String, String) -> String?,
     loadOwnerRewardLevels: suspend () -> RewardLevels,
+    loadOwnerAppPointRewards: suspend () -> List<OwnerAppPointReward>,
+    onSaveOwnerAppPointReward: suspend (String, String, Boolean) -> String?,
     onSaveOwnerRewardLevels: suspend (RewardLevels) -> String?,
     onSetOwnerAutomation: suspend (Boolean) -> String?,
     onRevokeOtherSessions: suspend () -> String?,
     loadOwnerAdRequests: suspend () -> List<OwnerAdRequest>,
     onReviewOwnerAdRequest: suspend (String, Boolean) -> String?,
+    onReviewOwnerAdQuote: suspend (String, String, String, String) -> String?,
+    onReviewOwnerAdPayment: suspend (String, Boolean) -> String?,
+    onPublishOwnerAd: suspend (String) -> String?,
+    onSetOwnerAdCampaignStatus: suspend (String, Boolean) -> String?,
     onSetOwnerUserStatus: suspend (String, Boolean) -> String?,
     loadAccountMessages: suspend () -> List<SupportMessage>,
     onSubmitSupportMessage: suspend (String, String, String, String, String) -> String?,
@@ -638,21 +929,27 @@ private fun StoreRoot(
     loadDeveloperPayment: suspend () -> DeveloperPaymentInfo,
     onSubmitDeveloperPayment: suspend (String) -> String?,
     loadOwnerDeveloperPayments: suspend () -> List<OwnerDeveloperPayment>,
+    loadOwnerDeveloperRequests: suspend () -> List<DeveloperRequest>,
+    onReviewDeveloperRequest: suspend (String, Boolean, String) -> String?,
+    loadDeveloperRequestStatus: suspend () -> DeveloperRequestStatus,
+    onSubmitDeveloperRequest: suspend (String) -> String?,
     onReviewOwnerDeveloperPayment: suspend (String, Boolean, String) -> String?,
     onUploadDeveloperPackage: suspend (Uri, String, String, String, String, String, String) -> String?,
     onReplyOwnerMessage: suspend (String, String) -> String?,
     onReviewOwnerApp: suspend (String, Boolean) -> String?,
-    onSaveOwnerAd: suspend (String, String, String, Boolean) -> String?,
+    onSaveOwnerAd: suspend (String, String, String, String, String, String, String, String, Boolean) -> String?,
     onDeleteOwnerAd: suspend (String) -> String?,
+    onReorderOwnerAds: suspend (List<String>) -> String?,
     onAuthenticate: suspend (String, String, String, Boolean, Boolean) -> String?,
     onLogout: suspend () -> String?,
-    onDownload: (String) -> Unit,
+    onDownload: (String, String) -> Unit,
+    onOpenInstalledApp: (String) -> Unit,
+    onUninstallInstalledApp: (String) -> Unit,
     onOpenLegacy: () -> Unit
 ) {
     var selected by remember { mutableStateOf("رئيسية") }
     var authDialog by remember { mutableStateOf(false) }
     var authCreate by remember { mutableStateOf(false) }
-    var developerAccount by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
@@ -664,6 +961,7 @@ private fun StoreRoot(
     var appliedQuery by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<StoreApp>>(emptyList()) }
     var loadingApps by remember { mutableStateOf(true) }
+    var openedApp by remember { mutableStateOf<StoreApp?>(null) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var ads by remember { mutableStateOf<List<AdCard>>(emptyList()) }
     var loadingAds by remember { mutableStateOf(true) }
@@ -674,12 +972,26 @@ private fun StoreRoot(
     var ownerUsers by remember { mutableStateOf<List<OwnerUser>>(emptyList()) }
     var ownerSessions by remember { mutableStateOf<List<OwnerSession>>(emptyList()) }
     var ownerAutomation by remember { mutableStateOf(OwnerAutomation(false, 5, "", "", "", 0, 0, 0, 0)) }
+    var owner2113Catalog by remember { mutableStateOf(Owner2113Catalog(emptyList(), 0, 0, 150, "")) }
+    var owner2113Message by remember { mutableStateOf<String?>(null) }
+    var ownerUploadName by remember { mutableStateOf("") }
+    var ownerUploadDescription by remember { mutableStateOf("") }
+    var ownerUploadCategory by remember { mutableStateOf("أدوات") }
+    var ownerUploadVersion by remember { mutableStateOf("") }
+    var ownerUploadPackage by remember { mutableStateOf("") }
+    var ownerUploadMessage by remember { mutableStateOf<String?>(null) }
     var rewardLevels by remember { mutableStateOf(RewardLevels("0", "100", "500", "1000")) }
     var rewardLevelsMessage by remember { mutableStateOf<String?>(null) }
+    var ownerAppPointRewards by remember { mutableStateOf<List<OwnerAppPointReward>>(emptyList()) }
+    var ownerAppPointRewardDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var ownerAppPointRewardMessage by remember { mutableStateOf<String?>(null) }
     var ownerAutomationMessage by remember { mutableStateOf<String?>(null) }
     var ownerSecurityMessage by remember { mutableStateOf<String?>(null) }
     var ownerAdRequests by remember { mutableStateOf<List<OwnerAdRequest>>(emptyList()) }
     var ownerAdRequestError by remember { mutableStateOf<String?>(null) }
+    var adQuoteAmounts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var adQuoteDurations by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var adQuotePlacements by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var ownerUsersError by remember { mutableStateOf<String?>(null) }
     var accountMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var supportName by remember { mutableStateOf("") }
@@ -692,6 +1004,11 @@ private fun StoreRoot(
     var developerPayment by remember { mutableStateOf(DeveloperPaymentInfo("", 15, false, "", "", "")) }
     var developerPaymentCode by remember { mutableStateOf("") }
     var developerPaymentMessage by remember { mutableStateOf<String?>(null) }
+    var developerRequestStatus by remember { mutableStateOf(DeveloperRequestStatus("none", "", "")) }
+    var developerRequestNote by remember { mutableStateOf("") }
+    var developerRequestMessage by remember { mutableStateOf<String?>(null) }
+    var ownerDeveloperRequests by remember { mutableStateOf<List<DeveloperRequest>>(emptyList()) }
+    var ownerDeveloperRequestMessage by remember { mutableStateOf<String?>(null) }
     var ownerDeveloperPayments by remember { mutableStateOf<List<OwnerDeveloperPayment>>(emptyList()) }
     var ownerDeveloperPaymentMessage by remember { mutableStateOf<String?>(null) }
     var developerAppName by remember { mutableStateOf("") }
@@ -712,19 +1029,37 @@ private fun StoreRoot(
     var editingAdId by remember { mutableStateOf("") }
     var editingAdTitle by remember { mutableStateOf("") }
     var editingAdHtml by remember { mutableStateOf("") }
+    var editingAdType by remember { mutableStateOf("html") }
+    var editingAdAsset by remember { mutableStateOf("") }
+    var editingAdTarget by remember { mutableStateOf("") }
+    var editingAdPlacement by remember { mutableStateOf("home_banner") }
+    var editingAdPlacementExpanded by remember { mutableStateOf(false) }
+    var editingAdDays by remember { mutableStateOf("7") }
     var editingAdEnabled by remember { mutableStateOf(true) }
     var adActionError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val animatedAdImageLoader = remember(context) {
+        ImageLoader.Builder(context).components {
+            if (Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) else add(GifDecoder.Factory())
+        }.build()
+    }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(cloudRefreshVersion) {
+        loadingAds = true
         ads = loadAds()
         loadingAds = false
     }
-    LaunchedEffect(selected, appliedQuery) {
-        if (selected in listOf("رئيسية", "ألعاب", "تواصل", "تعليم", "تطبيقات", "كتب", "مدونات")) {
-            loadingApps = true
-            apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
-            loadingApps = false
+    LaunchedEffect(selected, appliedQuery, cloudRefreshVersion) {
+        if (selected in cloudSections) {
+            if (selected == "رئيسية") {
+                apps = emptyList()
+                loadingApps = false
+            } else {
+                loadingApps = true
+                apps = loadCatalog(selected, appliedQuery)
+                loadingApps = false
+            }
         } else if (selected == "لوحة المالك" && user?.role == "owner") {
             sectionBusy = true
             sectionText = loadAccountSection("لوحة المالك")
@@ -735,6 +1070,17 @@ private fun StoreRoot(
             sectionBusy = true
             rewardLevels = loadOwnerRewardLevels()
             rewardLevelsMessage = null
+            sectionBusy = false
+        } else if (selected == "نقاط التطبيقات" && user?.role == "owner") {
+            sectionBusy = true
+            ownerAppPointRewards = loadOwnerAppPointRewards()
+            ownerAppPointRewardDrafts = ownerAppPointRewards.associate { it.appId to it.points }
+            ownerAppPointRewardMessage = null
+            sectionBusy = false
+        } else if (selected == "كتالوج 2113" && user?.role == "owner") {
+            sectionBusy = true
+            owner2113Catalog = loadOwner2113Catalog()
+            owner2113Message = null
             sectionBusy = false
         } else if (selected == "الأتمتة" && user?.role == "owner") {
             sectionBusy = true
@@ -765,6 +1111,17 @@ private fun StoreRoot(
         } else if (selected == "إدارة تطبيقاتي" && user?.role == "developer") {
             sectionBusy = true
             developerApps = loadDeveloperApps()
+            sectionBusy = false
+        } else if (selected == "طلبات المطورين" && user?.role == "owner") {
+            sectionBusy = true
+            ownerDeveloperRequests = loadOwnerDeveloperRequests()
+            ownerDeveloperRequestMessage = null
+            sectionBusy = false
+        } else if (selected == "طلب مطور" && user != null) {
+            sectionBusy = true
+            developerRequestStatus = loadDeveloperRequestStatus()
+            developerRequestMessage = null
+            if (user.role == "developer") developerPayment = loadDeveloperPayment()
             sectionBusy = false
         } else if (selected == "مدفوعات المطورين" && user?.role == "owner") {
             sectionBusy = true
@@ -804,17 +1161,7 @@ private fun StoreRoot(
                     add("طلب مطور")
                     add("إعدادات")
                     if (user?.role == "developer") add("إدارة تطبيقاتي")
-                    if (user?.role == "owner") {
-                        add("لوحة المالك")
-                        add("رسائل الإدارة")
-                        add("إدارة المستخدمين")
-                        add("الأمان")
-                        add("الأتمتة")
-                        add("مستويات النقاط")
-                        add("طلبات الإعلانات")
-                        add("إدارة الإعلانات")
-                        add("مدفوعات المطورين")
-                    }
+                    if (user?.role == "owner") add("لوحة المالك")
                     if (user != null) add("تسجيل الخروج")
                 }
                 drawerItems.forEach { item ->
@@ -827,12 +1174,15 @@ private fun StoreRoot(
                                 when (item) {
                                     "حسابي" -> { if (user == null) authDialog = true else { selected = "حسابي"; sectionText = "الاسم: ${user.displayName}\nنوع الحساب: ${user.role}" } }
                                     "تسجيل الخروج" -> { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" }
-                                    "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "مدفوعات المطورين" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else "إدارة الاشتراكات والمدفوعات." }
+                                    "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "مدفوعات المطورين" -> { selected = item; sectionText = if (item == "لوحة المالك") "إدارة المالك: الإحصائيات ومراجعة طلبات نشر التطبيقات." else if (item == "طلبات المطورين") "مراجعة طلبات حسابات المطورين." else "إدارة الاشتراكات والمدفوعات." }
                                     "رسائلي", "رسائل الإدارة" -> { selected = item; messageActionError = null }
                                     "إدارة المستخدمين" -> { selected = item; ownerUsersError = null }
                                     "الأمان" -> { selected = item; ownerSecurityMessage = null }
                                     "الأتمتة" -> { selected = item; ownerAutomationMessage = null }
+                                    "كتالوج 2113" -> { selected = item; owner2113Message = null }
+                                    "رفع تطبيق للمالك" -> { selected = item; ownerUploadMessage = null; selectedApkUri = null }
                                     "مستويات النقاط" -> { selected = item; rewardLevelsMessage = null }
+                                    "نقاط التطبيقات" -> { selected = item; ownerAppPointRewardMessage = null }
                                     "طلبات الإعلانات" -> { selected = item; ownerAdRequestError = null }
                                     "إدارة تطبيقاتي" -> { selected = item; developerUploadMessage = null; updateTargetAppId = "" }
                                     "إدارة الإعلانات" -> { selected = item; editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }
@@ -879,21 +1229,32 @@ private fun StoreRoot(
             },
             bottomBar = {
                 Column {
-                    if (ads.isNotEmpty()) {
+                    val fixedAd = ads.firstOrNull { it.placement == "bottom_banner" }
+                    if (fixedAd != null) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(60.dp).background(Emerald),
+                            modifier = Modifier.fillMaxWidth().height(60.dp).background(Emerald).clickable {
+                                if (fixedAd.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(fixedAd.targetUrl))) }
+                            },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("✦ ${ads.first().title} ✦", color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
+                            if (fixedAd.contentType == "html" && fixedAd.htmlCode.isNotBlank()) {
+                                AdHtmlContent(fixedAd.htmlCode, 60.dp)
+                            } else if (fixedAd.contentType == "video" && fixedAd.imageUrl.startsWith("https://")) {
+                                AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(fixedAd.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(60.dp), update = { video -> if (!video.isPlaying) video.start() })
+                            } else if ((fixedAd.contentType == "image" || fixedAd.contentType == "gif") && fixedAd.imageUrl.startsWith("https://")) {
+                                AsyncImage(model = fixedAd.imageUrl, contentDescription = fixedAd.title, modifier = Modifier.fillMaxWidth().height(60.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
+                            } else {
+                                Text(fixedAd.textContent.ifBlank { fixedAd.title }, color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                         }
                     }
                     NavigationBar(containerColor = Emerald, contentColor = Ivory, tonalElevation = 0.dp) {
-                        val icons = listOf(Icons.Default.Home, Icons.Default.SportsEsports, Icons.Default.Forum, Icons.Default.School, Icons.Default.Apps, Icons.Default.MenuBook, Icons.Default.Article)
-                        storeSections.forEachIndexed { index, section ->
+                        val icons = listOf(Icons.Default.Home, Icons.Default.Forum, Icons.Default.SportsEsports, Icons.Default.Build, Icons.Default.School, Icons.Default.Apps, Icons.Default.Apps, Icons.Default.MenuBook)
+                        cloudSections.forEachIndexed { index, section ->
                             NavigationBarItem(
                                 selected = selected == section,
-                                onClick = { selected = section },
-                                icon = { Icon(icons[index], contentDescription = section, modifier = Modifier.size(19.dp)) },
+                                onClick = { selected = section; openedApp = null },
+                                icon = { Icon(icons.getOrElse(index) { Icons.Default.Apps }, contentDescription = section, modifier = Modifier.size(19.dp)) },
                                 label = { Text(section, fontSize = 9.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Gold,
@@ -913,7 +1274,48 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "مدفوعات المطورين")) {
+                if (selected != "رئيسية") {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E8)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .55f))
+                        ) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("دهب بلاي قيد التطوير", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("نعمل على استكمال المتجر وتحسين ميزاته. قد لا تكون بعض الخدمات متاحة حالياً.", color = Ink.copy(alpha = .78f), fontSize = 12.sp, lineHeight = 17.sp)
+                            }
+                        }
+                    }
+                }
+                if (openedApp != null && selected != "رئيسية") {
+                    val app = openedApp!!
+                    item {
+                        TextButton(onClick = { openedApp = null }) { Text("رجوع إلى التطبيقات") }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                            if (app.iconUrl.isNotBlank()) {
+                                AsyncImage(model = app.iconUrl, contentDescription = app.name, modifier = Modifier.size(112.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            } else {
+                                Box(Modifier.size(112.dp).background(Emerald, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                                    Text(app.name.take(1), color = Gold, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Text(app.name, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                            Text(app.description.ifBlank { "لا يوجد وصف متاح لهذا التطبيق حالياً." }, color = Ink, fontSize = 14.sp)
+                            Text("التصنيف: ${app.category}  •  الإصدار: ${app.version}  •  التنزيلات: ${app.downloads}", color = Ink.copy(alpha = .62f), fontSize = 12.sp)
+                            val installed = app.packageName.isNotBlank() && runCatching { context.packageManager.getLaunchIntentForPackage(app.packageName) != null }.getOrDefault(false)
+                            if (installed) {
+                                Button(onClick = { onOpenInstalledApp(app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("فتح التطبيق") }
+                                OutlinedButton(onClick = { onUninstallInstalledApp(app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("إلغاء تثبيت التطبيق") }
+                            } else if (app.downloadPath.isNotBlank()) {
+                                Button(onClick = { onDownload(app.downloadPath, app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("تنزيل وتثبيت") }
+                                Text("بعد اكتمال التنزيل ستظهر شاشة تثبيت Android لتأكيد التثبيت.", color = Ink.copy(alpha = .6f), fontSize = 12.sp)
+                            } else {
+                                Text("رابط التنزيل غير متاح حالياً.", color = Ink.copy(alpha = .6f))
+                            }
+                        }
+                    }
+                } else if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "كتالوج 2113", "رفع تطبيق للمالك", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "مدفوعات المطورين")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -925,6 +1327,20 @@ private fun StoreRoot(
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
                                 Text(sectionText, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
+                                Text("إدارة المالك", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("كل أدوات الإدارة مجمّعة هنا، اختر القسم المطلوب:", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                    listOf(
+                                        "طلبات المطورين", "رسائل الإدارة", "إدارة المستخدمين", "الأمان",
+                                        "الأتمتة", "مستويات النقاط", "نقاط التطبيقات", "طلبات الإعلانات",
+                                        "إدارة الإعلانات", "مدفوعات المطورين", "كتالوج 2113", "رفع تطبيق للمالك"
+                                    ).forEach { destination ->
+                                        OutlinedButton(onClick = { selected = destination }, modifier = Modifier.fillMaxWidth()) {
+                                            Text(destination)
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(color = Gold.copy(alpha = .45f))
                                 Text("طلبات التطبيقات بانتظار المراجعة", color = Emerald, fontWeight = FontWeight.Bold)
                                 ownerReviewError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
@@ -1021,37 +1437,90 @@ private fun StoreRoot(
                             }
                         } else if (selected == "طلب مطور") {
                             if (user == null) {
-                                Text("أنشئ حساب مطوّر أولاً للوصول إلى الباقة.", color = Ink)
-                                Button(onClick = { authCreate = true; developerAccount = true; authError = null; authDialog = true }) { Text("إنشاء حساب مطوّر") }
-                            } else if (user.role != "developer") Text("هذا الحساب ليس حساب مطوّر.", color = MaterialTheme.colorScheme.error)
-                            else {
-                                Text("باقة المطوّر مدى الحياة — ${developerPayment.amountUsd}$ دفعة واحدة. رفع غير محدود وتحديثات مجانية وإعلان أسبوعي.", color = Ink)
-                                if (developerPayment.active) Text("اشتراكك مفعّل مدى الحياة. يمكنك رفع التطبيقات وتحديثها.", color = Emerald, fontWeight = FontWeight.Bold)
-                                else {
-                                    if (developerPayment.accountIdentifier.isBlank()) Text("تعذر تحميل بيانات التحويل. تواصل مع الإدارة.", color = MaterialTheme.colorScheme.error)
-                                    else {
-                                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-                                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                                Text("التحويل عبر شام كاش", color = Emerald, fontWeight = FontWeight.Bold)
-                                                Text("معرّف الحساب: ${developerPayment.accountIdentifier}", color = Ink)
-                                                Text("المبلغ المطلوب: ${developerPayment.amountUsd} USD", color = Ink, fontWeight = FontWeight.Bold)
-                                                Text("حوّل المبلغ ثم أدخل كود العملية.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
-                                            }
+                                Text("أنشئ حساب مستخدم أولاً، ثم أرسل طلب صلاحية مطوّر مجاناً.", color = Ink)
+                                Button(onClick = { authCreate = true; authError = null; authDialog = true }) { Text("إنشاء حساب") }
+                            } else if (user.role == "developer") {
+                                Text("تمت الموافقة على حسابك كمطوّر.", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("باقة المطوّر مدى الحياة: ${developerPayment.amountUsd} دولار. رفع غير محدود وتحديثات مجانية وإعلان أسبوعي.", color = Ink)
+                                if (developerPayment.active) {
+                                    Text("اشتراكك مفعّل مدى الحياة.", color = Emerald, fontWeight = FontWeight.Bold)
+                                } else if (developerPayment.accountIdentifier.isBlank()) {
+                                    Text("تعذر تحميل بيانات التحويل. تواصل مع الإدارة.", color = MaterialTheme.colorScheme.error)
+                                } else {
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text("التحويل عبر شام كاش", color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("معرّف الحساب: ${developerPayment.accountIdentifier}", color = Ink)
+                                            Text("المبلغ المطلوب: ${developerPayment.amountUsd} USD", color = Ink, fontWeight = FontWeight.Bold)
+                                            Text("حوّل المبلغ ثم أدخل كود العملية.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
                                         }
-                                        if (developerPayment.latestStatus == "pending") Text("طلبك قيد مراجعة المالك. كود العملية: ${developerPayment.transactionCode}", color = Gold, fontWeight = FontWeight.Bold)
-                                        else {
-                                            if (developerPayment.latestStatus == "rejected") Text("تم رفض الطلب السابق. ${developerPayment.reviewNote}", color = MaterialTheme.colorScheme.error)
-                                            OutlinedTextField(value = developerPaymentCode, onValueChange = { developerPaymentCode = it.take(100) }, label = { Text("كود عملية شام كاش") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                            Button(onClick = { scope.launch {
-                                                sectionBusy = true
-                                                developerPaymentMessage = if (developerPaymentCode.trim().length < 4) "أدخل كود العملية بشكل صحيح." else onSubmitDeveloperPayment(developerPaymentCode)
-                                                if (developerPaymentMessage?.startsWith("تعذر") != true) { developerPaymentCode = ""; developerPayment = loadDeveloperPayment() }
-                                                sectionBusy = false
-                                            } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("إرسال طلب التفعيل") }
+                                    }
+                                    if (developerPayment.latestStatus == "pending") {
+                                        Text("طلب الدفع قيد مراجعة المالك. كود العملية: ${developerPayment.transactionCode}", color = Gold, fontWeight = FontWeight.Bold)
+                                    } else {
+                                        if (developerPayment.latestStatus == "rejected") Text("تم رفض طلب الدفع السابق. ${developerPayment.reviewNote}", color = MaterialTheme.colorScheme.error)
+                                        OutlinedTextField(value = developerPaymentCode, onValueChange = { developerPaymentCode = it.take(100) }, label = { Text("كود عملية شام كاش") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                        Button(onClick = { scope.launch {
+                                            sectionBusy = true
+                                            developerPaymentMessage = if (developerPaymentCode.trim().length < 4) "أدخل كود العملية بشكل صحيح." else onSubmitDeveloperPayment(developerPaymentCode)
+                                            if (developerPaymentMessage?.startsWith("تعذر") != true) { developerPaymentCode = ""; developerPayment = loadDeveloperPayment() }
+                                            sectionBusy = false
+                                        } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("إرسال طلب تفعيل الباقة") }
+                                    }
+                                    developerPaymentMessage?.let { Text(it, color = if (it.startsWith("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                                }
+                            } else {
+                                Text("طلب حساب المطوّر مجاني، وتفعيل صلاحية المطوّر يحتاج موافقة المالك أولاً. لا يتم منح الصلاحية بمجرد التسجيل.", color = Ink)
+                                when (developerRequestStatus.status) {
+                                    "pending" -> Text("طلبك قيد المراجعة لدى الإدارة.", color = Gold, fontWeight = FontWeight.Bold)
+                                    "approved" -> Text("تمت الموافقة. سجّل الخروج ثم الدخول لتحديث صلاحيات حسابك.", color = Emerald, fontWeight = FontWeight.Bold)
+                                    "error" -> Text(developerRequestStatus.note, color = MaterialTheme.colorScheme.error)
+                                    else -> {
+                                        if (developerRequestStatus.status == "rejected") Text("تم رفض الطلب السابق. يمكنك إرسال طلب جديد بعد التعديل.", color = MaterialTheme.colorScheme.error)
+                                        OutlinedTextField(value = developerRequestNote, onValueChange = { developerRequestNote = it.take(300) }, label = { Text("معلومات عنك أو عن تطبيقك (اختياري)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                        Button(onClick = { scope.launch {
+                                            sectionBusy = true
+                                            developerRequestMessage = onSubmitDeveloperRequest(developerRequestNote)
+                                            developerRequestStatus = loadDeveloperRequestStatus()
+                                            sectionBusy = false
+                                        } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (developerRequestStatus.status == "rejected") "إعادة إرسال الطلب" else "إرسال طلب مطوّر مجاناً") }
+                                    }
+                                }
+                                developerRequestMessage?.let { Text(it, color = if (it.contains("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                            }
+                            OutlinedButton(onClick = { scope.launch { sectionBusy = true; if (user != null) developerRequestStatus = loadDeveloperRequestStatus(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث حالة الطلب") }
+                        } else if (selected == "طلبات المطورين") {
+                            if (user?.role != "owner") Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            else {
+                                Text("طلبات حسابات المطورين. الموافقة هنا تمنح صلاحية المطوّر، ولا تفعّل الباقة المدفوعة تلقائياً.", color = Ink)
+                                ownerDeveloperRequestMessage?.let { Text(it, color = if (it.contains("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (ownerDeveloperRequests.isEmpty()) Text("لا توجد طلبات حالياً.", color = Ink.copy(alpha = .65f))
+                                ownerDeveloperRequests.filter { it.status == "pending" }.forEach { request ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(request.displayName, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(request.email, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            if (request.note.isNotBlank()) Text(request.note, color = Ink)
+                                            Text("تاريخ الطلب: ${request.createdAt}", color = Ink.copy(alpha = .55f), fontSize = 11.sp)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick = { scope.launch {
+                                                    sectionBusy = true
+                                                    ownerDeveloperRequestMessage = onReviewDeveloperRequest(request.id, true, "")
+                                                    ownerDeveloperRequests = loadOwnerDeveloperRequests()
+                                                    sectionBusy = false
+                                                } }, enabled = !sectionBusy, modifier = Modifier.weight(1f)) { Text("موافقة") }
+                                                OutlinedButton(onClick = { scope.launch {
+                                                    sectionBusy = true
+                                                    ownerDeveloperRequestMessage = onReviewDeveloperRequest(request.id, false, "")
+                                                    ownerDeveloperRequests = loadOwnerDeveloperRequests()
+                                                    sectionBusy = false
+                                                } }, enabled = !sectionBusy, modifier = Modifier.weight(1f)) { Text("رفض") }
+                                            }
                                         }
                                     }
                                 }
-                                developerPaymentMessage?.let { Text(it, color = if (it.startsWith("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerDeveloperRequests = loadOwnerDeveloperRequests(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الطلبات") }
                             }
                         } else if (selected == "إدارة تطبيقاتي") {
                             if (user?.role != "developer") {
@@ -1118,6 +1587,100 @@ private fun StoreRoot(
                                 Button(onClick = { scope.launch { sectionBusy = true; rewardLevelsMessage = onSaveOwnerRewardLevels(rewardLevels); sectionBusy = false } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("حفظ مستويات النقاط") }
                                 OutlinedButton(onClick = { scope.launch { sectionBusy = true; rewardLevels = loadOwnerRewardLevels(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("إعادة تحميل القيم") }
                             }
+                        } else if (selected == "نقاط التطبيقات") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("اختر التطبيقات التي تريد منح نقاط عند اكتمال تنزيلها.", color = Ink.copy(alpha = .72f), fontSize = 13.sp)
+                                Text("التطبيقات غير المفعّلة لا تمنح نقاطاً. يمكنك تغيير العدد أو إيقاف المكافأة لكل تطبيق بشكل مستقل.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                ownerAppPointRewardMessage?.let { Text(it, color = if (it.startsWith("تعذر") || it.contains("أدخل") || it.contains("يجب")) MaterialTheme.colorScheme.error else Emerald) }
+                                if (ownerAppPointRewards.isEmpty()) Text("لا توجد تطبيقات منشورة حالياً، أو تعذر تحميل القائمة. تحقق من تحديث قاعدة البيانات 0012.", color = Ink.copy(alpha = .65f))
+                                ownerAppPointRewards.forEach { app ->
+                                    var enabledDraft by remember(app.appId, app.enabled) { mutableStateOf(app.enabled) }
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(app.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("${app.category} • الإصدار ${app.version}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            OutlinedTextField(value = ownerAppPointRewardDrafts[app.appId] ?: app.points, onValueChange = { value -> ownerAppPointRewardDrafts = ownerAppPointRewardDrafts + (app.appId to value.filter(Char::isDigit)) }, label = { Text("عدد النقاط عند اكتمال التنزيل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                                Text(if (enabledDraft) "مكافأة النقاط مفعّلة" else "مكافأة النقاط متوقفة", color = if (enabledDraft) Emerald else Ink.copy(alpha = .65f))
+                                                Switch(checked = enabledDraft, onCheckedChange = { enabledDraft = it })
+                                            }
+                                            Button(onClick = { scope.launch {
+                                                sectionBusy = true
+                                                ownerAppPointRewardMessage = onSaveOwnerAppPointReward(app.appId, ownerAppPointRewardDrafts[app.appId] ?: app.points, enabledDraft)
+                                                if (ownerAppPointRewardMessage?.startsWith("تعذر") != true && ownerAppPointRewardMessage?.contains("أدخل") != true && ownerAppPointRewardMessage?.contains("يجب") != true) {
+                                                    ownerAppPointRewards = loadOwnerAppPointRewards()
+                                                    ownerAppPointRewardDrafts = ownerAppPointRewards.associate { it.appId to it.points }
+                                                }
+                                                sectionBusy = false
+                                            } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("حفظ إعداد هذا التطبيق") }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerAppPointRewards = loadOwnerAppPointRewards(); ownerAppPointRewardDrafts = ownerAppPointRewards.associate { it.appId to it.points }; sectionBusy = false } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("تحديث قائمة التطبيقات") }
+                            }
+                        } else if (selected == "رفع تطبيق للمالك") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("رفع APK مباشر من حساب المالك. التطبيق يُنشر بحالة معتمد بعد نجاح التحقق والحفظ السحابي.", color = Ink)
+                                OutlinedTextField(value = ownerUploadName, onValueChange = { ownerUploadName = it.take(80) }, label = { Text("اسم التطبيق") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = ownerUploadDescription, onValueChange = { ownerUploadDescription = it.take(1000) }, label = { Text("وصف التطبيق") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                OutlinedTextField(value = ownerUploadCategory, onValueChange = { ownerUploadCategory = it.take(40) }, label = { Text("القسم") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = ownerUploadVersion, onValueChange = { ownerUploadVersion = it.take(40) }, label = { Text("الإصدار") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = ownerUploadPackage, onValueChange = { ownerUploadPackage = it.take(160) }, label = { Text("اسم الحزمة package.name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedButton(onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedApkUri == null) "اختيار ملف APK" else "تم اختيار ملف APK • تغيير الملف") }
+                                ownerUploadMessage?.let { Text(it, color = if (it.contains("تم")) Emerald else MaterialTheme.colorScheme.error) }
+                                Button(onClick = {
+                                    val uri = selectedApkUri
+                                    if (uri == null) ownerUploadMessage = "اختر ملف APK أولاً."
+                                    else scope.launch {
+                                        sectionBusy = true
+                                        ownerUploadMessage = onUploadOwnerPackage(uri, ownerUploadName, ownerUploadDescription, ownerUploadCategory, ownerUploadVersion, ownerUploadPackage)
+                                        if (ownerUploadMessage?.contains("تم رفع التطبيق") == true) {
+                                            ownerUploadName = ""; ownerUploadDescription = ""; ownerUploadVersion = ""; ownerUploadPackage = ""; selectedApkUri = null
+                                        }
+                                        sectionBusy = false
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("رفع ونشر التطبيق") }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                Text("الحد الأقصى للملف 100 ميغابايت. الخادم يتحقق من بيانات التطبيق وتوقيع ملف APK الأساسي قبل النشر.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                            }
+                        } else if (selected == "كتالوج 2113") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("كتالوج التطبيقات المؤهلة من 2113. الاستيراد يتم بعد التحقق من سياسة المصدر، والحد الإجمالي المعتمد 150 تطبيقاً.", color = Ink)
+                                Text("المتاح في الكتالوج: ${owner2113Catalog.count} • المستورد: ${owner2113Catalog.importedCount} / ${owner2113Catalog.targetCount}", color = Emerald, fontWeight = FontWeight.Bold)
+                                owner2113Catalog.error.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                owner2113Message?.let { Text(it, color = Emerald) }
+                                OutlinedButton(onClick = { scope.launch {
+                                    sectionBusy = true
+                                    owner2113Catalog = loadOwner2113Catalog()
+                                    sectionBusy = false
+                                } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("تحديث الكتالوج") }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                if (owner2113Catalog.apps.isEmpty() && owner2113Catalog.error.isBlank()) Text("لا توجد تطبيقات مؤهلة حالياً.", color = Ink.copy(alpha = .65f))
+                                owner2113Catalog.apps.forEach { entry ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(entry.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(entry.packageName, color = Ink, fontSize = 12.sp)
+                                            Text("التصنيف: ${entry.category} • الإصدار: ${entry.version}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                            Text("الترخيص: ${entry.license} • المصدر: ${entry.source}", color = Ink.copy(alpha = .7f), fontSize = 11.sp)
+                                            Button(onClick = {
+                                                scope.launch {
+                                                    sectionBusy = true
+                                                    owner2113Message = onImportOwner2113App(entry.packageName)
+                                                    owner2113Catalog = loadOwner2113Catalog()
+                                                    sectionBusy = false
+                                                }
+                                            }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy && owner2113Catalog.importedCount < owner2113Catalog.targetCount) { Text("استيراد هذا التطبيق") }
+                                        }
+                                    }
+                                }
+                            }
                         } else if (selected == "الأتمتة") {
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
@@ -1179,35 +1742,76 @@ private fun StoreRoot(
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("طلبات المعلنين بانتظار مراجعة الإدارة.", color = Ink)
+                                Text("مراجعة طلبات المعلنين وتسعيرها والتحقق من الدفع ثم النشر.", color = Ink)
                                 ownerAdRequestError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
-                                if (ownerAdRequests.isEmpty()) Text("لا توجد طلبات إعلانية معلّقة.", color = Ink.copy(alpha = .65f))
+                                if (ownerAdRequests.isEmpty()) Text("لا توجد طلبات إعلانية حالياً.", color = Ink.copy(alpha = .65f))
                                 ownerAdRequests.forEach { request ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(request.title, color = Emerald, fontWeight = FontWeight.Bold)
                                             Text("المعلن: ${request.advertiser} • التواصل: ${request.contact}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
-                                            Text("النوع: ${request.adType}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            Text("النوع: ${request.adType} • الحالة: ${request.status}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                             if (request.description.isNotBlank()) Text(request.description, color = Ink)
                                             if (request.targetUrl.isNotBlank()) Text(request.targetUrl, color = Emerald, fontSize = 12.sp)
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Button(onClick = {
-                                                    scope.launch {
+                                            if (request.status == "pending") {
+                                                OutlinedTextField(value = adQuoteAmounts[request.id] ?: "", onValueChange = { adQuoteAmounts = adQuoteAmounts + (request.id to it.filter(Char::isDigit).take(12)) }, label = { Text("السعر بالليرة السورية") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                                OutlinedTextField(value = adQuoteDurations[request.id] ?: "", onValueChange = { adQuoteDurations = adQuoteDurations + (request.id to it.filter(Char::isDigit).take(3)) }, label = { Text("مدة الإعلان بالأيام") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                                OutlinedTextField(value = adQuotePlacements[request.id] ?: "home_banner", onValueChange = { adQuotePlacements = adQuotePlacements + (request.id to it.take(40)) }, label = { Text("موضع العرض: home_banner / home_slider / video / gif / ticker / featured / bottom_banner") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Button(onClick = {
+                                                        scope.launch {
+                                                            sectionBusy = true
+                                                            ownerAdRequestError = onReviewOwnerAdQuote(request.id, adQuoteAmounts[request.id].orEmpty(), adQuoteDurations[request.id].orEmpty(), adQuotePlacements[request.id] ?: "home_banner")
+                                                            if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                            sectionBusy = false
+                                                        }
+                                                    }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("تحديد السعر والموافقة") }
+                                                    OutlinedButton(onClick = {
+                                                        scope.launch {
+                                                            sectionBusy = true
+                                                            ownerAdRequestError = onReviewOwnerAdRequest(request.id, false)
+                                                            if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                            sectionBusy = false
+                                                        }
+                                                    }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض") }
+                                                }
+                                            } else {
+                                                Text("السعر: ${request.quotedAmount} ${request.currency} • المدة: ${request.durationDays} يوم • الموضع: ${request.placement}", color = Emerald)
+                                                Text("حالة الدفع: ${request.paymentStatus}", color = Ink.copy(alpha = .7f))
+                                                if (request.paymentReference.isNotBlank()) Text("كود شام كاش: ${request.paymentReference}", color = Ink)
+                                                if (request.status == "approved" && request.paymentStatus == "pending_verification") {
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        Button(onClick = { scope.launch {
+                                                            sectionBusy = true
+                                                            ownerAdRequestError = onReviewOwnerAdPayment(request.id, true)
+                                                            if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                            sectionBusy = false
+                                                        } }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("تأكيد الدفع") }
+                                                        OutlinedButton(onClick = { scope.launch {
+                                                            sectionBusy = true
+                                                            ownerAdRequestError = onReviewOwnerAdPayment(request.id, false)
+                                                            if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
+                                                            sectionBusy = false
+                                                        } }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض الإثبات") }
+                                                    }
+                                                }
+                                                if (request.status == "approved" && request.paymentStatus == "verified" && request.publishedAdId.isBlank()) {
+                                                    Button(onClick = { scope.launch {
                                                         sectionBusy = true
-                                                        ownerAdRequestError = onReviewOwnerAdRequest(request.id, true)
+                                                        ownerAdRequestError = onPublishOwnerAd(request.id)
                                                         if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
                                                         sectionBusy = false
-                                                    }
-                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("قبول الطلب") }
-                                                OutlinedButton(onClick = {
-                                                    scope.launch {
+                                                    } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("نشر الإعلان الآن") }
+                                                } else if (request.publishedAdId.isNotBlank()) {
+                                                    Text(if (request.publishedAdEnabled) "الإعلان منشور: ${request.publishedAdId}" else "الإعلان موقوف: ${request.publishedAdId}", color = Emerald)
+                                                    OutlinedButton(onClick = { scope.launch {
                                                         sectionBusy = true
-                                                        ownerAdRequestError = onReviewOwnerAdRequest(request.id, false)
+                                                        ownerAdRequestError = onSetOwnerAdCampaignStatus(request.id, !request.publishedAdEnabled)
                                                         if (ownerAdRequestError == null) ownerAdRequests = loadOwnerAdRequests()
                                                         sectionBusy = false
-                                                    }
-                                                }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض") }
+                                                    } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (request.publishedAdEnabled) "إيقاف الإعلان" else "إعادة نشر الإعلان") }
+                                                }
                                             }
                                         }
                                     }
@@ -1318,37 +1922,82 @@ private fun StoreRoot(
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("إضافة إعلان أو تعديل إعلان موجود. المحتوى يُحفظ في الخادم ويظهر وفق إعدادات النشر.", color = Ink)
+                                Text("إعلانات المالك الذاتية مجانية ولا تحتاج دفع شام كاش.", color = Emerald, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(value = editingAdTitle, onValueChange = { editingAdTitle = it }, label = { Text("عنوان الإعلان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("كود HTML للإعلان") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
+                                OutlinedTextField(value = editingAdType, onValueChange = { editingAdType = it }, label = { Text("النوع: html / text / image / gif / video") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("النص أو كود HTML") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                                OutlinedTextField(value = editingAdAsset, onValueChange = { editingAdAsset = it }, label = { Text("رابط الصورة أو GIF أو الفيديو (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = editingAdTarget, onValueChange = { editingAdTarget = it }, label = { Text("رابط الوجهة عند الضغط (مطلوب، HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                val adPlacements = listOf(
+                                    "home_banner" to "بنر الرئيسية",
+                                    "home_slider" to "سلايدر الصور",
+                                    "video" to "إعلان فيديو",
+                                    "gif" to "إعلان GIF",
+                                    "ticker" to "الشريط النصي المتحرك",
+                                    "featured" to "إعلان مميز",
+                                    "bottom_banner" to "البنر السفلي الثابت"
+                                )
+                                Box {
+                                    OutlinedButton(onClick = { editingAdPlacementExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("موضع الإعلان: " + (adPlacements.firstOrNull { it.first == editingAdPlacement }?.second ?: "بنر الرئيسية"))
+                                    }
+                                    DropdownMenu(expanded = editingAdPlacementExpanded, onDismissRequest = { editingAdPlacementExpanded = false }) {
+                                        adPlacements.forEach { (value, label) ->
+                                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                editingAdPlacement = value
+                                                editingAdPlacementExpanded = false
+                                            })
+                                        }
+                                    }
+                                }
+                                OutlinedTextField(value = editingAdDays, onValueChange = { editingAdDays = it.filter(Char::isDigit).take(3) }, label = { Text("مدة العرض بالأيام (1–365)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(checked = editingAdEnabled, onCheckedChange = { editingAdEnabled = it })
-                                    Text("نشر الإعلان", color = Ink)
+                                    Text("نشر الإعلان بعد الحفظ", color = Ink)
                                 }
                                 adActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 Button(onClick = {
                                     scope.launch {
                                         sectionBusy = true
-                                        adActionError = if (editingAdTitle.trim().length < 2 || editingAdHtml.trim().length < 20) "أدخل عنواناً وكود HTML صالحاً." else onSaveOwnerAd(editingAdId, editingAdTitle.trim(), editingAdHtml, editingAdEnabled)
+                                        adActionError = if (editingAdTitle.trim().length < 2) "أدخل عنواناً صالحاً." else onSaveOwnerAd(editingAdId, editingAdTitle.trim(), editingAdType.trim(), editingAdHtml, editingAdAsset.trim(), editingAdTarget.trim(), editingAdPlacement.trim(), editingAdDays, editingAdEnabled)
                                         if (adActionError == null) {
                                             managedAds = loadOwnerAds()
-                                            editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true
+                                            editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdAsset = ""; editingAdTarget = ""; editingAdEnabled = true; editingAdType = "html"; editingAdPlacement = "home_banner"; editingAdDays = "7"
                                         }
                                         sectionBusy = false
                                     }
                                 }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (editingAdId.isBlank()) "حفظ الإعلان" else "حفظ التعديلات") }
-                                OutlinedButton(onClick = { editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdEnabled = true; adActionError = null }, modifier = Modifier.fillMaxWidth()) { Text("إعلان جديد") }
+                                OutlinedButton(onClick = { editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdAsset = ""; editingAdTarget = ""; editingAdEnabled = true; editingAdType = "html"; editingAdPlacement = "home_banner"; editingAdDays = "7"; adActionError = null }, modifier = Modifier.fillMaxWidth()) { Text("إعلان جديد") }
                                 HorizontalDivider()
                                 Text("الإعلانات المحفوظة", color = Emerald, fontWeight = FontWeight.Bold)
+                                adActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (managedAds.isEmpty()) Text("لا توجد إعلانات محفوظة.", color = Ink.copy(alpha = .65f))
-                                managedAds.forEach { ad ->
+                                managedAds.forEachIndexed { adIndex, ad ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
-                                            Text(if (ad.enabled) "منشور" else "مسودة", color = if (ad.enabled) Emerald else Ink.copy(alpha = .6f))
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                OutlinedButton(onClick = { editingAdId = ad.id; editingAdTitle = ad.title; editingAdHtml = ad.htmlCode; editingAdEnabled = ad.enabled; adActionError = null }, modifier = Modifier.weight(1f)) { Text("تعديل") }
+                                            Text("النوع: ${ad.contentType} • الموضع: ${ad.placement} • " + if (ad.enabled) "منشور" else "مسودة", color = Ink.copy(alpha = .7f))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                TextButton(onClick = {
+                                                    if (adIndex > 0) scope.launch {
+                                                        sectionBusy = true
+                                                        val reordered = managedAds.toMutableList().apply { add(adIndex - 1, removeAt(adIndex)) }
+                                                        adActionError = onReorderOwnerAds(reordered.map { it.id })
+                                                        managedAds = loadOwnerAds()
+                                                        sectionBusy = false
+                                                    }
+                                                }, enabled = !sectionBusy && adIndex > 0) { Text("↑") }
+                                                TextButton(onClick = {
+                                                    if (adIndex < managedAds.lastIndex) scope.launch {
+                                                        sectionBusy = true
+                                                        val reordered = managedAds.toMutableList().apply { add(adIndex + 1, removeAt(adIndex)) }
+                                                        adActionError = onReorderOwnerAds(reordered.map { it.id })
+                                                        managedAds = loadOwnerAds()
+                                                        sectionBusy = false
+                                                    }
+                                                }, enabled = !sectionBusy && adIndex < managedAds.lastIndex) { Text("↓") }
+                                                OutlinedButton(onClick = { editingAdId = ad.id; editingAdTitle = ad.title; editingAdHtml = if (ad.contentType == "html") ad.htmlCode else ad.textContent; editingAdType = ad.contentType; editingAdAsset = ad.assetUrl; editingAdTarget = ad.targetUrl; editingAdPlacement = ad.placement; editingAdDays = ad.durationDays.toString(); editingAdEnabled = ad.enabled; adActionError = null }, modifier = Modifier.weight(1f)) { Text("تعديل") }
                                                 TextButton(onClick = {
                                                     scope.launch {
                                                         sectionBusy = true
@@ -1365,7 +2014,7 @@ private fun StoreRoot(
                         } else if (selected == "طلب مطور") {
                             Text("باقة المطوّر: 15 دولاراً أمريكياً دفعة واحدة مدى الحياة، وتشمل تطبيقات غير محدودة وتحديثات مجانية وإعلاناً أسبوعياً عن تطبيقاتك. ادخل بعد إنشاء الحساب لإتمام الدفع عبر شام كاش.", color = Ink)
                             if (user == null) {
-                                Button(onClick = { authCreate = true; developerAccount = true; authError = null; authDialog = true }) { Text("طلب حساب مطوّر") }
+                                Button(onClick = { authCreate = true; authError = null; authDialog = true }) { Text("طلب حساب مطوّر") }
                             } else if (user.role == "developer") {
                                 Text("حسابك مطوّر بالفعل. افتح إدارة تطبيقاتك من القائمة.", color = Emerald)
                             } else {
@@ -1385,7 +2034,7 @@ private fun StoreRoot(
                             if (selected == "لوحة المالك" && user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             }
-                            if (selected == "طلب مطور" || selected == "إدارة تطبيقاتي" || selected == "لوحة المالك") {
+                            if (selected == "طلب مطور" || selected == "طلبات المطورين" || selected == "إدارة تطبيقاتي" || selected == "لوحة المالك") {
                                 OutlinedButton(onClick = {
                                     scope.launch {
                                         sectionBusy = true
@@ -1398,20 +2047,79 @@ private fun StoreRoot(
                         }
                     }
                 } else {
-                item {
-                    Text(if (selected == "رئيسية") "اكتشف عالم دهب بلاي" else selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("تطبيقات وألعاب ومحتوى في مكان واحد", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
+                if (selected != "رئيسية") {
+                    item {
+                        Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("تصفح التطبيقات المنشورة ضمن هذا القسم", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
+                    }
                 }
-                item {
-                    OutlinedTextField(
-                        value = searchText,
-                        onValueChange = { searchText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("ابحث عن تطبيق أو لعبة") }
-                    )
-                    Button(onClick = { appliedQuery = searchText.trim() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("بحث")
+                if (selected == "رئيسية" && ads.any { it.placement == "home_slider" }) {
+                    item {
+                        val sliderAds = ads.filter { it.placement == "home_slider" }
+                        var activeSlide by remember(sliderAds.size) { mutableStateOf(0) }
+                        LaunchedEffect(sliderAds.size) {
+                            while (sliderAds.size > 1) {
+                                delay(3000)
+                                activeSlide = (activeSlide + 1) % sliderAds.size
+                            }
+                        }
+                        val slide = sliderAds.getOrNull(activeSlide)
+                        if (slide != null) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth().clickable {
+                                if (slide.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(slide.targetUrl))) }
+                            }) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(slide.title, color = Emerald, fontWeight = FontWeight.Bold)
+                                    if (slide.contentType == "html" && slide.htmlCode.isNotBlank()) AdHtmlContent(slide.htmlCode, 200.dp)
+                                    if (slide.contentType == "video" && slide.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(slide.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(200.dp), update = { video -> if (!video.isPlaying) video.start() })
+                                    if ((slide.contentType == "image" || slide.contentType == "gif") && slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(200.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
+                                    if (slide.textContent.isNotBlank()) Text(slide.textContent, color = Ink)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (selected == "رئيسية" && ads.any { it.placement == "ticker" }) {
+                    item {
+                        val tickerAds = ads.filter { it.placement == "ticker" }
+                        val tickerScrollState = rememberScrollState()
+                        LaunchedEffect(tickerAds.size) {
+                            while (tickerAds.isNotEmpty()) {
+                                if (tickerScrollState.maxValue > 0) {
+                                    tickerScrollState.animateScrollTo(tickerScrollState.maxValue)
+                                    tickerScrollState.scrollTo(0)
+                                }
+                                delay(700)
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF8E8), RoundedCornerShape(10.dp))
+                                .horizontalScroll(tickerScrollState).padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            tickerAds.forEachIndexed { index, ad ->
+                                if (index > 0) Text("✦", color = Gold)
+                                val linkModifier = if (ad.targetUrl.startsWith("https://")) Modifier.clickable {
+                                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
+                                } else Modifier
+                                Text(ad.textContent.ifBlank { ad.title }, color = Emerald, fontWeight = FontWeight.Bold, modifier = linkModifier)
+                            }
+                        }
+                    }
+                }
+                if (selected != "رئيسية") {
+                    item {
+                        OutlinedTextField(
+                            value = searchText,
+                            onValueChange = { searchText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("ابحث عن تطبيق أو لعبة") }
+                        )
+                        Button(onClick = { appliedQuery = searchText.trim() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("بحث")
+                        }
                     }
                 }
                 if (selected != "رئيسية") {
@@ -1419,67 +2127,55 @@ private fun StoreRoot(
                         Text("تصفح $selected", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
-                if (loadingApps) {
-                    item { CircularProgressIndicator(color = Gold, modifier = Modifier.size(28.dp)) }
-                } else if (apps.isEmpty()) {
-                    item { Text("ما في تطبيقات منشورة بهالقسم حالياً.", color = Ink.copy(alpha = .65f)) }
-                } else {
-                    items(apps, key = { it.id }) { app ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(app.name, color = Emerald, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                                if (app.description.isNotBlank()) Text(app.description, color = Ink.copy(alpha = .72f), fontSize = 13.sp)
-                                Text("التصنيف: ${app.category}  •  الإصدار: ${app.version}  •  التنزيلات: ${app.downloads}", color = Ink.copy(alpha = .55f), fontSize = 11.sp)
-                                if (app.downloadPath.isNotBlank()) {
-                                    Button(onClick = { onDownload(app.downloadPath) }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("تنزيل التطبيق")
+                if (selected != "رئيسية") {
+                    if (loadingApps) {
+                        item { CircularProgressIndicator(color = Gold, modifier = Modifier.size(28.dp)) }
+                    } else if (apps.isEmpty()) {
+                        item { Text(if (selected == "رئيسية") "ما لقينا نتائج لهالبحث." else "ما في تطبيقات منشورة بهالقسم حالياً.", color = Ink.copy(alpha = .65f)) }
+                    } else {
+                        items(apps.chunked(4), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { app ->
+                                Column(
+                                    modifier = Modifier.weight(1f).clickable { openedApp = app }.padding(vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (app.iconUrl.isNotBlank()) {
+                                        AsyncImage(model = app.iconUrl, contentDescription = app.name, modifier = Modifier.size(64.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    } else {
+                                        Box(Modifier.size(64.dp).background(Emerald, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                                            Text(app.name.take(1), color = Gold, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                        }
                                     }
-                                } else {
-                                    Text("رابط التنزيل غير متاح حالياً.", color = Ink.copy(alpha = .55f), fontSize = 12.sp)
+                                    Text(app.name, color = Ink, fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             }
+                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
+                    }
                     }
                 }
                 if (selected == "رئيسية") {
                     item {
-                        Column(
-                            Modifier.fillMaxWidth().background(Emerald, RoundedCornerShape(18.dp)).padding(18.dp)
-                        ) {
-                            Text("مرحباً بك في دهب بلاي", color = Gold, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(6.dp))
-                            Text("متجرك العربي للتطبيقات والألعاب", color = Ivory)
-                        }
-                    }
-                    item { AdSlot("مساحة الإعلانات الرئيسية", "تُحمّل الإعلانات المنشورة من لوحة الإدارة") }
-                    item { AdSlot("معرض الصور والعروض", "مساحة مخصصة لعروض المتجر") }
-                    item { AdSlot("الفيديو وملفات GIF", "محتوى ترويجي يديره المالك") }
-                    item {
-                        Text("إعلانات المتجر", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        when {
-                            loadingAds -> CircularProgressIndicator(color = Gold, modifier = Modifier.size(26.dp))
-                            ads.isEmpty() -> Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
-                            else -> ads.forEach { ad ->
-                                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                    Column(Modifier.padding(10.dp)) {
+                        if (loadingAds) {
+                            CircularProgressIndicator(color = Gold, modifier = Modifier.size(26.dp))
+                        } else {
+                            ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured") }
+                                .forEach { ad ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
+                                    if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
+                                }) {
+                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
-                                        if (ad.htmlCode.isNotBlank()) {
-                                            AdHtmlContent(ad.htmlCode)
-                                        } else {
-                                            Text("الإعلان لا يحتوي على مادة HTML قابلة للعرض.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
-                                        }
+                                        if (ad.contentType == "html" && ad.htmlCode.isNotBlank()) AdHtmlContent(ad.htmlCode)
+                                        if (ad.contentType == "video" && ad.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(ad.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(200.dp), update = { video -> if (!video.isPlaying) video.start() })
+                                        if ((ad.contentType == "image" || ad.contentType == "gif") && ad.imageUrl.startsWith("https://")) AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(if (ad.contentType == "gif") 160.dp else 170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
+                                        if (ad.textContent.isNotBlank()) Text(ad.textContent, color = Ink)
+                                        if (ad.description.isNotBlank()) Text(ad.description, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                     }
                                 }
                             }
-                        }
-                    }
-                    item {
-                        OutlinedButton(onClick = onOpenLegacy, modifier = Modifier.fillMaxWidth()) {
-                            Text("فتح وظائف المتجر الحالية (مرحلياً)")
                         }
                     }
                 } else {
@@ -1504,10 +2200,7 @@ private fun StoreRoot(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (authCreate) {
                         OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("الاسم") }, singleLine = true)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = developerAccount, onCheckedChange = { developerAccount = it })
-                            Text("طلب حساب مطوّر — الباقة 15$ مدى الحياة", color = Ink, fontSize = 13.sp)
-                        }
+                        Text("بعد إنشاء الحساب يمكنك تقديم طلب مطوّر مجاناً، وتتم الموافقة من المالك.", color = Ink, fontSize = 12.sp)
                     }
                     OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("البريد الإلكتروني") }, singleLine = true)
                     OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
@@ -1523,7 +2216,7 @@ private fun StoreRoot(
                         authBusy = true
                         authError = if (email.isBlank() || password.length < 8 || (authCreate && displayName.trim().length < 2)) {
                             "أدخل بريداً صحيحاً وكلمة مرور من 8 خانات على الأقل، والاسم عند إنشاء الحساب."
-                        } else onAuthenticate(email, password, displayName, authCreate, developerAccount)
+                        } else onAuthenticate(email, password, displayName, authCreate, false)
                         authBusy = false
                         if (authError == null) { authDialog = false; selected = "رئيسية" }
                     }
@@ -1552,9 +2245,9 @@ private fun AdSlot(title: String, subtitle: String) {
 
 
 @Composable
-private fun AdHtmlContent(html: String) {
+private fun AdHtmlContent(html: String, height: androidx.compose.ui.unit.Dp = 640.dp) {
     AndroidView(
-        modifier = Modifier.fillMaxWidth().height(640.dp),
+        modifier = Modifier.fillMaxWidth().height(height),
         factory = { context ->
             WebView(context).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)

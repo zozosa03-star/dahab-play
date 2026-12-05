@@ -13,6 +13,35 @@ function escapeHtml(value) {
   }[c]));
 }
 
+let catalogApps = [];
+
+function showAppDetails(app) {
+  root.innerHTML = `
+    <button class="back-to-apps" type="button" id="back-to-apps">← رجوع للتطبيقات</button>
+    <article class="app-details">
+      ${app.icon_url ? `<img class="detail-icon" src="${escapeHtml(app.icon_url)}" alt="${escapeHtml(app.name)}">` : '<div class="detail-icon icon-fallback">D</div>'}
+      <h2>${escapeHtml(app.name)}</h2>
+      <p>${escapeHtml(app.description || "لا يوجد وصف متاح بعد.")}</p>
+      <div class="meta">التصنيف: ${escapeHtml(app.category || "أخرى")} · الإصدار: ${escapeHtml(app.version || "—")} · التنزيلات: ${Number(app.downloads)||0} · التقييم: ${escapeHtml(app.rating ?? "—")}</div>
+      <a class="install-link" href="${escapeHtml(app.download_url || "#")}" ${app.download_url ? 'rel="noopener"' : 'aria-disabled="true"'}>تنزيل التطبيق</a>
+    </article>`;
+  document.querySelector("#back-to-apps")?.addEventListener("click", renderApps);
+}
+
+function renderApps() {
+  count.textContent = `${catalogApps.length} تطبيق`;
+  root.className = "apps icon-grid";
+  root.innerHTML = catalogApps.length ? catalogApps.map((app, index) => `
+    <button class="app-icon" type="button" data-app-index="${index}" aria-label="تفاصيل ${escapeHtml(app.name)}">
+      ${app.icon_url ? `<img src="${escapeHtml(app.icon_url)}" alt="" loading="lazy">` : '<span class="icon-fallback">D</span>'}
+      <span>${escapeHtml(app.name)}</span>
+    </button>`).join("") : '<article class="empty">ما في تطبيقات منشورة بهالقسم حالياً.</article>';
+  root.querySelectorAll("[data-app-index]").forEach(button => button.addEventListener("click", () => {
+    const app = catalogApps[Number(button.dataset.appIndex)];
+    if (app) showAppDetails(app);
+  }));
+}
+
 async function loadApps() {
   try {
     const params = new URLSearchParams();
@@ -22,18 +51,11 @@ async function loadApps() {
     const response = await fetch("/api/apps?" + params.toString());
     if (!response.ok) throw new Error("API unavailable");
     const { apps = [] } = await response.json();
-    count.textContent = `${apps.length} تطبيق`;
-    root.innerHTML = apps.length ? apps.map(app => `
-      <article class="app">
-        ${app.icon_url ? `<img src="${escapeHtml(app.icon_url)}" alt="" loading="lazy" width="56" height="56">` : ""}
-        <div class="meta">${escapeHtml(app.category || "أخرى")}</div>
-        <h3>${escapeHtml(app.name)}</h3>
-        <p>${escapeHtml(app.description || "لا يوجد وصف بعد")}</p>
-        <div class="meta">الإصدار: ${escapeHtml(app.version || "—")} · التنزيلات: ${Number(app.downloads)||0} · التقييم: ${app.rating || "—"}</div>
-      </article>`).join("") : '<article class="empty">ما في تطبيقات منشورة بهالقسم حالياً.</article>';
+    catalogApps = apps;
+    renderApps();
   } catch {
     count.textContent = "وضع المعاينة";
-    root.innerHTML = '<article class="empty">واجهة المتجر جاهزة. تأكد من تجهيز قاعدة البيانات وربط خدمة API.</article>';
+    root.innerHTML = '<article class="empty">تعذر تحميل التطبيقات حالياً. تحقق من اتصال المتجر.</article>';
   }
 }
 

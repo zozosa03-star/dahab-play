@@ -20,7 +20,8 @@ APP_NAME = "Dahab Play"
 TIGRIS_BUCKET_NAME = "dahab-play-apks"
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
 
-# Isolated Worker Preview settings. Production resources are intentionally not reused.
+# Preview uses the existing D1 database by explicit owner approval.
+# Preview writes therefore affect the same data used by production.
 [previews.vars]
 APP_NAME = "Dahab Play Preview"
 TIGRIS_BUCKET_NAME = "dahab-play-preview"
@@ -28,6 +29,11 @@ TIGRIS_ENDPOINT = "https://t3.storage.dev"
 
 [previews.ai]
 binding = "AI"
+
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "dahab-play"
+database_id = "476a77eb-559c-47a1-80e4-9f8771243dd1"
 
 [triggers]
 crons = ["*/5 * * * *"]

@@ -1,15 +1,45 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import worker from "../index.js";
 
 const request = (path, options = {}) =>
   new Request("https://dahab-play.test" + path, options);
+
+
+test("owner login page loads its deferred external script and binds the login form", async () => {
+  const [adminHtml, adminScript] = await Promise.all([
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8")
+  ]);
+  assert.match(adminHtml, /<script src="\/admin\.js" defer><\/script>/);
+  assert.doesNotMatch(adminHtml, /<script>\s*[\s\S]*?<\/script>/);
+  assert.match(adminScript, /#login-form["']\)\.addEventListener\(["']submit/);
+  assert.match(adminScript, /api\(["']\/api\/auth\/login/);
+  assert.match(adminScript, /#login-status["']\)\.textContent=["']جارٍ التحقق/);
+});
 
 test("health endpoint reports the API is alive", async () => {
   const response = await worker.fetch(request("/api/health"), {});
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.ok, true);
+});
+
+test("public ad feed orders ads using the owner's saved manual order", async () => {
+  let query = "";
+  const DB = {
+    prepare(sql) {
+      query = sql;
+      return {
+        bind() { return { all: async () => ({ results: [] }) }; },
+        all: async () => ({ results: [] })
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/ads"), { DB });
+  assert.equal(response.status, 200);
+  assert.match(query, /ORDER BY sort_order ASC, created_at DESC LIMIT 30/);
 });
 
 test("account settings require an authenticated account", async () => {
@@ -47,6 +77,24 @@ test("assistant falls back when D1 queries fail", async () => {
   assert.match(body.reply, /أهلاً بك في دهب بلاي/);
 });
 
+test("login reports the failing authentication stage when D1 lookup is unavailable", async () => {
+  const DB = {
+    prepare() {
+      return { bind() { return { first: async () => { throw new Error("D1 unavailable"); } }; } };
+    }
+  };
+  const response = await worker.fetch(request("/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "owner@example.com", password: "a-valid-test-password" })
+  }), { DB });
+  assert.equal(response.status, 500);
+  const body = await response.json();
+  assert.equal(body.error, "auth_database_error");
+  assert.equal(body.stage, "account_lookup");
+  assert.match(body.message, /لم يتم تغيير الحساب أو كلمة المرور/);
+});
+
 test("owner routes reject requests without a verified owner token", async () => {
   const response = await worker.fetch(request("/api/owner/apps", { headers: { authorization: "Bearer owner-token" } }), {});
   assert.equal(response.status, 401);
@@ -57,6 +105,87 @@ test("reward endpoints require an authenticated account or owner", async () => {
   assert.equal(points.status, 401);
   const rewards = await worker.fetch(request("/api/owner/reward-offers"), {});
   assert.equal(rewards.status, 401);
+});
+
+test("points endpoint filters reward offer dates with valid SQLite datetime calls", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      statements.push(sql);
+      return {
+        bind() {
+          return {
+            first: async () => {
+              if (sql.includes("FROM auth_sessions s JOIN users u")) {
+                return { uid: "user-1", display_name: "Test", role: "user", status: "active" };
+              }
+              if (sql.includes("COALESCE(SUM(delta)")) return { balance: 0 };
+              return null;
+            },
+            all: async () => ({ results: [] })
+          };
+        },
+        first: async () => null,
+        all: async () => ({ results: [] })
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/points", {
+    headers: { cookie: "dahab_session=points-test-session" }
+  }), { DB });
+  assert.equal(response.status, 200);
+  const offersQuery = statements.find(sql => sql.includes("FROM reward_offers o JOIN apps a"));
+  assert.ok(offersQuery);
+  assert.match(offersQuery, /datetime\\(o\\.starts_at\\)<=CURRENT_TIMESTAMP/);
+  assert.match(offersQuery, /datetime\\(o\\.ends_at\\)>CURRENT_TIMESTAMP/);
+  assert.doesNotMatch(offersQuery, /o\\.datetime/);
+});
+
+test("owner controls per-app download points and audits the change", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => sql.includes("SELECT id FROM apps") ? { id: values[0] } : null,
+            run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; },
+            all: async () => ({ results: [] })
+          };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/app-point-rewards", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ app_id: "11111111-1111-4111-8111-111111111111", points: 5, enabled: true })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.points, 5);
+  assert.equal(body.enabled, true);
+  assert.ok(statements.some(item => /INSERT INTO app_point_rewards/.test(item.sql)));
+  assert.ok(statements.some(item => /INSERT INTO audit_log/.test(item.sql)));
+});
+
+test("per-app reward settings reject zero points", async () => {
+  const response = await worker.fetch(request("/api/owner/app-point-rewards", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ app_id: "11111111-1111-4111-8111-111111111111", points: 0, enabled: true })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB: {}
+  });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error, "invalid_app_point_reward");
 });
 
 test("owner reward levels reject thresholds that are not ascending", async () => {
@@ -186,6 +315,211 @@ test("reward points are recorded only after the complete APK body is consumed an
   assert.equal(rewardBatches, 1);
 });
 
+test("owner-selected app points require a complete download, retry after interruption, and cannot be claimed twice", async () => {
+  const appId = "33333333-3333-4333-8333-333333333333";
+  const token = "app-point-test-session";
+  let claim = null;
+  let ledgerInsert = false;
+  let batchCount = 0;
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          first: async () => {
+            if (sql.includes("SELECT id,name,object_key FROM apps")) return { id: appId, name: "Point App", object_key: "apps/point.apk" };
+            if (sql.includes("FROM auth_sessions s JOIN users u")) return { uid: "user-1", display_name: "Test", role: "user", status: "active" };
+            if (sql.includes("SELECT points FROM app_point_rewards")) return { points: 7 };
+            if (sql.includes("FROM app_point_claims WHERE app_id=? AND uid=?")) return claim;
+            return null;
+          },
+          run: async () => {
+            if (sql.includes("INSERT OR IGNORE INTO app_point_claims")) claim = { id: values[0], status: "pending" };
+            return { meta: { changes: 1 } };
+          }
+        };
+      } };
+    },
+    batch: async statements => {
+      batchCount += 1;
+      claim.status = "completed";
+      ledgerInsert = true;
+      return [];
+    }
+  };
+  const APP_FILES = { get: async () => ({ body: new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array([0x50,0x4b,0x03,0x04])); controller.close(); }
+  }) }) };
+  const download = () => worker.fetch(request("/api/apps/" + appId + "/download", {
+    headers: { cookie: "dahab_session=" + token }
+  }), { DB, APP_FILES });
+
+  const interrupted = await download();
+  assert.equal(interrupted.status, 200);
+  assert.equal(ledgerInsert, false, "points must not be credited before the body is consumed");
+  await interrupted.body.cancel();
+  assert.equal(claim.status, "pending", "an interrupted download must leave the claim retryable");
+  assert.equal(batchCount, 0);
+
+  const completed = await download();
+  assert.equal(completed.status, 200);
+  await completed.arrayBuffer();
+  assert.equal(claim.status, "completed");
+  assert.equal(ledgerInsert, true);
+  assert.equal(batchCount, 1, "the complete retry should credit the reward once");
+
+  const duplicate = await download();
+  assert.equal(duplicate.status, 200);
+  await duplicate.arrayBuffer();
+  assert.equal(batchCount, 1, "a completed app reward must not be credited again");
+});
+
+test("owner approval of an advertiser request requires a price, duration and placement quote", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return { run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; } };
+      } };
+    }
+  };
+  const env = { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB };
+  const id = "44444444-4444-4444-8444-444444444444";
+  const invalid = await worker.fetch(request("/api/owner/ads/" + id + "/review", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "approved" })
+  }), env);
+  assert.equal(invalid.status, 400);
+
+  const approved = await worker.fetch(request("/api/owner/ads/" + id + "/review", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "approved", amount_minor: 250000, duration_days: 14, placement: "home_slider" })
+  }), env);
+  assert.equal(approved.status, 200);
+  assert.ok(statements.some(item => /quoted_amount_minor/.test(item.sql) && item.values.includes(250000)));
+  assert.ok(statements.some(item => /INSERT INTO audit_log/.test(item.sql)));
+});
+
+test("owner-created text ads save destination, placement and automatic expiry", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return { run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; } };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/manage", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ title: "متجر جديد", content_type: "text", text_content: "اكتشف عروضنا", target_url: "https://example.com", placement: "ticker", duration_days: 5, enabled: true })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB
+  });
+  assert.equal(response.status, 201);
+  const save = statements.find(item => /INSERT INTO ads/.test(item.sql));
+  assert.ok(save);
+  assert.ok(save.values.includes("text"));
+  assert.ok(save.values.includes("ticker"));
+  assert.ok(save.values.includes("https://example.com"));
+  assert.ok(save.values.some(value => typeof value === "string" && value.includes(" ")), "schedule timestamps use SQLite datetime format");
+});
+
+test("re-enabling an expired owner ad starts a fresh campaign window", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          first: async () => /SELECT starts_at,ends_at FROM ads/.test(sql)
+            ? { starts_at: "2020-01-01 00:00:00", ends_at: "2020-01-03 00:00:00" }
+            : null,
+          run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; }
+        };
+      } };
+    }
+  };
+  const id = "77777777-7777-4777-8777-777777777777";
+  const response = await worker.fetch(request("/api/owner/ads/manage", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ id, title: "حملة متجددة", content_type: "text", text_content: "إعلان", placement: "home_banner", duration_days: 4, enabled: true })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 201);
+  const save = statements.find(item => /INSERT INTO ads/.test(item.sql));
+  assert.ok(save);
+  assert.notEqual(save.values[5], "2020-01-01 00:00:00");
+  assert.match(save.values[5], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+});
+
+test("owner self-managed ads require a finite campaign duration", async () => {
+  const DB = {
+    prepare() {
+      return { bind() { return { run: async () => ({ meta: { changes: 1 } }) }; } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/manage", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ title: "حملة بلا مدة", content_type: "text", text_content: "نص الإعلان", placement: "home_banner", enabled: true })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error, "invalid_duration");
+});
+
+test("owner cannot publish an advertiser campaign before payment verification", async () => {
+  const DB = {
+    prepare(sql) {
+      return { bind() {
+        return { first: async () => ({ id: "55555555-5555-4555-8555-555555555555", status: "approved", payment_status: "pending_verification", duration_days: 7 }) }; 
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/55555555-5555-4555-8555-555555555555/publish", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" }, body: "{}"
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.error, "approval_and_payment_required");
+});
+
+test("owner cannot resume an expired advertiser campaign", async () => {
+  const DB = {
+    prepare(sql) {
+      return { bind() {
+        return { first: async () => {
+          if (/FROM ad_inquiries/.test(sql)) return { id: "55555555-5555-4555-8555-555555555555", status: "approved", payment_status: "verified", published_ad_id: "66666666-6666-4666-8666-666666666666" };
+          if (/SELECT ends_at/.test(sql)) return { expired: 1 };
+          return null;
+        }, run: async () => ({ meta: { changes: 1 } }) };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/55555555-5555-4555-8555-555555555555/status", {
+    method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ enabled: true })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "campaign_expired");
+});
+
+test("advertisers can check campaign quote and payment status without exposing contact details", async () => {
+  let selectedSql = "";
+  const DB = {
+    prepare(sql) {
+      selectedSql = sql;
+      return { bind() {
+        return { first: async () => ({ id: "44444444-4444-4444-8444-444444444444", title: "Campaign", status: "approved", quoted_amount_minor: 125000, currency: "SYP", duration_days: 10, placement: "home_banner", payment_status: "awaiting_payment" }) };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/advertising/inquiries/44444444-4444-4444-8444-444444444444"), { DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.inquiry.quoted_amount_minor, 125000);
+  assert.equal(body.inquiry.payment_status, "awaiting_payment");
+  assert.equal("contact" in body.inquiry, false);
+  assert.doesNotMatch(selectedSql, /contact/i);
+});
+
 test("owner can list apps awaiting review", async () => {
   const DB = {
     prepare(sql) {
@@ -273,15 +607,41 @@ test("registration creates a regular user and issues an HttpOnly session cookie"
   const response = await worker.fetch(request("/api/auth/register", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
-    body: JSON.stringify({ display_name: "Test User", email: "test@example.com", password: "a-very-long-test-password", role: "owner" })
+    body: JSON.stringify({ display_name: "Test User", email: "test@example.com", password: "a-very-long-test-password", role: "owner", account_type: "developer" })
   }), { DB });
   assert.equal(response.status, 201);
   assert.match(response.headers.get("set-cookie"), /HttpOnly/);
   assert.match(response.headers.get("set-cookie"), /SameSite=Lax/);
   const body = await response.json();
   assert.equal(body.user.role, "user");
+  const userInsert = calls.find(call => /INSERT INTO users \(uid,display_name,role,status\)/.test(call.sql));
+  assert.ok(userInsert, "registration must insert a user row");
+  assert.equal(userInsert.values[2], "user", "client-supplied role/account_type must never grant developer access");
   assert.ok(calls.some(call => /INSERT INTO auth_accounts/.test(call.sql)));
   assert.ok(calls.some(call => /INSERT INTO auth_sessions/.test(call.sql)));
+});
+
+
+test("developer application endpoints reject unauthenticated requests", async () => {
+  const status = await worker.fetch(request("/api/developer/request-status"), { DB: {} });
+  assert.equal(status.status, 401);
+
+  const submit = await worker.fetch(request("/api/developer/request", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
+    body: JSON.stringify({ note: "I want to publish an app" })
+  }), { DB: {} });
+  assert.equal(submit.status, 401);
+
+  const list = await worker.fetch(request("/api/owner/developer-requests"), { DB: {} });
+  assert.equal(list.status, 401);
+
+  const review = await worker.fetch(request("/api/owner/developer-requests/11111111-1111-4111-8111-111111111111/review", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://dahab-play.test" },
+    body: JSON.stringify({ status: "approved" })
+  }), { DB: {} });
+  assert.equal(review.status, 401);
 });
 
 test("authentication rejects cross-origin registration", async () => {
@@ -505,4 +865,230 @@ test("owner 2113 importer refuses a mismatched SHA-256 without storing the APK",
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("lifetime developer payments use a separate table from legacy subscriptions", async () => {
+  const [workerSource, schema, migration] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../schema.sql", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0010_developer_lifetime_payments.sql", import.meta.url), "utf8")
+  ]);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS developer_subscriptions/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS developer_lifetime_subscriptions/);
+  assert.match(workerSource, /developer_lifetime_subscriptions/);
+  assert.doesNotMatch(workerSource, /(?:FROM|INTO) developer_subscriptions\b/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS developer_payment_settings/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS developer_payment_requests/);
+});
+
+
+test("advertising migration adds every owner-managed ad creative column", async () => {
+  const [baseSchema, migration, workerSource] = await Promise.all([
+    readFile(new URL("../schema.sql", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0013_advertising_campaign_workflow.sql", import.meta.url), "utf8"),
+    readFile(new URL("../index.js", import.meta.url), "utf8")
+  ]);
+  const adsTable = baseSchema.match(/CREATE TABLE IF NOT EXISTS ads \(([\s\S]*?)\n\);/);
+  assert.ok(adsTable, "base ads table exists");
+  assert.match(adsTable[1], /\bhtml_code\b/);
+  assert.match(adsTable[1], /\bcontent_type\b/);
+  assert.match(adsTable[1], /\bplacement\b/);
+  assert.match(migration, /ALTER TABLE ads ADD COLUMN html_code TEXT;/);
+  assert.match(workerSource, /INSERT INTO ads \([^)]*html_code/);
+  assert.match(workerSource, /SELECT id,title,description,html_code/);
+});
+
+
+test("session cookie parsing safely rejects malformed encoding and origin checks include scheme and port", async () => {
+  const workerSource = await readFile(new URL("../index.js", import.meta.url), "utf8");
+  const cookieStart = workerSource.indexOf("function cookieValue");
+  const cookieEnd = workerSource.indexOf("\nfunction sessionCookie", cookieStart);
+  const originStart = workerSource.indexOf("function sameOrigin");
+  const originEnd = workerSource.indexOf("\nasync function currentUser", originStart);
+  assert.ok(cookieStart >= 0 && cookieEnd > cookieStart);
+  assert.ok(originStart >= 0 && originEnd > originStart);
+  const cookieFunction = workerSource.slice(cookieStart, cookieEnd);
+  const originFunction = workerSource.slice(originStart, originEnd);
+  assert.ok(cookieFunction.includes("try { return decodeURIComponent"));
+  assert.ok(cookieFunction.includes('catch { return ""'));
+  assert.ok(originFunction.includes("new URL(origin).origin === new URL(request.url).origin"));
+});
+
+
+test("fresh schema includes all tables and columns required by migrations 0010-0013", async () => {
+  const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
+  for (const table of [
+    "developer_payment_settings", "developer_payment_requests", "developer_lifetime_subscriptions",
+    "app_point_rewards", "app_point_claims"
+  ]) assert.match(schema, new RegExp("CREATE TABLE IF NOT EXISTS " + table + "\\b"));
+  const inquiryTable = schema.match(/CREATE TABLE IF NOT EXISTS ad_inquiries \(([\s\S]*?)\n\);/);
+  const adsTable = schema.match(/CREATE TABLE IF NOT EXISTS ads \(([\s\S]*?)\n\);/);
+  assert.ok(inquiryTable, "fresh ad inquiry table exists");
+  assert.ok(adsTable, "fresh ads table exists");
+  for (const column of ["quoted_amount_minor", "duration_days", "payment_reference", "payment_status", "published_ad_id"]) {
+    assert.match(inquiryTable[1], new RegExp("\\b" + column + "\\b"));
+  }
+  for (const column of ["content_type", "html_code", "placement", "text_content", "asset_key", "advertiser_inquiry_id", "file_type"]) {
+    assert.match(adsTable[1], new RegExp("\\b" + column + "\\b"));
+  }
+});
+
+test("ticker ads preserve each ad destination link", async () => {
+  const appSource = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.match(appSource, /tickerAds\.forEach/);
+  assert.match(appSource, /safeAdUrl\(ad\.target_url\)/);
+  assert.match(appSource, /noopener noreferrer sponsored/);
+});
+
+
+test("native ticker ads keep individual destination links", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(composeSource, /val tickerAds = ads\.filter \{ it\.placement == "ticker" \}/);
+  assert.match(composeSource, /ad\.targetUrl\.startsWith\("https:\/\/"\)/);
+  assert.match(composeSource, /horizontalScroll\(tickerScrollState\)/);
+  assert.match(composeSource, /animateScrollTo\(tickerScrollState\.maxValue\)/);
+});
+
+
+test("owner ad editor exposes the bottom banner placement", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(composeSource, /الموضع: home_banner \/ home_slider \/ video \/ gif \/ ticker \/ featured \/ bottom_banner/);
+});
+
+
+test("native home slider renders HTML, video, image and GIF creatives", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(composeSource, /slide\.contentType == "html"/);
+  assert.match(composeSource, /slide\.contentType == "video"/);
+  assert.match(composeSource, /slide\.contentType == "image" \|\| slide\.contentType == "gif"/);
+  assert.match(composeSource, /AdHtmlContent\(slide\.htmlCode\)/);
+});
+
+
+test("owner-created ads require an HTTPS destination URL", async () => {
+  const [workerSource, composeSource] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8")
+  ]);
+  assert.match(workerSource, /if \(!targetUrl\) return json\(\{ error: "target_url_required"/);
+  assert.match(composeSource, /رابط الوجهة عند الضغط \(مطلوب، HTTPS\)/);
+});
+
+
+test("native bottom banner renders HTML and video creatives", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(composeSource, /fixedAd\.contentType == "html"/);
+  assert.match(composeSource, /fixedAd\.contentType == "video"/);
+  assert.match(composeSource, /fixedAd\.contentType == "gif"/);
+});
+
+
+test("native HTML ad creatives respect the slider and bottom banner slot heights", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(composeSource, /AdHtmlContent\(slide\.htmlCode, 200\.dp\)/);
+  assert.match(composeSource, /AdHtmlContent\(fixedAd\.htmlCode, 60\.dp\)/);
+  assert.match(composeSource, /private fun AdHtmlContent\(html: String, height: androidx\.compose\.ui\.unit\.Dp = 640\.dp\)/);
+});
+
+
+test("advertising migration reuses the legacy HTML column and preserves old creatives", async () => {
+  const [legacyMigration, migration] = await Promise.all([
+    readFile(new URL("../migrations/0005_owner_managed_ads.sql", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0013_advertising_campaign_workflow.sql", import.meta.url), "utf8")
+  ]);
+  assert.match(legacyMigration, /ALTER TABLE ads ADD COLUMN html_code TEXT;/);
+  assert.doesNotMatch(migration, /ALTER TABLE ads ADD COLUMN html_code TEXT;/);
+  const backfill = migration.indexOf("UPDATE ads\nSET content_type = CASE");
+  assert.ok(backfill >= 0, "legacy creative backfill exists");
+  assert.match(migration.slice(backfill), /WHEN image_url IS NOT NULL AND TRIM\(image_url\) <> '' THEN 'image'/);
+  assert.match(migration.slice(backfill), /ELSE 'text'/);
+});
+
+
+test("developer upload authorization accepts active native cookie sessions", async () => {
+  const workerSource = await readFile(new URL("../index.js", import.meta.url), "utf8");
+  const authStart = workerSource.indexOf("async function requireDeveloper");
+  const authEnd = workerSource.indexOf("\nasync function uploadDeveloperApp", authStart);
+  assert.ok(authStart >= 0 && authEnd > authStart);
+  const authFunction = workerSource.slice(authStart, authEnd);
+  assert.match(authFunction, /const sessionUser = await currentUser\(request, env\)/);
+  assert.match(authFunction, /sessionUser\?\.role === "developer"/);
+  assert.match(authFunction, /Authorization|authorization|Bearer/);
+  assert.match(workerSource, /u\.status='active'/);
+});
+
+
+test("native downloads forward the signed-in session for download rewards", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  const downloadStart = composeSource.indexOf("private fun enqueueVerifiedDownload");
+  const downloadEnd = composeSource.indexOf("\n    private suspend fun fetchAds", downloadStart);
+  assert.ok(downloadStart >= 0 && downloadEnd > downloadStart);
+  const downloadFunction = composeSource.slice(downloadStart, downloadEnd);
+  assert.match(downloadFunction, /sessionCookie\.isNotBlank\(\)/);
+  assert.match(downloadFunction, /request\.addRequestHeader\("Cookie", sessionCookie\)/);
+});
+
+test("owner can verify an advertiser payment reference only after it is submitted", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return { run: async () => {
+          statements.push({ sql, values });
+          return { meta: { changes: 1 } };
+        } };
+      } };
+    }
+  };
+  const id = "88888888-8888-4888-8888-888888888888";
+  const response = await worker.fetch(request("/api/owner/ads/" + id + "/payment", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "verified", note: "تمت مطابقة العملية" })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 200);
+  const update = statements.find(item => /UPDATE ad_inquiries SET payment_status/.test(item.sql));
+  assert.ok(update);
+  assert.equal(update.values[0], "verified");
+  assert.equal(update.values[2], id);
+  assert.match(update.sql, /payment_status='pending_verification'/);
+  assert.ok(statements.some(item => /INSERT INTO audit_log/.test(item.sql)));
+});
+
+test("verified advertiser campaign publishes with an explicit finite schedule", async () => {
+  const statements = [];
+  const inquiryId = "99999999-9999-4999-8999-999999999999";
+  const DB = {
+    prepare(sql) {
+      return { sql, bind(...values) {
+        return {
+          sql,
+          first: async () => ({
+            id: inquiryId, title: "حملة اختبار", description: "وصف إعلان اختباري",
+            target_url: "https://example.com", status: "approved", payment_status: "verified",
+            duration_days: 7, placement: "home_banner", ad_type: "banner_code",
+            html_code: "<div>creative</div>", file_key: null, file_type: null
+          }),
+          run: async () => ({ meta: { changes: 1 } })
+        };
+      } };
+    },
+    batch: async items => {
+      statements.push(...items.map(item => item.sql));
+      return [];
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/" + inquiryId + "/publish", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: "{}"
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(body.id);
+  assert.match(body.message, /تم نشر الإعلان حتى/);
+  assert.ok(statements.some(sql => /INSERT INTO ads/.test(sql) && /ends_at/.test(sql)));
+  assert.ok(statements.some(sql => /UPDATE ad_inquiries SET published_ad_id/.test(sql)));
+  assert.ok(statements.some(sql => /INSERT INTO audit_log/.test(sql)));
 });

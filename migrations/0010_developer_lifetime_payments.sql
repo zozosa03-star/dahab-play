@@ -1,3 +1,5 @@
+PRAGMA foreign_keys = ON;
+
 -- Developer lifetime plan and manual Sham Cash verification.
 -- Apply only after review; this file does not alter a live database by itself.
 CREATE TABLE IF NOT EXISTS developer_payment_settings (
@@ -24,12 +26,13 @@ CREATE TABLE IF NOT EXISTS developer_payment_requests (
   reviewed_by TEXT,
   review_note TEXT,
   UNIQUE(uid, transaction_code),
-  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE
+  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE,
+  FOREIGN KEY(reviewed_by) REFERENCES users(uid)
 );
 CREATE INDEX IF NOT EXISTS idx_developer_payment_requests_status ON developer_payment_requests(status, submitted_at);
 CREATE INDEX IF NOT EXISTS idx_developer_payment_requests_uid ON developer_payment_requests(uid, submitted_at);
 
-CREATE TABLE IF NOT EXISTS developer_subscriptions (
+CREATE TABLE IF NOT EXISTS developer_lifetime_subscriptions (
   uid TEXT PRIMARY KEY,
   plan_name TEXT NOT NULL DEFAULT 'lifetime',
   amount_usd INTEGER NOT NULL DEFAULT 15 CHECK (amount_usd = 15),
@@ -39,3 +42,6 @@ CREATE TABLE IF NOT EXISTS developer_subscriptions (
   FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE,
   FOREIGN KEY(payment_request_id) REFERENCES developer_payment_requests(id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_developer_payment_transaction_code
+  ON developer_payment_requests(transaction_code);

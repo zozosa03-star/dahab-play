@@ -58,3 +58,24 @@ Arabic RTL app marketplace built with Cloudflare Workers, D1 and optional Worker
 - Confirm current Cloudflare plan limits and the availability of every third-party advertising/payment provider in the publisher's country.
 
 \n## One-time owner account setup\n- Apply `migrations/0004_owner_bootstrap.sql` to the production D1 database after confirming `0002_auth.sql` and `0003_app_updates.sql` are applied.\n- Set a random `OWNER_BOOTSTRAP_SECRET` of at least 32 characters as a Cloudflare Worker secret. Never commit it or share it in chat.\n- Send one POST request to `/api/auth/bootstrap-owner` from the same site with header `x-owner-bootstrap-secret` and JSON fields `display_name`, `email`, and `password`. The endpoint creates the first owner only, hashes the password, and starts a secure session. It permanently refuses setup once an owner exists.\n- After successful setup, remove the `OWNER_BOOTSTRAP_SECRET` Worker secret. Public registration still cannot create owner accounts.\n
+
+## Developer lifetime payment migration (0010)
+
+Run `npm run db:developer-payments:local` before the later migrations. This creates the manual Sham Cash payment settings and review queue, plus a separate lifetime-plan table. The legacy period-based `developer_subscriptions` table is intentionally preserved and is not reinterpreted as a lifetime purchase. The owner must verify the configured Sham Cash destination before accepting payments.
+
+## New D1 migrations in the developer-approval branch
+
+For an **existing** database, take a verified backup first, then test each migration against a disposable/local database before considering a remote change:
+
+- `npm run db:developer-requests:local` — creates the developer application/review table (0011).
+- `npm run db:points:local` — creates owner-selected per-app download rewards and one-time claims (0012).
+- `npm run db:advertising:local` — adds advertiser quote, payment-review and campaign fields (0013).
+
+The matching `:apply` scripts target the remote D1 database. Do not run them until the backup is verified and the local migration has succeeded. Migration 0013 uses `ALTER TABLE`; apply it only once to a database that does not already have those columns. These commands do not deploy the Worker.
+
+The owner controls which published apps earn points, the point amount for each app, and whether earning is enabled. A user earns the configured points only after the APK download body is fully consumed; interrupted downloads remain retryable and completed rewards cannot be claimed twice.
+
+
+## Approved product requirements
+
+The owner's confirmed product decisions and implementation acceptance criteria are maintained in [docs/APPROVED_PRODUCT_REQUIREMENTS.md](docs/APPROVED_PRODUCT_REQUIREMENTS.md). This document supersedes older conflicting notes. Treat a requirement as implemented only after its UI, API, database, security, and end-to-end checks have passed.

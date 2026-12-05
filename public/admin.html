@@ -23,7 +23,7 @@
 <div id="stats" class="stats"></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <nav class="tabs" aria-label="أقسام الإدارة">
-<button class="active" data-tab="apps">التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button>
+<button class="active" data-tab="apps">التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button><button data-tab="cloud">التحكم السحابي</button>
 </nav>
 <section class="view panel" id="view-apps"><div class="topline"><h2>إدارة التطبيقات</h2><select id="app-filter" style="max-width:220px"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المنشورة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option><option value="all">كل التطبيقات</option></select></div><div id="apps-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-upload" hidden>
@@ -48,7 +48,7 @@
 </section>
 <section class="view panel" id="view-updates" hidden><div class="topline"><h2>تحديثات التطبيقات</h2><button id="refresh-updates">تحديث القائمة</button></div><div id="updates-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-ads" hidden><h2>طلبات الإعلانات</h2><div id="ads-list">جارٍ التحميل...</div></section>
-<section class="view panel" id="view-my-ads" hidden><div class="topline"><h2>إعلاناتي</h2><button id="new-owner-ad" type="button">إنشاء إعلان جديد</button></div><p class="note">الصق كود HTML للإعلان. يُعرض داخل البنر بعد تنقية العناصر والروابط المسموح بها؛ لا تضع كلمات مرور أو مفاتيح سرية داخل الكود. الحد الأقصى 60,000 حرف.</p><form id="owner-ad-form" hidden><input type="hidden" name="id"><label class="field">عنوان الإعلان<input name="title" required minlength="2" maxlength="120"></label><label class="field">كود HTML<textarea name="html_code" required minlength="20" maxlength="60000" rows="12" spellcheck="false" placeholder="الصق كود HTML هنا"></textarea></label><label class="field">رابط فيديو MP4 (HTTPS)<input name="video_url" type="url" inputmode="url" placeholder="https://example.com/ad.mp4"></label><div class="actions"><button id="insert-video-ad" type="button">إضافة الفيديو إلى الإعلان</button></div><label class="field"><input name="enabled" type="checkbox" checked> نشر الإعلان فور الحفظ</label><div class="actions"><button class="primary" type="submit">حفظ الإعلان</button><button id="preview-owner-ad" type="button">معاينة</button><button id="cancel-owner-ad" type="button">إلغاء</button></div></form><div id="owner-ad-preview" class="panel" hidden></div><div id="my-ads-list">جارٍ التحميل...</div></section>
+<section class="view panel" id="view-my-ads" hidden><div class="topline"><h2>إعلاناتي</h2><button id="new-owner-ad" type="button">إنشاء إعلان جديد</button></div><p class="note">إعلانات المالك الذاتية مجانية. اختر نوع المحتوى والموضع والمدة، وأضف رابط الوجهة عند الضغط.</p><form id="owner-ad-form" hidden><input type="hidden" name="id"><label class="field">عنوان الإعلان<input name="title" required minlength="2" maxlength="120"></label><label class="field">نوع المحتوى<select name="content_type"><option value="html">HTML</option><option value="text">نص</option><option value="image">صورة</option><option value="gif">GIF</option><option value="video">فيديو</option></select></label><label class="field">النص أو كود HTML<textarea name="text_content" maxlength="60000" rows="6"></textarea></label><label class="field">رابط الصورة أو GIF أو الفيديو (اختياري)<input name="asset_url" type="url" placeholder="https://..."></label><label class="field">رفع صورة أو GIF أو فيديو من الجهاز<input name="creative" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"></label><small class="note">الحد الأقصى 25 ميغابايت. تُفحص صيغة الملف قبل حفظه في التخزين الخاص.</small><label class="field">رابط الوجهة عند الضغط (HTTPS)<input name="target_url" type="url" placeholder="https://..." required></label><div class="form-grid"><label class="field">موعد بدء الإعلان<input name="starts_at" type="datetime-local"></label><label class="field">موعد انتهاء الإعلان<input name="ends_at" type="datetime-local"></label></div><label class="field">موضع العرض<select name="placement"><option value="home_banner">البنر الرئيسي</option><option value="home_slider">سلايدر الصور</option><option value="video">مساحة الفيديو</option><option value="gif">مساحة GIF</option><option value="ticker">الشريط النصي</option><option value="featured">ظهور مميز</option><option value="bottom_banner">بنر سفلي ثابت</option></select></label><label class="field">مدة العرض بالأيام<input name="duration_days" type="number" min="1" max="365" value="7"></label><label class="field"><input name="enabled" type="checkbox" checked> نشر الإعلان فور الحفظ</label><div class="actions"><button class="primary" type="submit">حفظ الإعلان</button><button id="preview-owner-ad" type="button">معاينة</button><button id="cancel-owner-ad" type="button">إلغاء</button></div></form><div id="owner-ad-preview" class="panel" hidden></div><div id="my-ads-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-users" hidden><h2>حسابات المستخدمين والمطورين</h2><div id="users-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-automation" hidden>
 <div class="topline"><h2>مركز النشر التلقائي</h2><button id="refresh-automation">تحديث الحالة</button></div>
@@ -58,6 +58,45 @@
 <hr><h3>نشر تحديثات الموقع</h3><p class="note">نشر ملفات المتجر يتم عبر GitHub Actions عند دمج التغييرات في الفرع الرئيسي، ثم نشر Worker على Cloudflare. مفاتيح النشر تبقى محفوظة في إعدادات الخدمة ولا تظهر في هذه اللوحة.</p>
 </section>
 <section class="view panel" id="view-automation-runs" hidden><div class="topline"><h2>سجل عمليات السحب والنشر</h2><button id="refresh-automation-runs">تحديث السجل</button></div><div class="stats" id="automation-history-stats"><div class="stat"><span>إجمالي مرات التشغيل</span><b id="history-total-runs">—</b></div><div class="stat"><span>تطبيقات نُشرت</span><b id="history-total-imported">—</b></div><div class="stat"><span>موجودة مسبقاً</span><b id="history-total-skipped">—</b></div><div class="stat"><span>عمليات تعذّرت</span><b id="history-total-failed">—</b></div></div><div id="automation-runs-full">جارٍ تحميل السجل...</div></section>
+<section class="view panel" id="view-cloud" hidden>
+<div class="topline"><h2>التحكم السحابي الكامل</h2><button id="cloud-refresh" type="button">إعادة تحميل</button></div>
+<p class="note">هذه إعدادات مركزية محفوظة على خادم دهب بلاي. عدّلها بصيغة JSON صحيحة ثم احفظ؛ لا تضع كلمات مرور أو مفاتيح API هنا. الرئيسية مضبوطة على الإعلانات فقط، ولا تسمح هذه الإعدادات بعرض التطبيقات فيها.</p>
+<h3>محرر ألوان المتجر والإعلانات</h3>
+<p class="note">اختر الألوان الجاهزة أو أدخل كود HEX مباشرة. تظهر المعاينة قبل النشر، ويمكن حفظ عدة ثيمات واستعادتها.</p>
+<label class="field">نمط الواجهة<select id="cloud-theme-mode"><option value="light">فاتح</option><option value="dark">داكن</option></select></label>
+<div class="form-grid" id="cloud-color-controls">
+<label class="field">اللون الأساسي<input type="color" data-cloud-color="primary" value="#073D35"></label>
+<label class="field">اللون الذهبي<input type="color" data-cloud-color="accent" value="#D4AF37"></label>
+<label class="field">خلفية الواجهة<input type="color" data-cloud-color="background" value="#F5F0E6"></label>
+<label class="field">خلفية البطاقات<input type="color" data-cloud-color="surface" value="#FFFFFF"></label>
+<label class="field">لون النصوص<input type="color" data-cloud-color="text" value="#172B27"></label>
+<label class="field">لون نص الإعلان<input type="color" data-cloud-color="adText" value="#FFFFFF"></label>
+<label class="field">خلفية الإعلان النصي<input type="color" data-cloud-color="adBackground" value="#073D35"></label>
+<label class="field">لون تمييز الإعلان<input type="color" data-cloud-color="adHighlight" value="#D4AF37"></label>
+</div>
+<div class="actions"><button type="button" id="cloud-colors-apply">تطبيق الألوان على الإعدادات</button></div>
+<h3>معاينة الثيم وحفظ القوالب</h3>
+<p class="note">تظهر المعاينة فور تغيير الألوان دون نشرها للزوار. يمكنك حفظ عدة قوالب واستعادتها، ثم حفظ الإعدادات السحابية لنشر الثيم المختار.</p>
+<div class="form-grid">
+<label class="field">اسم الثيم<input id="cloud-theme-name" maxlength="40" placeholder="مثلاً: الذهبي الداكن"></label>
+<label class="field">الثيمات المحفوظة<select id="cloud-theme-list"><option value="">لا توجد ثيمات محفوظة</option></select></label>
+</div>
+<div class="actions">
+<button type="button" id="cloud-theme-save">حفظ الثيم الحالي</button>
+<button type="button" id="cloud-theme-apply">استعادة الثيم المحدد</button>
+<button type="button" class="danger" id="cloud-theme-delete">حذف الثيم المحدد</button>
+</div>
+<div id="cloud-theme-preview" style="border:2px solid #D4AF37;border-radius:14px;padding:18px;background:#FFFFFF;color:#172B27">
+<strong>معاينة دهب بلاي</strong>
+<p>هذا نموذج لبطاقة تطبيق ونص إعلان، لتشاهد تباين الألوان قبل الحفظ.</p>
+<div style="padding:12px;border-radius:10px;background:#073D35;color:#FFFFFF;border:1px solid #D4AF37">
+<b>إعلان تجريبي</b><p style="color:#D4AF37;margin:6px 0 0">كلمة مميزة داخل الإعلان</p>
+</div>
+</div>
+<label class="field">إعدادات المتجر السحابية<textarea id="cloud-config-json" rows="22" spellcheck="false" dir="ltr" style="font-family:ui-monospace,monospace;text-align:left"></textarea></label>
+<div class="actions"><button class="primary" id="cloud-save" type="button">حفظ ونشر الإعدادات السحابية</button></div>
+<p id="cloud-status" class="status" role="status" aria-live="polite"></p>
+</section>
 <section class="view panel" id="view-security" hidden>
 <div class="topline"><h2>مركز حماية الإدارة</h2><button id="refresh-security">تحديث بيانات الحماية</button></div>
 <p class="note">راقب جلسات الدخول وسجل عمليات الإدارة. يمكنك إنهاء الجلسات الأخرى مع إبقاء هذا الجهاز متصلاً.</p>
@@ -68,169 +107,5 @@
 <section class="view panel" id="view-messages" hidden><div class="topline"><h2>رسائل المستخدمين والبلاغات</h2><button id="refresh-messages">تحديث الرسائل</button></div><div id="messages-list">جارٍ التحميل...</div></section>
 </section>
 </main>
-<script>
-const $=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const loginPanel=$("#login-panel"),tools=$("#owner-tools"),statusEl=$("#status");
-async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذّر تنفيذ الطلب");return d}
-function msg(s){statusEl.textContent=s}
-async function checkSession(){
- let d;
- try { d=await api("/api/auth/session"); }
- catch(e) {
-  if(!tools.hidden) msg("تعذر التحقق من الجلسة مؤقتاً؛ لم يتم تسجيل خروجك. "+e.message);
-  else $("#login-status").textContent="تعذر الاتصال للتحقق من جلسة المالك. أعد المحاولة دون إدخال بياناتك مجدداً.";
-  return;
- }
- if(d.user?.role!=="owner"){loginPanel.hidden=false;tools.hidden=true;return}
- loginPanel.hidden=true;tools.hidden=false;
- await loadOverview();await loadApps();await loadTrustedCatalog();await loadAutomation();
-}
-$("#login-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const b=Object.fromEntries(new FormData(form));const submit=form.querySelector('button[type="submit"]');submit.disabled=true;$("#login-status").textContent="جارٍ التحقق...";try{const d=await api("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(d.user?.role!=="owner")throw Error("هذا الحساب ليس حساب مالك.");form.reset();$("#login-status").textContent="تم تسجيل الدخول؛ جارٍ فتح لوحة الإدارة...";await checkSession()}catch(err){$("#login-status").textContent=err.message}finally{submit.disabled=false}});
-$("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{location.reload()}});
-async function loadOverview(){try{const d=await api("/api/owner/overview");const s=d.stats||{};const cards=[["كل التطبيقات",s.apps],["بانتظار المراجعة",s.pending_apps],["التحديثات المعلقة",s.pending_updates],["طلبات الإعلان",s.pending_ads],["الحسابات",s.users],["إجمالي الزيارات",s.total_visits],["زوار اليوم",s.today_visitors],["زوار آخر 7 أيام",s.week_visitors],["الزوار الفريدون",s.unique_visitors],["المتواجدون الآن",s.active_now]];$("#stats").innerHTML=cards.map(x=>'<div class="stat"><span>'+esc(x[0])+'</span><b>'+Number(x[1]||0).toLocaleString("ar")+'</b></div>').join("");if(s.tracking_ready===false)msg("إحصائيات الزوار غير متاحة حالياً؛ بقية لوحة الإدارة تعمل بشكل مستقل.");if(Array.isArray(d.warnings)&&d.warnings.length)msg("تنبيه قاعدة البيانات: "+d.warnings.join("، "))}catch(e){msg(e.message)}}
-async function loadApps(){const box=$("#apps-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/apps?status="+encodeURIComponent($("#app-filter").value));const a=d.apps||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.name)+'</strong><p>'+esc(x.description)+'</p><div class="meta">القسم: '+esc(x.category)+' · الإصدار: '+esc(x.version)+' · الحزمة: '+esc(x.package_name)+'<br>معرّف المطوّر: '+esc(x.developer_uid)+' · التنزيلات: '+Number(x.downloads||0)+'<br>الحالة: '+esc(x.status)+' · '+esc(x.created_at)+'</div><div class="actions">'+(x.status==="pending_review"?'<button class="primary" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="approved">موافقة ونشر</button><button class="danger" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button>':'')+(x.status==="approved"?'<button class="danger" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="suspended">إيقاف النشر</button>':'')+(x.status==="suspended"?'<button class="primary" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="approved">إعادة النشر</button>':'')+'</div></article>').join(""):"لا توجد تطبيقات بهذه الحالة."}catch(e){box.textContent=e.message}}
-$("#app-filter").addEventListener("change",loadApps);
-const all=s=>Array.from(document.querySelectorAll(s));
-let trusted2113Catalog=[];
-let imported2113Count=0;
-let trustedCatalogLoadPromise=null;
-async function loadTrustedCatalog(){
- if(trustedCatalogLoadPromise)return trustedCatalogLoadPromise;
- const button=$("#load-2113-catalog"),box=$("#2113-catalog-list"),status=$("#2113-catalog-status");
- trustedCatalogLoadPromise=(async()=>{
-  button.disabled=true;status.textContent="جارٍ الاتصال بمصدر التطبيقات الموثوقة...";
-  box.textContent="جارٍ تحميل القائمة وفحص شروط الترخيص والمتتبعات...";
-  let timeoutId;
-  try{
-   const d=await Promise.race([
-    api("/api/owner/apps/2113-catalog"),
-    new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error("تأخر مصدر التطبيقات أكثر من 20 ثانية. اضغط تحميل القائمة لإعادة المحاولة.")),20000)})
-   ]);
-   trusted2113Catalog=Array.isArray(d.apps)?d.apps:[];
-   imported2113Count=Number(d.imported_count||0);
-   box.innerHTML=trusted2113Catalog.length?trusted2113Catalog.map(a=>'<label class="item" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" class="trusted-2113-check" value="'+esc(a.package_name)+'" checked><span><strong>'+esc(a.name)+'</strong><div class="meta">الإصدار '+esc(a.version)+' · '+esc(a.license)+' · '+esc(a.category)+'<br>المصدر: '+esc(a.source)+' · التوقيع المسجل: '+esc(a.signed_by)+' · '+(a.size/1048576).toFixed(1)+' MB<br><code>'+esc(a.package_name)+'</code></div></span></label>').join(""):"لا توجد تطبيقات تستوفي شروط النشر التلقائي.";
-   const remaining=Math.max(0,150-imported2113Count);
-   status.textContent="تم تحميل "+trusted2113Catalog.length+" تطبيقاً مؤهلاً. المستورد سابقاً: "+imported2113Count+" من 150، والمتبقي "+remaining+".";
-   $("#select-all-2113").disabled=!trusted2113Catalog.length||!remaining;
-   $("#bulk-import-2113").disabled=!trusted2113Catalog.length||!remaining;
-  }catch(e){
-   trusted2113Catalog=[];box.textContent=e.message;
-   status.textContent="تعذّر تحميل القائمة: "+e.message;
-   $("#select-all-2113").disabled=true;$("#bulk-import-2113").disabled=true;
-  }finally{
-   if(timeoutId)clearTimeout(timeoutId);
-   button.disabled=false;trustedCatalogLoadPromise=null;
-  }
- })();
- return trustedCatalogLoadPromise;
-}
-$("#load-2113-catalog").addEventListener("click",loadTrustedCatalog);
-$("#select-all-2113").addEventListener("click",async()=>{
- if(!all(".trusted-2113-check").length)await loadTrustedCatalog();
- all(".trusted-2113-check").forEach(x=>x.checked=true);
-});
-$("#bulk-import-2113").addEventListener("click",async()=>{
- if(!all(".trusted-2113-check").length)await loadTrustedCatalog();
- const selected=all(".trusted-2113-check").filter(x=>x.checked).map(x=>x.value);
- const remaining=Math.max(0,150-imported2113Count);
- const batch=selected.slice(0,remaining);
- if(!batch.length){$("#2113-catalog-status").textContent=remaining?"حدد تطبيقاً واحداً على الأقل للسحب.":"اكتمل هدف استيراد 150 تطبيقاً.";return}
- const button=$("#bulk-import-2113");button.disabled=true;
- let ok=0,skipped=0,failed=0;const report=[];
- try{
-  for(let i=0;i<batch.length;i++){
-   const pkg=batch[i];
-   $("#2113-catalog-status").textContent="سحب ونشر "+(i+1)+" من "+batch.length+" — "+pkg;
-   try{
-    const d=await api("/api/owner/apps/import-2113",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:pkg})});
-    ok++;report.push("✓ "+(d.app?.name||pkg));
-   }catch(e){
-    if(/موجود مسبقاً|already exists/i.test(e.message)){skipped++;report.push("موجود: "+pkg)}
-    else{failed++;report.push("تعذّر: "+pkg+" ("+e.message+")")}
-   }
-   $("#2113-catalog-status").textContent="تم "+(i+1)+"/"+batch.length+" — نجح "+ok+"، موجود مسبقاً "+skipped+"، تعذّر "+failed;
-  }
-  imported2113Count+=ok;
-  $("#2113-catalog-status").textContent="انتهت الدفعة: نجح "+ok+"، موجود مسبقاً "+skipped+"، تعذّر "+failed+". الإجمالي المستورد "+imported2113Count+" من 150. "+report.join(" | ");
-  $("#app-filter").value="approved";await loadOverview();await loadApps();
-  if(imported2113Count>=150)button.disabled=true;
- }finally{if(imported2113Count<150)button.disabled=false}
-});
-$("#owner-import-2113").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=$("#owner-import-2113-submit");const packageName=f.elements.package_name.value.trim();if(!packageName)return;b.disabled=true;msg("جارٍ سحب APK من 2113 والتحقق من SHA-256 ثم حفظه بالسحابة...");try{const d=await api("/api/owner/apps/import-2113",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:packageName})});msg(d.message||"تم الاستيراد.");f.reset();$("#app-filter").value="approved";await loadOverview();await loadApps()}catch(err){msg(err.message)}finally{b.disabled=false}});
-$("#owner-upload").addEventListener("submit",async e=>{e.preventDefault();const b=$("#owner-upload-submit");b.disabled=true;msg("جارٍ رفع ملف APK إلى التخزين السحابي...");try{const d=await api("/api/owner/apps",{method:"POST",body:new FormData(e.currentTarget)});msg(d.message||"تم الرفع.");e.currentTarget.reset();await loadOverview();await loadApps()}catch(err){msg(err.message)}finally{b.disabled=false}});
-async function loadOwnerUpdateTargets(){try{const d=await api("/api/owner/apps?status=approved");const s=$("#owner-update-app");s.replaceChildren();(d.apps||[]).forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.name+" — "+(a.version||"؟");s.append(o)});$("#owner-update-submit").disabled=!s.options.length}catch(e){msg(e.message)}}
-$("#owner-update-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=$("#owner-update-submit"),file=f.elements.apk.files[0];if(!file||file.size>100*1024*1024){msg("اختر APK لا يتجاوز 100 ميغابايت.");return}if(!f.elements.app_id.value){msg("لا يوجد تطبيق منشور لتحديثه.");return}b.disabled=true;msg("جارٍ رفع التحديث...");try{const d=await api("/api/owner/apps/"+encodeURIComponent(f.elements.app_id.value)+"/updates",{method:"POST",body:new FormData(f)});msg(d.message||"تم إرسال التحديث للمراجعة.");f.reset();await loadUpdates();await loadOverview()}catch(err){msg(err.message)}finally{b.disabled=false}});
-async function loadUpdates(){const box=$("#updates-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/updates?status=pending_review");const a=d.updates||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.app_name)+'</strong><div class="meta">الإصدار الحالي: '+esc(x.current_version)+' · الإصدار الجديد: '+esc(x.version)+'<br>معرّف المطوّر: '+esc(x.developer_uid)+' · '+esc(x.created_at)+'</div><div class="actions"><button class="primary" data-kind="update-review" data-id="'+esc(x.id)+'" data-status="approved">اعتماد التحديث</button><button class="danger" data-kind="update-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button></div></article>').join(""):"لا توجد تحديثات بانتظار المراجعة."}catch(e){box.textContent=e.message}}
-$("#refresh-updates").addEventListener("click",loadUpdates);
-async function loadAds(){const box=$("#ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads?status=pending");const a=d.inquiries||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.description)+'</p><div class="meta">النوع: '+esc(({image:"صورة",video:"فيديو",banner_file:"بنر ملف",banner_code:"بنر كود"}[x.ad_type]||"غير محدد"))+'<br>المعلن: '+esc(x.advertiser)+' · التواصل: '+esc(x.contact)+'<br>الرابط: '+esc(x.target_url||"غير محدد")+' · '+esc(x.created_at)+(x.file_name?'<br>الملف: '+esc(x.file_name)+' · '+Math.ceil(Number(x.file_size||0)/1024)+' KB':'')+'</div>'+(x.file_name?'<p><a href="/api/owner/ads/'+encodeURIComponent(x.id)+'/file" target="_blank" rel="noopener">معاينة الملف المرفوع</a></p>':'')+(x.html_code?'<details><summary>عرض كود البنر (للمراجعة)</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left">'+esc(x.html_code)+'</pre></details>':'')+'<div class="actions"><button class="primary" data-kind="ad-review" data-id="'+esc(x.id)+'" data-status="approved">قبول مبدئي</button><button class="danger" data-kind="ad-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button></div></article>').join(""):"لا توجد طلبات إعلانات جديدة."}catch(e){box.textContent=e.message}}
-async function loadUsers(){const box=$("#users-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/users");const a=d.users||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.display_name||"بدون اسم")+'</strong><div class="meta">'+esc(x.email||"لا يوجد بريد")+' · الدور: '+esc(x.role)+' · الحالة: '+esc(x.status)+'<br>UID: '+esc(x.uid)+'</div><div class="actions">'+(x.role!=="owner"?(x.status==="active"?'<button class="danger" data-kind="user-status" data-id="'+esc(x.uid)+'" data-status="suspended">إيقاف الحساب</button>':'<button class="primary" data-kind="user-status" data-id="'+esc(x.uid)+'" data-status="active">تفعيل الحساب</button>'):"حساب مالك")+'</div></article>').join(""):"لا يوجد مستخدمون."}catch(e){box.textContent=e.message}}
-async function loadSecurity(){
- const sessionsBox=$("#security-sessions"),eventsBox=$("#security-events");
- sessionsBox.textContent="جارٍ تحميل الجلسات...";eventsBox.textContent="جارٍ تحميل السجل...";
- try{
-  const d=await api("/api/owner/security");
-  const sessions=d.sessions||[],events=d.events||[];
-  sessionsBox.innerHTML=sessions.length?sessions.map(s=>'<article class="item"><strong>'+(s.is_current?'هذا الجهاز — الجلسة الحالية':'جلسة أخرى')+'</strong><div class="meta">بدأت: '+esc(s.created_at)+'<br>تنتهي: '+esc(s.expires_at)+'</div>'+(s.is_current?'':'<div class="actions"><button class="danger" data-session-revoke="'+esc(s.id)+'">إنهاء هذه الجلسة</button></div>')+'</article>').join(""):"لا توجد جلسات نشطة.";
-  eventsBox.innerHTML=events.length?events.map(x=>'<article class="item"><strong>'+esc(x.action)+'</strong><div class="meta">المنفّذ: '+esc(x.display_name||"حساب غير متاح")+' · الهدف: '+esc(x.target_type||"—")+'<br>'+esc(x.created_at)+'</div></article>').join(""):"لا توجد عمليات مسجلة بعد.";
- }catch(e){sessionsBox.textContent=e.message;eventsBox.textContent="تعذر تحميل سجل النشاط."}
-}
-$("#refresh-security").addEventListener("click",loadSecurity);
-$("#revoke-other-sessions").addEventListener("click",async()=>{
- if(!confirm("إنهاء كل جلسات الدخول الأخرى والإبقاء على هذا الجهاز؟"))return;
- const b=$("#revoke-other-sessions");b.disabled=true;
- try{const d=await api("/api/owner/security/sessions/revoke-others",{method:"POST"});msg(d.message);await loadSecurity()}
- catch(e){msg(e.message)}finally{b.disabled=false}
-});
-$("#security-sessions").addEventListener("click",async e=>{
- const b=e.target.closest("[data-session-revoke]");if(!b)return;
- if(!confirm("إنهاء جلسة الدخول المحددة؟"))return;
- b.disabled=true;
- try{const d=await api("/api/owner/security/sessions/"+encodeURIComponent(b.dataset.sessionRevoke)+"/revoke",{method:"POST"});msg(d.message);await loadSecurity()}
- catch(err){msg(err.message);b.disabled=false}
-});
-async function loadMessages(){const box=$("#messages-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/messages?status=all");const a=d.messages||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.subject)+'</strong><div class="meta">من: '+esc(x.sender_name)+' · '+esc(x.sender_email)+' · النوع: '+esc(x.kind)+'<br>الحالة: '+esc(x.status)+' · '+esc(x.created_at)+'</div><p>'+esc(x.message)+'</p>'+(x.reply_text?'<div class="note"><strong>رد الإدارة:</strong><p>'+esc(x.reply_text)+'</p></div>':'')+(x.status!=="closed"?'<form class="reply-form" data-message-id="'+esc(x.id)+'"><label class="field">الرد<textarea name="reply" required minlength="2" maxlength="3000" rows="3"></textarea></label><button class="primary" type="submit">إرسال الرد</button></form>':'')+'</article>').join(""):"لا توجد رسائل حالياً."}catch(e){box.textContent=e.message}}
-$("#refresh-messages").addEventListener("click",loadMessages);
-$("#messages-list").addEventListener("submit",async e=>{const f=e.target.closest("form.reply-form");if(!f)return;e.preventDefault();const b=f.querySelector("button");b.disabled=true;try{const d=await api("/api/owner/messages/"+encodeURIComponent(f.dataset.messageId)+"/reply",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({reply:f.elements.reply.value})});msg(d.message||"تم إرسال الرد.");await loadMessages()}catch(err){msg(err.message);b.disabled=false}});
-function renderAutomationMetrics(m,prefix){const values={runs:m?.total_runs||0,imported:m?.imported_total||0,skipped:m?.skipped_total||0,failed:m?.failed_total||0};const ids=prefix==="history"?["history-total-runs","history-total-imported","history-total-skipped","history-total-failed"]:["automation-total-runs","automation-total-imported","automation-total-skipped","automation-total-failed"];Object.values(values).forEach((v,i)=>{const el=$("#"+ids[i]);if(el)el.textContent=Number(v).toLocaleString("ar")})}
-function automationRunMarkup(items){return items.length?items.map(x=>'<article class="item"><strong>'+esc(x.status)+'</strong><div class="meta">'+esc(x.created_at)+'<br>نُشر '+Number(x.imported||0)+' · موجود مسبقاً '+Number(x.skipped||0)+' · تعذّر '+Number(x.failed||0)+'</div><p>'+esc(x.summary)+'</p></article>').join(""):"لا توجد عمليات سحب مسجلة حتى الآن."}
-async function loadAutomationRuns(){const box=$("#automation-runs-full");if(!box)return;box.textContent="جارٍ تحميل السجل...";try{const d=await api("/api/owner/automation?history=1");renderAutomationMetrics(d.metrics,"history");box.innerHTML=automationRunMarkup(d.runs||[])}catch(e){box.textContent="تعذر تحميل سجل العمليات: "+e.message}}
-async function loadAutomation(){
- const state=$("#automation-state"),last=$("#automation-last"),runs=$("#automation-runs"),toggle=$("#automation-toggle");
- try{
-  const d=await api("/api/owner/automation");
-  const s=d.settings||{},enabled=Number(s.enabled)===1;
-  state.textContent=enabled?"السحب التلقائي مفعّل":"السحب التلقائي متوقف";
-  toggle.textContent=enabled?"إيقاف السحب التلقائي":"تشغيل السحب التلقائي";
-  toggle.dataset.enabled=enabled?"0":"1";
-  last.textContent=(s.last_run_at?"آخر تشغيل: "+s.last_run_at+" · الحالة: "+(s.last_status||"—")+" · "+(s.last_summary||""):"لم تُنفّذ أي عملية تلقائية بعد.");
-  renderAutomationMetrics(d.metrics,"automation");
-  runs.innerHTML=automationRunMarkup(d.runs||[]);
- }catch(e){state.textContent=e.message;runs.textContent="تعذر تحميل السجل."}
-}
-$("#refresh-automation").addEventListener("click",loadAutomation);
-$("#refresh-automation-runs").addEventListener("click",loadAutomationRuns);
-$("#open-automation-runs").addEventListener("click",()=>document.querySelector('.tabs [data-tab="automation-runs"]')?.click());
-$("#automation-toggle").addEventListener("click",async e=>{
- const b=e.currentTarget;b.disabled=true;
- try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"toggle",enabled:b.dataset.enabled==="1"})});msg(d.message);await loadAutomation()}
- catch(err){msg(err.message)}finally{b.disabled=false}
-});
-$("#automation-run").addEventListener("click",async e=>{
- const b=e.currentTarget;b.disabled=true;msg("جارٍ تنفيذ دفعة الاستيراد والتحقق...");
- try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"run"})});msg(d.summary||d.message||"انتهت العملية.");await loadAutomation();await loadOverview();await loadApps()}
- catch(err){msg(err.message);await loadAutomation()}finally{b.disabled=false}
-});
-document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
-tools.addEventListener("click",async e=>{const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");try{const path=b.dataset.kind==="app-review"?"/api/owner/apps/"+b.dataset.id+"/review":b.dataset.kind==="app-status"?"/api/owner/apps/"+b.dataset.id+"/status":b.dataset.kind==="update-review"?"/api/owner/updates/"+b.dataset.id+"/review":b.dataset.kind==="ad-review"?"/api/owner/ads/"+b.dataset.id+"/review":"/api/owner/users/"+b.dataset.id+"/status";const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});msg(d.message||"تم.");await loadOverview();await loadApps();if(b.dataset.kind==="update-review")await loadUpdates();if(b.dataset.kind==="ad-review")await loadAds();if(b.dataset.kind==="user-status")await loadUsers()}catch(err){msg(err.message);b.disabled=false}});
-
-async function loadMyAds(){const box=$("#my-ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads/manage");const a=d.ads||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><div class="meta">'+(x.enabled?'منشور':'مسودة')+' · '+esc(x.created_at)+'</div><div class="actions"><button data-my-ad-edit="'+esc(x.id)+'">تعديل</button><button data-my-ad-toggle="'+esc(x.id)+'" data-enabled="'+(x.enabled?0:1)+'">'+(x.enabled?'إيقاف':'نشر')+'</button><button class="danger" data-my-ad-delete="'+esc(x.id)+'">حذف</button></div></article>').join(""):"لا توجد إعلانات بعد. أنشئ أول إعلان من الزر أعلاه."}catch(e){box.textContent=e.message}}
-$("#new-owner-ad").addEventListener("click",()=>{const f=$("#owner-ad-form");f.reset();f.elements.id.value="";f.hidden=false;$("#owner-ad-preview").hidden=true});
-$("#cancel-owner-ad").addEventListener("click",()=>{$("#owner-ad-form").hidden=true;$("#owner-ad-preview").hidden=true});
-$("#preview-owner-ad").addEventListener("click",()=>{const code=$("#owner-ad-form").elements.html_code.value;const box=$("#owner-ad-preview");box.replaceChildren();const frame=document.createElement("iframe");frame.setAttribute("sandbox","allow-scripts allow-forms allow-popups");frame.setAttribute("referrerpolicy","no-referrer");frame.style.cssText="width:100%;min-height:300px;border:0;border-radius:12px;background:#fff";frame.srcdoc=code;box.append(frame);box.hidden=false});
-$("#insert-video-ad").addEventListener("click",()=>{const f=$("#owner-ad-form"),raw=String(f.elements.video_url.value||"").trim();let url;try{url=new URL(raw)}catch{msg("أدخل رابط فيديو صحيحاً.");return}if(url.protocol!=="https:"){msg("يجب أن يبدأ رابط الفيديو بـ HTTPS.");return}const safe=url.href.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");const tag='<video controls playsinline muted loop preload="metadata"><source src="'+safe+'" type="video/mp4"></video>';f.elements.html_code.value=(f.elements.html_code.value.trim()+"\n"+tag).trim();msg("أُضيف الفيديو إلى كود الإعلان. عاين الإعلان ثم احفظه.");});
-$("#owner-ad-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');b.disabled=true;try{const d=await api("/api/owner/ads/manage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:f.elements.id.value||undefined,title:f.elements.title.value,html_code:f.elements.html_code.value,enabled:f.elements.enabled.checked})});msg(d.message);f.reset();f.hidden=true;$("#owner-ad-preview").hidden=true;await loadMyAds();await loadOverview()}catch(err){msg(err.message)}finally{b.disabled=false}});
-$("#my-ads-list").addEventListener("click",async e=>{const edit=e.target.closest("[data-my-ad-edit]"),del=e.target.closest("[data-my-ad-delete]"),toggle=e.target.closest("[data-my-ad-toggle]");try{if(edit){const d=await api("/api/owner/ads/manage");const a=(d.ads||[]).find(x=>x.id===edit.dataset.myAdEdit);if(!a)return;const f=$("#owner-ad-form");f.hidden=false;f.elements.id.value=a.id;f.elements.title.value=a.title;f.elements.html_code.value=a.html_code;f.elements.enabled.checked=!!a.enabled;return}if(del){if(!confirm("حذف الإعلان نهائياً؟"))return;await api("/api/owner/ads/manage/"+del.dataset.myAdDelete,{method:"DELETE"})}if(toggle){const d=await api("/api/owner/ads/manage");const a=(d.ads||[]).find(x=>x.id===toggle.dataset.myAdToggle);if(!a)return;await api("/api/owner/ads/manage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:a.id,title:a.title,html_code:a.html_code,enabled:toggle.dataset.enabled==="1"})})}await loadMyAds();await loadOverview()}catch(err){msg(err.message)}});
-
-checkSession();
-</script>
+<script src="/admin.js?v=20261205-owner-login-2" defer></script>
 </body></html>

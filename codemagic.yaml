@@ -1,0 +1,55 @@
+workflows:
+  dahab-play-android-debug:
+    name: Dahab Play - Android Debug APK
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper
+    scripts:
+      - name: Check build environment
+        script: |
+          set -e
+          echo "Build branch: ${CM_BRANCH:-unknown}"
+          java -version
+          test -n "$ANDROID_SDK_ROOT"
+          echo "Android SDK: $ANDROID_SDK_ROOT"
+      - name: Install Android SDK 37.2
+        script: |
+          set -e
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          else
+            SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | head -n 1)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "Android sdkmanager was not found"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;37.0.0"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/android/local.properties"
+      - name: Install Gradle 9.6.0
+        script: |
+          set -e
+          GRADLE_HOME="$HOME/.gradle/codemagic/gradle-9.6.0"
+          if [ ! -x "$GRADLE_HOME/bin/gradle" ]; then
+            mkdir -p "$HOME/.gradle/codemagic"
+            curl -fL --retry 3 "https://services.gradle.org/distributions/gradle-9.6.0-bin.zip" -o /tmp/gradle-9.6.0-bin.zip
+            unzip -q -o /tmp/gradle-9.6.0-bin.zip -d "$HOME/.gradle/codemagic"
+          fi
+          "$GRADLE_HOME/bin/gradle" --version
+      - name: Run Android unit tests and build debug APK
+        script: |
+          set -e
+          "$HOME/.gradle/codemagic/gradle-9.6.0/bin/gradle" \
+            -p "$CM_BUILD_DIR/android" \
+            --no-daemon \
+            --stacktrace \
+            :app:testDebugUnitTest \
+            :app:assembleDebug
+    artifacts:
+      - android/app/build/outputs/apk/debug/app-debug.apk
