@@ -26,6 +26,22 @@ test("health endpoint reports the API is alive", async () => {
   assert.equal(body.ok, true);
 });
 
+test("public ad feed orders ads using the owner's saved manual order", async () => {
+  let query = "";
+  const DB = {
+    prepare(sql) {
+      query = sql;
+      return {
+        bind() { return { all: async () => ({ results: [] }) }; },
+        all: async () => ({ results: [] })
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/ads"), { DB });
+  assert.equal(response.status, 200);
+  assert.match(query, /ORDER BY sort_order ASC, created_at DESC LIMIT 30/);
+});
+
 test("account settings require an authenticated account", async () => {
   const DB = { prepare() { return { bind() { return { first: async () => null }; } }; } };
   const response = await worker.fetch(request("/api/account/settings"), { DB });
