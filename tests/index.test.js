@@ -13,6 +13,32 @@ test("Facebook Lite is listed with Meta as developer and an official destination
   assert.match(source, /source_url:"https:\/\/www\.facebook\.com\/lite\//);
 });
 
+test("official app directory includes the additional verified publisher destinations", async () => {
+  const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  for (const name of ["Brave Browser", "Proton Mail", "Proton VPN", "Bitwarden", "Microsoft 365", "Adobe Acrobat Reader", "Google Meet", "Amazon Shopping", "Shazam", "Notion"]) {
+    assert.ok(source.includes('name:"' + name + '"'), "missing catalog entry: " + name);
+  }
+  for (const url of ["https://brave.com/download/", "https://proton.me/mail", "https://protonvpn.com/download", "https://bitwarden.com/download/", "https://www.microsoft.com/microsoft-365/mobile", "https://www.adobe.com/acrobat/mobile/acrobat-reader.html", "https://meet.google.com/", "https://www.amazon.com/gp/aw", "https://www.shazam.com/apps", "https://www.notion.com/product"]) {
+    assert.ok(source.includes(url), "missing official destination: " + url);
+  }
+});
+
+test("app detail dialog and prayer controls are present in the web app", async () => {
+  const [html, prayerScript] = await Promise.all([
+    readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/prayer.js", import.meta.url), "utf8")
+  ]);
+  for (const id of ["app-detail-dialog", "app-detail-title", "app-detail-developer", "app-detail-download", "app-review-form"]) {
+    assert.ok(html.includes('id="' + id + '"'), "missing app detail element: " + id);
+  }
+  for (const id of ["prayer-times", "prayer-city", "prayer-country", "prayer-use-location", "prayer-notifications", "prayer-adhan-enabled", "prayer-adhan-preview"]) {
+    assert.ok(html.includes('id="' + id + '"'), "missing prayer control: " + id);
+  }
+  assert.match(prayerScript, /api\.aladhan\.com\/v1\/timings/);
+  assert.match(prayerScript, /schedulePrayerAlarms/);
+  assert.match(prayerScript, /Notification\.requestPermission/);
+});
+
 test("Meta apps never expose external or hosted APK downloads without verified Meta-hosted direct APK", async () => {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   assert.match(source, /const isMetaApp = \/\^\(\?:meta\|whatsapp llc\)\$/i/);
