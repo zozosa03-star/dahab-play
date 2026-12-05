@@ -849,3 +849,11 @@ test("advertising migration adds every owner-managed ad creative column", async 
   assert.match(workerSource, /INSERT INTO ads \([^)]*html_code/);
   assert.match(workerSource, /SELECT id,title,description,html_code/);
 });
+
+
+test("ticker ads preserve each ad destination link", async () => {
+  const appSource = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.match(appSource, /tickerAds\.forEach/);
+  assert.match(appSource, /safeAdUrl\(ad\.target_url\)/);
+  assert.match(appSource, /noopener noreferrer sponsored/);
+});
