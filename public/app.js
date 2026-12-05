@@ -1386,57 +1386,8 @@ advertiseForm?.addEventListener("submit", async event => {
   const root=document.querySelector("#main-ad-content");
   if(!root)return;
   let rotationTimer=null;
-  const allowedTags=new Set(["DIV","SPAN","P","STRONG","SMALL","VIDEO","SOURCE","IMG","A","BR","H1","H2","H3","BUTTON","UL","OL","LI","STYLE"]);
-  const safeCssProperties=new Set(["color","background","background-color","border","border-color","border-radius","padding","padding-top","padding-right","padding-bottom","padding-left","margin","margin-top","margin-bottom","width","max-width","min-width","height","max-height","min-height","display","flex","flex-direction","align-items","justify-content","gap","font-size","font-weight","text-align","text-decoration","line-height","object-fit","aspect-ratio","animation","animation-name","animation-duration","animation-delay","animation-iteration-count","animation-direction","animation-timing-function","transform","opacity","box-shadow","overflow","white-space","letter-spacing"]);
-  function safeDeclarations(value){
-    return String(value||"").split(";").map(part=>{const i=part.indexOf(":");if(i<1)return "";const prop=part.slice(0,i).trim().toLowerCase();const val=part.slice(i+1).trim();if(!safeCssProperties.has(prop)||!val||/url\s*\(|expression|javascript:|@import|behavior|binding/i.test(val)||/[{}<>]/.test(val))return "";return prop+":"+val;}).filter(Boolean).join(";");
-  }
-  function safeStyleSheet(value){
-    let css=String(value||"");
-    if(/url\s*\(|expression|javascript:|@import|behavior|binding/i.test(css))return "";
-    const keyframes=[];
-    css=css.replace(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/gi,(all,name,body)=>{
-      const frames=body.replace(/([^{}]+)\{([^{}]*)\}/g,(rule,declarations)=>{const clean=safeDeclarations(declarations);return clean?rule.trim()+"{"+clean+"}":"";});
-      if(frames)keyframes.push("@keyframes "+name+"{"+frames+"}");
-      return "";
-    });
-    const rules=[];
-    css.replace(/([^{}]+)\{([^{}]*)\}/g,(all,selector,declarations)=>{
-      const sel=selector.trim();
-      if(!/^(?:\.[\w-]+|(?:div|span|p|img|video|a|strong|small|button|li))(?:\s*(?:>|\s)\s*(?:\.[\w-]+|(?:div|span|p|img|video|a|strong|small|button|li)))*(?::hover|:active)?$/i.test(sel))return all;
-      const clean=safeDeclarations(declarations);
-      if(clean)rules.push("#main-ad-content "+sel+"{"+clean+"}");
-      return all;
-    });
-    return keyframes.concat(rules).join("\n");
-  }
   function safeUrl(value){
     try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin||(u.protocol==="http:"&&u.hostname==="app.syriatel.sy"))?u.href:"";}catch{return "";}
-  }
-  function cleanNode(node){
-    if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent||"");
-    if(node.nodeType!==Node.ELEMENT_NODE||!allowedTags.has(node.tagName))return document.createDocumentFragment();
-    if(node.tagName==="STYLE"){const safe=safeStyleSheet(node.textContent||"");if(!safe)return document.createDocumentFragment();const style=document.createElement("style");style.textContent=safe;return style;}
-    const el=document.createElement(node.tagName.toLowerCase());
-    const inlineStyle=safeDeclarations(node.getAttribute("style")||"");if(inlineStyle)el.setAttribute("style",inlineStyle);
-    const classes=(node.getAttribute("class")||"").split(/\s+/).filter(name=>/^[\w-]{1,60}$/.test(name)).join(" ");if(classes)el.className=classes;
-    if(node.tagName==="VIDEO"){
-      el.controls=true;el.autoplay=true;el.muted=true;el.loop=true;el.playsInline=true;el.preload="metadata";el.setAttribute("aria-label","إعلان فيديو");el.className="cloud-ad-video";
-    }
-    if(node.tagName==="IMG"){
-      const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();
-      el.src=src;el.alt=(node.getAttribute("alt")||"إعلان").slice(0,120);el.loading="eager";
-    }
-    if(node.tagName==="SOURCE"){
-      const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();
-      el.src=src;const type=node.getAttribute("type")||"";if(/^video\/(mp4|webm|ogg)$/i.test(type))el.type=type;
-    }
-    if(node.tagName==="A"){
-      const href=safeUrl(node.getAttribute("href")||"");if(!href)return document.createDocumentFragment();
-      el.href=href;el.target="_self";el.rel="noopener noreferrer sponsored";
-    }
-    for(const child of node.childNodes)el.append(cleanNode(child));
-    return el;
   }
   async function load(){
     try{
@@ -1448,18 +1399,14 @@ advertiseForm?.addEventListener("submit", async event => {
       const render=ad=>{
         const type=String(ad.content_type||"html");
         if(type==="html"&&typeof ad.html_code==="string"&&ad.html_code.trim()){
-          const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
-          const fragment=document.createDocumentFragment();
-          for(const styleNode of parsed.querySelectorAll("style")){
-            const safe=safeStyleSheet(styleNode.textContent||"");
-            if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
-          }
-          for(const child of parsed.body.childNodes){
-            if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
-            fragment.append(cleanNode(child));
-          }
-          if(!fragment.childNodes.length)return;
-          root.replaceChildren(fragment);
+          const frame=document.createElement("iframe");
+          frame.title=String(ad.title||"إعلان دهب بلاي").slice(0,120);
+          frame.setAttribute("sandbox","");
+          frame.setAttribute("referrerpolicy","no-referrer");
+          frame.setAttribute("loading","lazy");
+          frame.style.cssText="display:block;width:100%;min-height:180px;max-height:320px;border:0;border-radius:12px;background:#fff";
+          frame.srcdoc=ad.html_code;
+          root.replaceChildren(frame);
         }else{
           const fragment=document.createDocumentFragment();
           const target=safeUrl(ad.target_url||"");
