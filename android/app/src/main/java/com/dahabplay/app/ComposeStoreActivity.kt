@@ -1243,7 +1243,7 @@ private fun StoreRoot(
                         cloudSections.forEachIndexed { index, section ->
                             NavigationBarItem(
                                 selected = selected == section,
-                                onClick = { selected = section },
+                                onClick = { selected = section; openedApp = null },
                                 icon = { Icon(icons.getOrElse(index) { Icons.Default.Apps }, contentDescription = section, modifier = Modifier.size(19.dp)) },
                                 label = { Text(section, fontSize = 9.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
@@ -1278,7 +1278,7 @@ private fun StoreRoot(
                         }
                     }
                 }
-                if (openedApp != null) {
+                if (openedApp != null && selected != "رئيسية") {
                     val app = openedApp!!
                     item {
                         TextButton(onClick = { openedApp = null }) { Text("رجوع إلى التطبيقات") }
