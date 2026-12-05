@@ -856,14 +856,16 @@ test("advertising migration adds every owner-managed ad creative column", async 
 test("session cookie parsing safely rejects malformed encoding and origin checks include scheme and port", async () => {
   const workerSource = await readFile(new URL("../index.js", import.meta.url), "utf8");
   const cookieStart = workerSource.indexOf("function cookieValue");
-  const cookieEnd = workerSource.indexOf("\\nfunction sessionCookie", cookieStart);
+  const cookieEnd = workerSource.indexOf("\nfunction sessionCookie", cookieStart);
   const originStart = workerSource.indexOf("function sameOrigin");
-  const originEnd = workerSource.indexOf("\\nasync function currentUser", originStart);
+  const originEnd = workerSource.indexOf("\nasync function currentUser", originStart);
   assert.ok(cookieStart >= 0 && cookieEnd > cookieStart);
   assert.ok(originStart >= 0 && originEnd > originStart);
-  assert.match(workerSource.slice(cookieStart, cookieEnd), /try \\{ return decodeURIComponent/);
-  assert.match(workerSource.slice(cookieStart, cookieEnd), /catch \\{ return ""/);
-  assert.match(workerSource.slice(originStart, originEnd), /new URL\\(origin\\)\\.origin === new URL\\(request\\.url\\)\\.origin/);
+  const cookieFunction = workerSource.slice(cookieStart, cookieEnd);
+  const originFunction = workerSource.slice(originStart, originEnd);
+  assert.ok(cookieFunction.includes("try { return decodeURIComponent"));
+  assert.ok(cookieFunction.includes('catch { return ""'));
+  assert.ok(originFunction.includes("new URL(origin).origin === new URL(request.url).origin"));
 });
 
 
