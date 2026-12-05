@@ -196,7 +196,7 @@ class ComposeStoreActivity : ComponentActivity() {
                         if (label.isNotBlank() && label !in this && label != "رئيسية") add(label)
                     }
                 }
-                cloudStoreSections = (listOf("رئيسية") + configured).take(7)
+                cloudStoreSections = (listOf("رئيسية") + configured).take(12)
             }
         } catch (_: Exception) {
             // Keep the last known appearance when the network is unavailable.
@@ -748,7 +748,7 @@ private data class StoreApp(
     val iconUrl: String
 )
 
-private val storeSections = listOf("رئيسية", "ألعاب", "تواصل", "تعليم", "تطبيقات", "كتب", "مدونات")
+private val storeSections = listOf("رئيسية", "تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
