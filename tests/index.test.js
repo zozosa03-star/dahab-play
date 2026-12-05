@@ -930,3 +930,14 @@ test("developer upload authorization accepts active native cookie sessions", asy
   assert.match(authFunction, /Authorization|authorization|Bearer/);
   assert.match(workerSource, /u\.status='active'/);
 });
+
+
+test("native downloads forward the signed-in session for download rewards", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  const downloadStart = composeSource.indexOf("private fun enqueueVerifiedDownload");
+  const downloadEnd = composeSource.indexOf("\n    private suspend fun fetchAds", downloadStart);
+  assert.ok(downloadStart >= 0 && downloadEnd > downloadStart);
+  const downloadFunction = composeSource.slice(downloadStart, downloadEnd);
+  assert.match(downloadFunction, /sessionCookie\.isNotBlank\(\)/);
+  assert.match(downloadFunction, /request\.addRequestHeader\("Cookie", sessionCookie\)/);
+});
