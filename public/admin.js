@@ -278,8 +278,8 @@ function cloudRenderThemes(config){
  list.innerHTML=themes.length?themes.map((t,i)=>'<option value="'+i+'">'+esc(t.name||("ثيم "+(i+1)))+'</option>').join(""):'<option value="">لا توجد ثيمات محفوظة</option>';
 }
 function cloudSetColorInputs(theme){
- const a=theme.appearance||{},ad=theme.advertising||{},values={primary:a.primaryColor,accent:a.accentColor,background:a.backgroundColor,surface:a.surfaceColor,text:a.textColor,adText:ad.textColor,adBackground:ad.backgroundColor,adHighlight:ad.highlightColor};
- Object.entries(values).forEach(([key,value])=>{const el=document.querySelector('[data-cloud-color="'+key+'"]');if(el&&/^#[0-9a-f]{6}$/i.test(value||"")){el.value=value;const hex=document.querySelector('[data-cloud-hex="'+key+'"]');if(hex)hex.value=value.toUpperCase()}});
+ const a=theme.appearance||{},ad=theme.advertising||{},values={primary:a.primaryColor||"#073D35",accent:a.accentColor||"#D4AF37",background:a.backgroundColor||"#10100F",surface:a.surfaceColor||"#1B1A17",text:a.textColor||"#F8F5ED",adText:ad.textColor||"#FFFFFF",adBackground:ad.backgroundColor||"#073D35",adHighlight:ad.highlightColor||"#D4AF37"};
+ Object.entries(values).forEach(([key,value])=>{const el=document.querySelector('[data-cloud-color="'+key+'"]');if(el){el.value=value;const hex=document.querySelector('[data-cloud-hex="'+key+'"]');if(hex)hex.value=value.toUpperCase()}});
  const mode=$("#cloud-theme-mode");if(mode)mode.value=a.theme==="dark"?"dark":"light";
  cloudPaintPreview(theme);
 }
