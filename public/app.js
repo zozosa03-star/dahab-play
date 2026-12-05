@@ -1373,7 +1373,7 @@ advertiseForm?.addEventListener("submit", async event => {
     const inlineStyle=safeDeclarations(node.getAttribute("style")||"");if(inlineStyle)el.setAttribute("style",inlineStyle);
     const classes=(node.getAttribute("class")||"").split(/\s+/).filter(name=>/^[\w-]{1,60}$/.test(name)).join(" ");if(classes)el.className=classes;
     if(node.tagName==="VIDEO"){
-      el.controls=true;el.autoplay=true;el.muted=true;el.loop=true;el.playsInline=true;el.preload="metadata";el.setAttribute("aria-label","إعلان فيديو");el.className="cloud-ad-video";
+      el.controls=true;el.autoplay=true;el.muted=true;el.loop=false;el.playsInline=true;el.preload="metadata";el.setAttribute("aria-label","إعلان فيديو");el.className="cloud-ad-video";
     }
     if(node.tagName==="IMG"){
       const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();
@@ -1391,6 +1391,24 @@ advertiseForm?.addEventListener("submit", async event => {
     return el;
   }
   let activeAds=[],activeAdIndex=0,rotationTimer=null;
+  function advanceAd(){
+    if(activeAds.length<2)return;
+    activeAdIndex=(activeAdIndex+1)%activeAds.length;
+    renderAd(activeAds[activeAdIndex]);
+    scheduleAdRotation();
+  }
+  function scheduleAdRotation(){
+    if(rotationTimer){clearTimeout(rotationTimer);rotationTimer=null;}
+    if(activeAds.length<2)return;
+    const video=root.querySelector("video");
+    if(video){
+      video.loop=false;
+      video.addEventListener("ended",advanceAd,{once:true});
+      video.addEventListener("error",advanceAd,{once:true});
+      return;
+    }
+    rotationTimer=setTimeout(advanceAd,7000);
+  }
   function renderAd(ad){
     try{
       if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
@@ -1428,9 +1446,10 @@ advertiseForm?.addEventListener("submit", async event => {
       const data=await response.json();
       activeAds=Array.isArray(data.ads)?data.ads.filter(ad=>ad&&typeof ad.html_code==="string"&&ad.html_code.trim()):[];
       if(!activeAds.length)return;
-      activeAdIndex=0;renderAd(activeAds[activeAdIndex]);
-      if(rotationTimer)clearInterval(rotationTimer);
-      if(activeAds.length>1)rotationTimer=setInterval(()=>{activeAdIndex=(activeAdIndex+1)%activeAds.length;renderAd(activeAds[activeAdIndex]);},7000);
+      activeAdIndex=0;
+      if(rotationTimer){clearTimeout(rotationTimer);rotationTimer=null;}
+      renderAd(activeAds[activeAdIndex]);
+      scheduleAdRotation();
     }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
   }
   load();
