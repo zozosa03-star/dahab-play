@@ -33,6 +33,33 @@ test("public cloud config returns safe defaults and a short public cache policy"
   assert.deepEqual(body.config.navigation.categories, ["تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة"]);
 });
 
+test("owner cloud config defaults match the public storefront theme and ad palette", async () => {
+  const DB = {
+    prepare(sql) {
+      assert.match(sql, /SELECT config_json,updated_at FROM owner_cloud_config/);
+      return { first: async () => null };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/cloud-config", {
+    headers: { authorization: "Bearer owner-token" }
+  }), ownerEnv(DB));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.config.appearance, {
+    accentColor: "#D4AF37",
+    primaryColor: "#073D35",
+    backgroundColor: "#10100F",
+    surfaceColor: "#1B1A17",
+    textColor: "#F8F5ED",
+    theme: "dark"
+  });
+  assert.deepEqual(body.config.advertising, {
+    textColor: "#FFFFFF",
+    backgroundColor: "#073D35",
+    highlightColor: "#D4AF37"
+  });
+});
+
 test("owner cloud config cannot be read without an owner session", async () => {
   const response = await worker.fetch(request("/api/owner/cloud-config"), {});
   assert.equal(response.status, 401);
