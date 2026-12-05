@@ -1648,11 +1648,34 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
     }
     return card;
   }
-  function renderSingle(host, ad, className) {
-    if (!host || !ad) return;
-    host.replaceChildren(makeAdContent(ad, true));
+  function renderRotating(host, ads, className, intervalMs = 5000) {
+    if (!host || !ads.length) return;
+    host.replaceChildren();
     host.classList.add(className);
+    host.setAttribute("aria-live", "polite");
+    host.setAttribute("aria-roledescription", "عرض إعلانات متناوبة");
+    const slides = ads.map((ad, index) => {
+      const slide = document.createElement("div");
+      slide.className = "live-ad-slide" + (index === 0 ? " active" : "");
+      slide.append(makeAdContent(ad, true));
+      host.append(slide);
+      return slide;
+    });
     host.hidden = false;
+    if (slides.length > 1) {
+      let current = 0;
+      let timer = null;
+      const advance = () => {
+        if (document.hidden) return;
+        slides[current]?.classList.remove("active");
+        current = (current + 1) % slides.length;
+        slides[current]?.classList.add("active");
+      };
+      const start = () => { if (!timer) timer = window.setInterval(advance, intervalMs); };
+      const stop = () => { if (timer) window.clearInterval(timer); timer = null; };
+      document.addEventListener("visibilitychange", () => document.hidden ? stop() : start());
+      start();
+    }
   }
   async function load() {
     try {
@@ -1663,9 +1686,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       const byPlacement = name => ads.filter(ad => ad.placement === name);
       const tickerAds = byPlacement("ticker");
       if (hosts.ticker && tickerAds.length) {
-        const content = document.createDocumentFragment();
+        const track = document.createElement("div");
+        track.className = "live-ad-ticker-track";
         tickerAds.forEach((ad, index) => {
-          if (index) content.append(document.createTextNode("   ✦   "));
+          if (index) track.append(document.createTextNode("   ✦   "));
           const label = document.createTextNode(String(ad.text_content || ad.title || "إعلان").slice(0, 2000));
           const target = safeAdUrl(ad.target_url);
           if (target) {
@@ -1674,12 +1698,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
             link.target = "_blank";
             link.rel = "noopener noreferrer sponsored";
             link.append(label);
-            content.append(link);
-          } else {
-            content.append(label);
-          }
+            track.append(link);
+          } else track.append(label);
         });
-        hosts.ticker.replaceChildren(content);
+        hosts.ticker.replaceChildren(track);
         hosts.ticker.hidden = false;
       }
       const sliderAds = byPlacement("home_slider");
@@ -1701,16 +1723,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
           }, 3000);
         }
       }
-      renderSingle(hosts.video, byPlacement("video")[0], "live-ad-video-content");
-      renderSingle(hosts.gif, byPlacement("gif")[0], "live-ad-gif-content");
-      if (hosts.featured) {
-        const featured = byPlacement("featured");
-        if (featured.length) {
-          hosts.featured.replaceChildren(...featured.map(ad => makeAdContent(ad)));
-          hosts.featured.hidden = false;
-        }
-      }
-      renderSingle(hosts.bottom, byPlacement("bottom_banner")[0], "live-ad-bottom-content");
+      renderRotating(hosts.video, byPlacement("video"), "live-ad-video-content", 8000);
+      renderRotating(hosts.gif, byPlacement("gif"), "live-ad-gif-content", 5000);
+      renderRotating(hosts.featured, byPlacement("featured"), "live-ad-featured-content", 6000);
+      renderRotating(hosts.bottom, byPlacement("bottom_banner"), "live-ad-bottom-content", 6000);
     } catch {
       /* Ads are optional; the storefront remains usable if the feed is unavailable. */
     }
