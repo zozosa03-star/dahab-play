@@ -53,6 +53,23 @@ test("owner can save a validated manual ad order", async () => {
   assert.ok(updates.some(item => /owner_ads_reordered/.test(item.values[2])));
 });
 
+test("owner ad ordering rejects unauthenticated requests before reading the ad list", async () => {
+  let queriedAds = false;
+  const DB = {
+    prepare(sql) {
+      if (/FROM ads/i.test(sql)) queriedAds = true;
+      return { bind() { return { first: async () => null }; } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/manage/reorder", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ids: [] })
+  }), { DB });
+  assert.equal(response.status, 401);
+  assert.equal(queriedAds, false);
+});
+
 test("owner ad ordering rejects duplicate IDs", async () => {
   const id = "11111111-1111-4111-8111-111111111111";
   const response = await worker.fetch(request("/api/owner/ads/manage/reorder", {
