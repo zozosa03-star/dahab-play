@@ -12,11 +12,11 @@ test("owner login page loads its deferred external script and binds the login fo
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
     readFile(new URL("../public/admin.js", import.meta.url), "utf8")
   ]);
-  assert.match(adminHtml, /<script src="\\/admin\\.js" defer><\\/script>/);
-  assert.doesNotMatch(adminHtml, /<script>\\s*[\\s\\S]*?<\\/script>/);
-  assert.match(adminScript, /#login-form["']\\)\\.addEventListener\\(["']submit/);
-  assert.match(adminScript, /api\\(["']\\/api\\/auth\\/login/);
-  assert.match(adminScript, /#login-status["']\\)\\.textContent=["']جارٍ التحقق/);
+  assert.match(adminHtml, /<script src="\/admin\.js" defer><\/script>/);
+  assert.doesNotMatch(adminHtml, /<script>\s*[\s\S]*?<\/script>/);
+  assert.match(adminScript, /#login-form["']\)\.addEventListener\(["']submit/);
+  assert.match(adminScript, /api\(["']\/api\/auth\/login/);
+  assert.match(adminScript, /#login-status["']\)\.textContent=["']جارٍ التحقق/);
 });
 
 test("health endpoint reports the API is alive", async () => {
