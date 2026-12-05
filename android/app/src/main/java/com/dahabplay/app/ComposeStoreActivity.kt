@@ -1027,7 +1027,11 @@ private fun StoreRoot(
                             },
                             contentAlignment = Alignment.Center
                         ) {
-                            if ((fixedAd.contentType == "image" || fixedAd.contentType == "gif") && fixedAd.imageUrl.startsWith("https://")) {
+                            if (fixedAd.contentType == "html" && fixedAd.htmlCode.isNotBlank()) {
+                                AdHtmlContent(fixedAd.htmlCode)
+                            } else if (fixedAd.contentType == "video" && fixedAd.imageUrl.startsWith("https://")) {
+                                AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(fixedAd.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(60.dp), update = { video -> if (!video.isPlaying) video.start() })
+                            } else if ((fixedAd.contentType == "image" || fixedAd.contentType == "gif") && fixedAd.imageUrl.startsWith("https://")) {
                                 AsyncImage(model = fixedAd.imageUrl, contentDescription = fixedAd.title, modifier = Modifier.fillMaxWidth().height(60.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                             } else {
                                 Text(fixedAd.textContent.ifBlank { fixedAd.title }, color = Gold, fontWeight = FontWeight.Bold, maxLines = 1)
