@@ -31,8 +31,8 @@
     "db:developer-payments:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0010_developer_lifetime_payments.sql",
     "db:cloud:local": "wrangler d1 execute dahab-play --local --file=./migrations/0014_owner_cloud_config.sql",
     "db:cloud:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0014_owner_cloud_config.sql",
-    "db:ad-order:local": "wrangler d1 execute dahab-play --local --file=./migrations/0015_ad_sort_order.sql",
-    "db:ad-order:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0015_ad_sort_order.sql"
+    "db:ad-order:local": "wrangler d1 execute dahab-play --local --file=./migrations/0015_owner_ad_ordering.sql",
+    "db:ad-order:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0015_owner_ad_ordering.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
