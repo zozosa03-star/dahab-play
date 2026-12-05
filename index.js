@@ -2120,7 +2120,8 @@ export default {
         if (title.length < 2 || !["html","text","image","gif","video"].includes(contentType) || !["home_banner","home_slider","video","gif","ticker","featured","bottom_banner"].includes(placement)) return json({ error: "invalid_fields", message: "تحقق من عنوان الإعلان ونوعه ومكان عرضه." }, 400);
         if (["image","gif","video"].includes(contentType) && !assetUrl) return json({ error: "asset_required", message: "أدخل رابط الصورة أو GIF أو الفيديو." }, 400);
         if (assetUrl) { try { if (new URL(assetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_asset_url" }, 400); } }
-        if (targetUrl) { try { if (new URL(targetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_target_url" }, 400); } }
+        if (!targetUrl) return json({ error: "target_url_required", message: "أدخل رابط الوجهة لكل إعلان قبل حفظه." }, 400);
+        try { if (new URL(targetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_target_url" }, 400); }
         if (contentType === "html" && (html.length < 20 || html.length > 60000)) return json({ error: "invalid_html", message: "أدخل كود HTML صالحاً بين 20 و60000 حرف." }, 400);
         if (contentType === "text" && textContent.length < 2) return json({ error: "invalid_text" }, 400);
         if (!Number.isInteger(duration) || duration < 1 || duration > 365) return json({ error: "invalid_duration" }, 400);
