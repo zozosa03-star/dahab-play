@@ -35,6 +35,16 @@
 <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" data-mode="register">إنشاء حساب مطوّر</button><button type="button" id="login">لدي حساب — تسجيل الدخول</button></div>
 </form>
 </section>
+<section class="publish-panel" id="developer-payment-panel" hidden>
+<h2>تفعيل باقة المطوّر مدى الحياة</h2>
+<p class="hint">رسوم مرة واحدة فقط: 15 دولاراً مدى الحياة، دون رسوم لكل تطبيق أو اشتراك سنوي.</p>
+<p id="developer-payment-wallet" class="hint" aria-live="polite">جارٍ تحميل بيانات الدفع...</p>
+<form id="developer-payment-form" class="publish-form">
+<label>كود عملية تحويل شام كاش <input id="developer-transaction-code" name="transaction_code" minlength="4" maxlength="100" required placeholder="أدخل رقم العملية بعد التحويل"></label>
+<button type="submit" id="developer-payment-submit">إرسال إثبات الدفع</button>
+</form>
+<p id="developer-payment-state" class="hint" role="status" aria-live="polite"></p>
+</section>
 <section class="publish-panel" id="upload-panel" hidden>
 <h2>رفع تطبيق جديد</h2>
 <form id="upload" class="publish-form">
@@ -65,12 +75,41 @@
 <script>
 const statusEl=document.querySelector("#status");
 const uploadPanel=document.querySelector("#upload-panel");
+const paymentPanel=document.querySelector("#developer-payment-panel");
+const paymentWallet=document.querySelector("#developer-payment-wallet");
+const paymentState=document.querySelector("#developer-payment-state");
+const paymentForm=document.querySelector("#developer-payment-form");
+let lifetimeActivated=false;
 let user=null;
+async function refreshDeveloperPayment(){
+ if(user?.role!=="developer")return;
+ paymentPanel.hidden=false;
+ paymentWallet.textContent="جارٍ تحميل بيانات محفظة شام كاش...";
+ try{
+  const r=await fetch("/api/developer/payment-info",{credentials:"same-origin",headers:{accept:"application/json"}});
+  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تحميل بيانات الدفع.");
+  const p=d.payment||{};
+  paymentWallet.textContent="حوّل 15 دولاراً (دفعة واحدة مدى الحياة) إلى محفظة شام كاش: "+(p.account_identifier||"بيانات المحفظة غير متاحة")+". بعد التحويل أدخل كود العملية هنا.";
+  lifetimeActivated=!!d.subscription;
+  if(lifetimeActivated){
+   paymentState.textContent="تم تفعيل باقة المطوّر مدى الحياة لحسابك بتاريخ "+(d.subscription.activated_at||"—")+".";
+   paymentForm.hidden=true;
+  }else{
+   paymentForm.hidden=false;
+   const latest=d.latest_request;
+   paymentState.textContent=latest?("آخر طلب دفع: "+({pending:"قيد مراجعة الإدارة",approved:"تمت الموافقة",rejected:"مرفوض — يمكنك إرسال كود عملية جديد"}[latest.status]||latest.status)+(latest.review_note?" • "+latest.review_note:"")):"لم ترسل إثبات الدفع بعد.";
+   document.querySelector("#developer-payment-submit").disabled=latest?.status==="pending";
+  }
+  uploadPanel.hidden=!lifetimeActivated;
+  document.querySelector("#update-panel").hidden=!lifetimeActivated;
+  document.querySelector("#my-apps-panel").hidden=!lifetimeActivated;
+ }catch(err){paymentWallet.textContent=err.message;uploadPanel.hidden=true;document.querySelector("#update-panel").hidden=true;document.querySelector("#my-apps-panel").hidden=true;}
+}
 async function refreshSession(){
  try{
   const r=await fetch("/api/auth/session",{credentials:"same-origin"});
   const d=await r.json(); user=d.user;
-  if(user?.role==="developer"){uploadPanel.hidden=false;document.querySelector("#update-panel").hidden=false;document.querySelector("#my-apps-panel").hidden=false;statusEl.textContent="أهلاً "+user.display_name+"، حساب المطوّر جاهز للرفع.";await loadDeveloperApps();}
+  if(user?.role==="developer"){statusEl.textContent="أهلاً "+user.display_name+"، أكمل تفعيل باقة المطوّر للبدء.";await refreshDeveloperPayment();if(lifetimeActivated)await loadDeveloperApps();}
   else if(user){statusEl.textContent="أنت مسجل الدخول، لكن حسابك ليس حساب مطوّر. سجّل الخروج وأنشئ حساب مطوّر جديد.";}
  }catch{}
 }
@@ -80,7 +119,7 @@ document.querySelector("#auth").addEventListener("submit",async e=>{
  try{
   const r=await fetch("/api/auth/register",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({...b,account_type:"developer"})});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر إنشاء الحساب");
-  user=d.user;uploadPanel.hidden=user?.role!=="developer";document.querySelector("#update-panel").hidden=user?.role!=="developer";document.querySelector("#my-apps-panel").hidden=user?.role!=="developer";statusEl.textContent="تم إنشاء حساب المطوّر بنجاح.";if(user?.role==="developer")await loadDeveloperApps();
+  user=d.user;statusEl.textContent="تم إنشاء حساب المطوّر بنجاح.";if(user?.role==="developer"){await refreshDeveloperPayment();if(lifetimeActivated)await loadDeveloperApps();}
  }catch(err){statusEl.textContent=err.message;}
 });
 document.querySelector("#login").addEventListener("click",async()=>{
@@ -89,8 +128,9 @@ document.querySelector("#login").addEventListener("click",async()=>{
  try{
   const r=await fetch("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({email:b.email,password:b.password})});
   const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر تسجيل الدخول");
-  user=d.user;uploadPanel.hidden=user?.role!=="developer";document.querySelector("#update-panel").hidden=user?.role!=="developer";document.querySelector("#my-apps-panel").hidden=user?.role!=="developer";
-  statusEl.textContent=user?.role==="developer"?"تم تسجيل الدخول. يمكنك رفع تطبيقك.":"هذا الحساب ليس حساب مطوّر.";if(user?.role==="developer")await loadDeveloperApps();
+  user=d.user;
+  statusEl.textContent=user?.role==="developer"?"تم تسجيل الدخول. تحقق من حالة باقة المطوّر.":"هذا الحساب ليس حساب مطوّر.";
+  if(user?.role==="developer"){await refreshDeveloperPayment();if(lifetimeActivated)await loadDeveloperApps();}
  }catch(err){statusEl.textContent=err.message;}
 });
 document.querySelector("#upload").addEventListener("submit",async e=>{
@@ -104,6 +144,18 @@ document.querySelector("#upload").addEventListener("submit",async e=>{
   statusEl.textContent=d.message||"تم إرسال التطبيق للمراجعة.";form.reset();await loadDeveloperApps();
  }catch(err){statusEl.textContent=err.message;}
  finally{button.disabled=false;}
+});
+paymentForm.addEventListener("submit",async e=>{
+ e.preventDefault();
+ const code=document.querySelector("#developer-transaction-code").value.trim();
+ if(code.length<4){paymentState.textContent="أدخل كود عملية شام كاش صحيحاً.";return;}
+ const button=document.querySelector("#developer-payment-submit");button.disabled=true;paymentState.textContent="جارٍ إرسال إثبات الدفع...";
+ try{
+  const r=await fetch("/api/developer/payment-request",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({transaction_code:code})});
+  const d=await r.json();if(!r.ok)throw Error(d.message||"تعذر إرسال إثبات الدفع.");
+  paymentState.textContent=d.message||"تم إرسال إثبات الدفع وينتظر مراجعة الإدارة.";
+  await refreshDeveloperPayment();
+ }catch(err){paymentState.textContent=err.message;button.disabled=false;}
 });
 async function loadDeveloperApps(){
  try{
