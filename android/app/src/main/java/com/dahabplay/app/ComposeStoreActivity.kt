@@ -618,6 +618,8 @@ class ComposeStoreActivity : ComponentActivity() {
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "dahabplay-" + System.currentTimeMillis() + ".apk")
+            // Preserve the signed-in user session so completed downloads can earn configured points.
+            if (sessionCookie.isNotBlank()) request.addRequestHeader("Cookie", sessionCookie)
             manager.enqueue(request)
         } catch (_: Exception) {
             // The native store screen remains available as a fallback for download errors.
