@@ -139,12 +139,13 @@ footer a{color:#805a10}
 .update-available{padding:10px;border-radius:10px;background:#fff8e8;color:#805a10;font-weight:700;font-size:13px}
 
 
-/* Emergency release override: enforce the requested white storefront theme */
-:root{color-scheme:light!important;--bg:#fff!important;--panel:#fff!important;--muted:#687078!important}
-html,body{background:#fff!important;color:#202124!important}
-.top,.store-layout,.store-sidebar,.store-content,main,.cats,.store-sidebar .cats,.view-button,.store-sidebar .cats button{background-color:#fff!important;color:#202124!important}
-.hero{background:linear-gradient(120deg,#fffdf7,#f6f8fb)!important;color:#202124!important}
-.app,.empty,.assistant,#auth-dialog,#advertise-dialog,#app-detail-dialog{background:#fff!important;color:#202124!important}
+/* Safe default palette; cloud owner settings may override these CSS variables at runtime. */
+:root{color-scheme:light;--bg:#fff;--panel:#fff;--muted:#687078}
+html,body{background:var(--bg);color:var(--dahab-text,#202124)}
+.top,.store-layout,.store-sidebar,.store-content,main,.cats,.store-sidebar .cats,.view-button{background-color:var(--bg);color:var(--dahab-text,#202124)}
+.store-sidebar .cats button{background-color:var(--panel);color:var(--dahab-text,#202124)}
+.hero{background:linear-gradient(120deg,var(--panel),var(--bg));color:var(--dahab-text,#202124)}
+.app,.empty,.assistant,#auth-dialog,#advertise-dialog,#app-detail-dialog{background:var(--panel);color:var(--dahab-text,#202124)}
 .app p,.app .meta,.section-head span,.panel-note,footer{color:#687078!important}
 
 
