@@ -19,6 +19,29 @@ $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout"
 async function loadOverview(){try{const d=await api("/api/owner/overview");const s=d.stats||{};const cards=[["كل التطبيقات",s.apps],["بانتظار المراجعة",s.pending_apps],["التحديثات المعلقة",s.pending_updates],["طلبات الإعلان",s.pending_ads],["الحسابات",s.users],["إجمالي الزيارات",s.total_visits],["زوار اليوم",s.today_visitors],["زوار آخر 7 أيام",s.week_visitors],["الزوار الفريدون",s.unique_visitors],["المتواجدون الآن",s.active_now]];$("#stats").innerHTML=cards.map(x=>'<div class="stat"><span>'+esc(x[0])+'</span><b>'+Number(x[1]||0).toLocaleString("ar")+'</b></div>').join("");if(s.tracking_ready===false)msg("إحصائيات الزوار غير متاحة حالياً؛ بقية لوحة الإدارة تعمل بشكل مستقل.");if(Array.isArray(d.warnings)&&d.warnings.length)msg("تنبيه قاعدة البيانات: "+d.warnings.join("، "))}catch(e){msg(e.message)}}
 async function loadApps(){const box=$("#apps-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/apps?status="+encodeURIComponent($("#app-filter").value));const a=d.apps||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.name)+'</strong><p>'+esc(x.description)+'</p><div class="meta">القسم: '+esc(x.category)+' · الإصدار: '+esc(x.version)+' · الحزمة: '+esc(x.package_name)+'<br>معرّف المطوّر: '+esc(x.developer_uid)+' · التنزيلات: '+Number(x.downloads||0)+'<br>الحالة: '+esc(x.status)+' · '+esc(x.created_at)+'</div><div class="actions">'+(x.status==="pending_review"?'<button class="primary" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="approved">موافقة ونشر</button><button class="danger" data-kind="app-review" data-id="'+esc(x.id)+'" data-status="rejected">رفض</button>':'')+(x.status==="approved"?'<button class="danger" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="suspended">إيقاف النشر</button>':'')+(x.status==="suspended"?'<button class="primary" data-kind="app-status" data-id="'+esc(x.id)+'" data-status="approved">إعادة النشر</button>':'')+'</div></article>').join(""):"لا توجد تطبيقات بهذه الحالة."}catch(e){box.textContent=e.message}}
 $("#app-filter").addEventListener("change",loadApps);
+
+async function loadOwnerAppPointRewards(){
+ const box=$("#app-point-rewards-list"),status=$("#app-point-rewards-status");
+ box.textContent="جارٍ تحميل التطبيقات المنشورة...";
+ status.textContent="";
+ try{
+  const d=await api("/api/owner/app-point-rewards"),apps=Array.isArray(d.apps)?d.apps:[];
+  box.innerHTML=apps.length?apps.map(a=>'<form class="item app-point-reward-form" data-app-point-reward-form data-app-id="'+esc(a.app_id)+'"><strong>'+esc(a.name)+'</strong><div class="meta">'+esc(a.category||"")+' · الإصدار '+esc(a.version||"—")+'</div><label class="field">النقاط عند اكتمال التنزيل<input name="points" type="number" min="1" max="1000000" step="1" required value="'+(Number(a.points)>0?Number(a.points):"")+'" placeholder="أدخل عدد النقاط"></label><label class="field"><input name="enabled" type="checkbox" '+(Number(a.enabled)===1?"checked":"")+'> تفعيل مكافأة هذا التطبيق</label><button class="primary" type="submit">حفظ إعداد النقاط</button></form>').join(""):"لا توجد تطبيقات منشورة لتحديد مكافآت لها.";
+ }catch(e){box.textContent="تعذر تحميل إعدادات النقاط: "+e.message;status.textContent="تحقق من اتصال لوحة المالك وتحديث قاعدة البيانات 0012."}
+}
+$("#refresh-app-point-rewards").addEventListener("click",loadOwnerAppPointRewards);
+$("#app-point-rewards-list").addEventListener("submit",async e=>{
+ const form=e.target.closest("[data-app-point-reward-form]");if(!form)return;
+ e.preventDefault();
+ const points=Number(form.elements.points.value),button=form.querySelector('button[type="submit"]');
+ if(!Number.isSafeInteger(points)||points<1||points>1000000){msg("أدخل عدداً صحيحاً بين 1 و1,000,000 نقطة.");return}
+ button.disabled=true;
+ try{
+  const d=await api("/api/owner/app-point-rewards",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({app_id:form.dataset.appId,points,enabled:form.elements.enabled.checked})});
+  msg(d.message||"تم حفظ مكافأة التطبيق.");await loadOwnerAppPointRewards();
+ }catch(err){msg(err.message);button.disabled=false}
+});
+
 const all=s=>Array.from(document.querySelectorAll(s));
 let trusted2113Catalog=[];
 let imported2113Count=0;
@@ -166,7 +189,7 @@ $("#automation-run").addEventListener("click",async e=>{
  try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"run"})});msg(d.summary||d.message||"انتهت العملية.");await loadAutomation();await loadOverview();await loadApps()}
  catch(err){msg(err.message);await loadAutomation()}finally{b.disabled=false}
 });
-document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="cloud")await loadCloudConfig();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
+document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="cloud")await loadCloudConfig();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="app-points")await loadOwnerAppPointRewards();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
 tools.addEventListener("click",async e=>{
  const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");
  try{
