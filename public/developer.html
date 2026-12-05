@@ -44,6 +44,7 @@
 <button type="submit" id="developer-payment-submit">إرسال إثبات الدفع</button>
 </form>
 <p id="developer-payment-state" class="hint" role="status" aria-live="polite"></p>
+<button type="button" id="developer-payment-refresh">تحديث حالة الدفع</button>
 </section>
 <section class="publish-panel" id="upload-panel" hidden>
 <h2>رفع تطبيق جديد</h2>
@@ -145,6 +146,7 @@ document.querySelector("#upload").addEventListener("submit",async e=>{
  }catch(err){statusEl.textContent=err.message;}
  finally{button.disabled=false;}
 });
+document.querySelector("#developer-payment-refresh").addEventListener("click",async()=>{await refreshDeveloperPayment();if(lifetimeActivated){statusEl.textContent="تم تفعيل حساب المطوّر. يمكنك الآن رفع التطبيقات.";await loadDeveloperApps();}});
 paymentForm.addEventListener("submit",async e=>{
  e.preventDefault();
  const code=document.querySelector("#developer-transaction-code").value.trim();
