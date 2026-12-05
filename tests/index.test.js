@@ -7,6 +7,15 @@ const request = (path, options = {}) =>
   new Request("https://dahab-play.test" + path, options);
 
 
+test("Meta apps never expose external or hosted APK downloads without verified Meta-hosted direct APK", async () => {
+  const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.match(source, /const isMetaApp = \/\^\(\?:meta\|whatsapp llc\)\$/i/);
+  assert.match(source, /const hasInternalApk = !isMetaApp/);
+  assert.match(source, /const isDirectApk = !isMetaApp/);
+  assert.match(source, /if \(isMetaApp\) externalSource = ""/);
+  assert.match(source, /رابط APK مباشر مستضاف رسمياً من Meta/);
+});
+
 test("owner login page loads its deferred external script and binds the login form", async () => {
   const [adminHtml, adminScript] = await Promise.all([
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
