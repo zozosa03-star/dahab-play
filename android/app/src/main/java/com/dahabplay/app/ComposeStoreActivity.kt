@@ -25,6 +25,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -1286,7 +1287,7 @@ private fun StoreRoot(
                     val fixedAd = ads.firstOrNull { it.placement == "bottom_banner" }
                     if (fixedAd != null) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(60.dp).background(adBackgroundColorState.value).clickable {
+                            modifier = Modifier.fillMaxWidth().height(60.dp).background(adBackgroundColorState.value).border(1.dp, adHighlightColorState.value).clickable {
                                 if (fixedAd.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(fixedAd.targetUrl))) }
                             },
                             contentAlignment = Alignment.Center
