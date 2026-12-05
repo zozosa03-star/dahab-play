@@ -64,7 +64,7 @@ test("app details popup, account controls, ads management and prayer alerts have
     assert.ok(adminHtml.includes('id="view-' + tab + '"'), "missing owner view: " + tab);
   }
   assert.match(adminHtml, /#073d35/i);
-  assert.match(home, /style\\.css\\?v=20261206-emerald-core-1/);
+  assert.match(home, /style\.css\?v=20261206-emerald-core-1/);
   for (const id of ["owner-ad-form", "new-owner-ad", "preview-owner-ad", "save-ad-order", "login-form", "users-list"]) assert.ok(adminHtml.includes('id="' + id + '"'), "missing owner UI control: " + id);
   assert.match(adminScript, /data-kind="user-status"/);
   assert.match(adminScript, /data-my-ad-edit/);
