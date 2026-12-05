@@ -1334,6 +1334,14 @@ test("app point reward management rejects unauthenticated reads and writes", asy
   assert.equal(databaseTouched, false, "unauthenticated requests must be rejected before database access");
 });
 
+test("Android account points screen displays reward history labels", async () => {
+  const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(source, /"app_download_reward" to "مكافأة تنزيل تطبيق مكتمل"/);
+  assert.match(source, /"reward_offer" to "مكافأة استبدال عرض"/);
+  assert.match(source, /سجل آخر الحركات/);
+  assert.match(source, /api\/points/);
+});
+
 test("user points screen reflects owner-configured app rewards and ledger reasons", async () => {
   const [html, script] = await Promise.all([
     readFile(new URL("../public/index.html", import.meta.url), "utf8"),
