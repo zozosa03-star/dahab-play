@@ -213,7 +213,7 @@ test("fresh local database applies required additive migrations after the base s
   const adsTable = schema.match(/CREATE TABLE IF NOT EXISTS ads \(([\s\S]*?)\n\);/);
   assert.ok(adsTable);
   assert.doesNotMatch(adsTable[1], /sort_order/);
-  assert.doesNotMatch(schema, /CREATE TABLE IF NOT EXISTS app_point_rewards/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS app_point_rewards/);
   assert.match(analyticsMigration, /CREATE TABLE IF NOT EXISTS visitor_daily/);
   assert.match(pointsMigration, /CREATE TABLE IF NOT EXISTS app_point_rewards/);
   assert.match(pointsMigration, /CREATE TABLE IF NOT EXISTS app_point_claims/);
