@@ -30,6 +30,7 @@ test("public cloud config returns safe defaults and a short public cache policy"
   assert.equal(body.config.version, 1);
   assert.equal(body.config.home.mode, "ads_only");
   assert.deepEqual(body.config.navigation.sections, ["home", "apps", "games"]);
+  assert.deepEqual(body.config.navigation.categories, ["تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة"]);
 });
 
 test("owner cloud config cannot be read without an owner session", async () => {
