@@ -22,6 +22,7 @@ test("owner APK uploads enforce a server-side limit of ten per ten-minute window
   assert.match(schema, /CREATE TABLE IF NOT EXISTS owner_app_upload_windows/);
   assert.match(migration, /upload_count INTEGER NOT NULL DEFAULT 0 CHECK\(upload_count BETWEEN 0 AND 10\)/);
   assert.match(adminHtml, /10 تطبيقات خلال كل 10 دقائق/);
+  assert.match((await readFile(new URL("../public/admin.js", import.meta.url), "utf8")), /d\.upload_limit\?\.reset_at/);
 });
 
 
