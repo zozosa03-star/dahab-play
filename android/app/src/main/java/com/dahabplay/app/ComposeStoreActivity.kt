@@ -23,6 +23,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1739,8 +1741,21 @@ private fun StoreRoot(
                 }
                 if (selected == "رئيسية" && ads.any { it.placement == "ticker" }) {
                     item {
-                        val tickerText = ads.filter { it.placement == "ticker" }.joinToString("   ✦   ") { it.textContent.ifBlank { it.title } }
-                        Text(tickerText, color = Emerald, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF8E8), RoundedCornerShape(10.dp)).padding(12.dp))
+                        val tickerAds = ads.filter { it.placement == "ticker" }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF8E8), RoundedCornerShape(10.dp))
+                                .horizontalScroll(rememberScrollState()).padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            tickerAds.forEachIndexed { index, ad ->
+                                if (index > 0) Text("✦", color = Gold)
+                                val linkModifier = if (ad.targetUrl.startsWith("https://")) Modifier.clickable {
+                                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
+                                } else Modifier
+                                Text(ad.textContent.ifBlank { ad.title }, color = Emerald, fontWeight = FontWeight.Bold, modifier = linkModifier)
+                            }
+                        }
                     }
                 }
                 item {
