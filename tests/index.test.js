@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import worker from "../index.js";
 
 const request = (path, options = {}) =>
@@ -817,4 +818,19 @@ test("owner 2113 importer refuses a mismatched SHA-256 without storing the APK",
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("lifetime developer payments use a separate table from legacy subscriptions", async () => {
+  const [workerSource, schema, migration] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../schema.sql", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0010_developer_lifetime_payments.sql", import.meta.url), "utf8")
+  ]);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS developer_subscriptions/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS developer_lifetime_subscriptions/);
+  assert.match(workerSource, /developer_lifetime_subscriptions/);
+  assert.doesNotMatch(workerSource, /(?:FROM|INTO) developer_subscriptions\b/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS developer_payment_settings/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS developer_payment_requests/);
 });
