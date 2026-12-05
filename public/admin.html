@@ -61,6 +61,22 @@
 <section class="view panel" id="view-cloud" hidden>
 <div class="topline"><h2>التحكم السحابي الكامل</h2><button id="cloud-refresh" type="button">إعادة تحميل</button></div>
 <p class="note">هذه إعدادات مركزية محفوظة على خادم دهب بلاي. عدّلها بصيغة JSON صحيحة ثم احفظ؛ لا تضع كلمات مرور أو مفاتيح API هنا. الرئيسية مضبوطة على الإعلانات فقط، ولا تسمح هذه الإعدادات بعرض التطبيقات فيها.</p>
+<h3>إدارة تصنيفات المتجر</h3>
+<p class="note">حدد التصنيفات التي تريد إظهارها للزوار. يتزامن الاختيار نفسه مع الموقع وتطبيق Android، ولا يحذف التطبيقات عند إخفاء التصنيف.</p>
+<div class="form-grid" id="cloud-category-controls">
+<label class="field"><input type="checkbox" data-cloud-category="تواصل" checked> تواصل</label>
+<label class="field"><input type="checkbox" data-cloud-category="ألعاب" checked> ألعاب</label>
+<label class="field"><input type="checkbox" data-cloud-category="أدوات" checked> أدوات</label>
+<label class="field"><input type="checkbox" data-cloud-category="تعليم" checked> تعليم</label>
+<label class="field"><input type="checkbox" data-cloud-category="تعديل" checked> تعديل</label>
+<label class="field"><input type="checkbox" data-cloud-category="ترفيه" checked> ترفيه</label>
+<label class="field"><input type="checkbox" data-cloud-category="كتب" checked> كتب</label>
+<label class="field"><input type="checkbox" data-cloud-category="تسوق" checked> تسوق</label>
+<label class="field"><input type="checkbox" data-cloud-category="خدمات" checked> خدمات</label>
+<label class="field"><input type="checkbox" data-cloud-category="سفر" checked> سفر</label>
+<label class="field"><input type="checkbox" data-cloud-category="رياضة" checked> رياضة</label>
+</div>
+<div class="actions"><button type="button" id="cloud-categories-apply">تطبيق التصنيفات على الإعدادات</button></div>
 <h3>محرر ألوان المتجر والإعلانات</h3>
 <p class="note">اختر الألوان الجاهزة أو أدخل كود HEX مباشرة. تظهر المعاينة قبل النشر، ويمكن حفظ عدة ثيمات واستعادتها.</p>
 <label class="field">نمط الواجهة<select id="cloud-theme-mode"><option value="light">فاتح</option><option value="dark">داكن</option></select></label>
