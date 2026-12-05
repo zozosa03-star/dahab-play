@@ -896,7 +896,9 @@ private fun DahabTheme(content: @Composable () -> Unit) {
             onPrimary = Ivory,
             onSecondary = Ink,
             onBackground = Ink,
-            onSurface = Ink
+            onSurface = Ink,
+            primaryContainer = Emerald.copy(alpha = 0.18f),
+            secondaryContainer = Gold.copy(alpha = 0.18f)
         )
     } else {
         lightColorScheme(
@@ -907,7 +909,9 @@ private fun DahabTheme(content: @Composable () -> Unit) {
             onPrimary = Ivory,
             onSecondary = Ink,
             onBackground = Ink,
-            onSurface = Ink
+            onSurface = Ink,
+            primaryContainer = Emerald.copy(alpha = 0.18f),
+            secondaryContainer = Gold.copy(alpha = 0.18f)
         )
     }
     MaterialTheme(colorScheme = scheme, content = content)
