@@ -738,6 +738,7 @@ async function importOwnerLibraryApp(request, env, uid) {
       .bind(id,uid,app.name,app.description||("تم استيراد "+app.name+" من مكتبة المالك."),app.category,app.version,packageName,objectKey,catalog.source_url,app.icon_url,sourceLabel).run();
   } catch {
     try { await storage.delete(objectKey); } catch {}
+    try { await releaseOwnerAppUploadSlot(env.DB, uid, quota.window_started_at); } catch {}
     return json({ error: "library_import_failed", message: "تعذر حفظ التطبيق في التخزين السحابي." }, 500);
   }
   return json({ ok:true, app:{id,name:app.name,package_name:packageName,status:"approved"}, upload_limit:quota, message:"تم سحب التطبيق والتحقق من SHA-256 وحفظه في سحابة دهب بلاي." },201);
