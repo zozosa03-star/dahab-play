@@ -43,6 +43,48 @@ $("#app-point-rewards-list").addEventListener("submit",async e=>{
 });
 
 const all=s=>Array.from(document.querySelectorAll(s));
+
+let ownerLibraryCatalog=[];
+async function loadOwnerLibraryCatalog(){
+ const box=$("#library-catalog-list"),status=$("#library-source-status");box.textContent="جارٍ تحميل المكتبة...";
+ try{
+  const d=await api("/api/owner/library-catalog");ownerLibraryCatalog=d.apps||[];
+  box.replaceChildren();
+  if(!ownerLibraryCatalog.length){box.textContent="المكتبة لا تحتوي برامج قابلة للعرض.";return}
+  ownerLibraryCatalog.forEach(app=>{
+   const label=document.createElement("label");label.className="item";label.style.cssText="display:flex;gap:10px;align-items:flex-start";
+   const check=document.createElement("input");check.type="checkbox";check.className="owner-library-check";check.value=app.package_name;check.checked=!!app.eligible;check.disabled=!app.eligible;
+   const info=document.createElement("span");const title=document.createElement("strong");title.textContent=app.name;
+   const meta=document.createElement("div");meta.className="meta";meta.textContent=(app.package_name||"")+" · "+(app.version||"—")+" · "+(app.eligible?"جاهز للتحقق والسحب":"ينقصه رابط أو بصمة أو حجم صالح");
+   info.append(title,meta);label.append(check,info);box.append(label);
+  });
+  status.textContent="تم تحميل "+ownerLibraryCatalog.length+" برنامجاً. العناصر غير المكتملة مستبعدة.";
+ }catch(e){box.textContent=e.message;status.textContent="تعذر تحميل المكتبة."}
+}
+$("#owner-library-source-form").addEventListener("submit",async e=>{
+ e.preventDefault();const b=$("#save-library-source");b.disabled=true;
+ try{const d=await api("/api/owner/library-source",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({source_url:e.currentTarget.elements.source_url.value.trim()})});$("#library-source-status").textContent=d.message||"تم الحفظ.";await loadOwnerLibraryCatalog()}
+ catch(err){$("#library-source-status").textContent=err.message}
+ finally{b.disabled=false}
+});
+$("#load-library-catalog").addEventListener("click",loadOwnerLibraryCatalog);
+$("#select-all-library").addEventListener("click",()=>document.querySelectorAll(".owner-library-check:not(:disabled)").forEach(x=>x.checked=true));
+$("#import-library-selected").addEventListener("click",async()=>{
+ const selected=Array.from(document.querySelectorAll(".owner-library-check:checked")).map(x=>x.value);
+ if(!selected.length){$("#library-source-status").textContent="حدد برنامجاً واحداً على الأقل.";return}
+ const b=$("#import-library-selected");b.disabled=true;let ok=0,failed=0;
+ try{for(let n=0;n<selected.length;n++){
+  $("#library-source-status").textContent="سحب "+(n+1)+" من "+selected.length+": "+selected[n];
+  try{await api("/api/owner/library-import",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:selected[n]})});ok++}
+  catch(err){failed++;if(/10 تطبيقات|429|الحد/.test(err.message))break}
+ }
+ $("#library-source-status").textContent="انتهت العملية: تم سحب "+ok+"، وتعذّر "+failed+". الحد الإجمالي 10 تطبيقات لكل 10 دقائق ويشمل الرفع والاستيراد.";
+ await loadOverview();await loadApps();
+ }finally{b.disabled=false}
+});
+async function loadSavedLibrarySource(){try{const d=await api("/api/owner/library-source");if(d.source_url)$("#owner-library-source-form").elements.source_url.value=d.source_url}catch{}}
+loadSavedLibrarySource();
+
 let trusted2113Catalog=[];
 let imported2113Count=0;
 let trustedCatalogLoadPromise=null;
