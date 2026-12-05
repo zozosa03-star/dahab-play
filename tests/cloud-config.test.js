@@ -82,6 +82,27 @@ test("owner cloud config rejects unknown or duplicate storefront categories with
   assert.equal(writes, 0);
 });
 
+test("owner cloud config rejects invalid HEX colors and theme modes without writing", async () => {
+  let writes = 0;
+  const DB = {
+    prepare() {
+      return { bind() { return { run: async () => { writes++; return { success: true }; } }; } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/cloud-config", {
+    method: "PUT",
+    headers: {
+      authorization: "Bearer owner-token",
+      origin: "https://dahab-play.test",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ config: { version: 1, appearance: { accentColor: "gold", theme: "neon" } } })
+  }), ownerEnv(DB));
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "invalid_colors");
+  assert.equal(writes, 0);
+});
+
 test("owner cloud config persists versioned settings and records an audit event", async () => {
   const writes = [];
   const DB = {
