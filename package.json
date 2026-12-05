@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:local": "wrangler d1 execute dahab-play --local --file=./schema.sql && wrangler d1 execute dahab-play --local --file=./migrations/0006_visitor_analytics.sql && wrangler d1 execute dahab-play --local --file=./migrations/0014_owner_cloud_config.sql && wrangler d1 execute dahab-play --local --file=./migrations/0015_owner_ad_ordering.sql",
+    "db:local": "wrangler d1 execute dahab-play --local --file=./schema.sql && wrangler d1 execute dahab-play --local --file=./migrations/0006_visitor_analytics.sql && wrangler d1 execute dahab-play --local --file=./migrations/0012_owner_app_download_points.sql && wrangler d1 execute dahab-play --local --file=./migrations/0014_owner_cloud_config.sql && wrangler d1 execute dahab-play --local --file=./migrations/0015_owner_ad_ordering.sql",
     "db:apply": "wrangler d1 execute dahab-play --remote --file=./schema.sql",
     "test": "node --test",
     "db:auth:local": "wrangler d1 execute dahab-play --local --file=./migrations/0002_auth.sql",
