@@ -1,3 +1,5 @@
+PRAGMA foreign_keys = ON;
+
 -- Developer lifetime plan and manual Sham Cash verification.
 -- Apply only after review; this file does not alter a live database by itself.
 CREATE TABLE IF NOT EXISTS developer_payment_settings (
