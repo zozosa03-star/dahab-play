@@ -26,6 +26,22 @@ test("owner APK uploads enforce a server-side limit of ten per ten-minute window
 });
 
 
+test("confirmed Sham Cash account is shown to advertisers and developers", async () => {
+  const [worker, app, home, developer, migration] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/developer.html", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0017_sham_cash_receiving_account.sql", import.meta.url), "utf8")
+  ]);
+  assert.match(migration, /account_identifier = '9731711f46350e9c572ddde3350cb1b5'/);
+  assert.match(worker, /AS sham_cash_account FROM ad_inquiries/);
+  assert.match(app, /q\.sham_cash_account/);
+  assert.match(home, /id="advertise-sham-cash-account"/);
+  assert.match(worker, /SELECT provider,account_identifier,amount_usd,plan_name FROM developer_payment_settings WHERE id=1/);
+  assert.match(developer, /payment-info|account_identifier|شام كاش/);
+});
+
 test("owner advertising quotes use the agreed default campaign rates", async () => {
   const admin = await readFile(new URL("../public/admin.js", import.meta.url), "utf8");
   assert.match(admin, /label:"بانر الرئيسية",price:50000/);
