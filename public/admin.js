@@ -263,9 +263,14 @@ function cloudReadTheme(){
 }
 function cloudPaintPreview(theme){
  const p=$("#cloud-theme-preview"),a=theme.appearance||{},ad=theme.advertising||{};
- p.style.background=a.surfaceColor||"#FFFFFF";p.style.color=a.textColor||"#172B27";p.style.borderColor=a.accentColor||"#D4AF37";
- const sample=p.querySelector("div");sample.style.background=ad.backgroundColor||"#073D35";sample.style.color=ad.textColor||"#FFFFFF";sample.style.borderColor=ad.highlightColor||"#D4AF37";
- sample.querySelector("p").style.color=ad.highlightColor||"#D4AF37";
+ const primary=a.primaryColor||"#073D35",accent=a.accentColor||"#D4AF37",background=a.backgroundColor||"#F5F0E6";
+ p.dataset.theme=a.theme==="dark"?"dark":"light";
+ p.style.background=background;p.style.color=a.textColor||"#172B27";p.style.borderColor=accent;
+ p.style.colorScheme=p.dataset.theme;
+ const heading=p.querySelector("strong");if(heading)heading.style.color=primary;
+ const sample=p.querySelector("div");sample.style.background=ad.backgroundColor||primary;sample.style.color=ad.textColor||"#FFFFFF";sample.style.borderColor=ad.highlightColor||accent;
+ const sampleTitle=sample.querySelector("b");if(sampleTitle)sampleTitle.style.color=ad.highlightColor||accent;
+ const sampleText=sample.querySelector("p");if(sampleText)sampleText.style.color=ad.highlightColor||accent;
 }
 function cloudRenderThemes(config){
  const list=$("#cloud-theme-list"),themes=Array.isArray(config.themes)?config.themes:[];
