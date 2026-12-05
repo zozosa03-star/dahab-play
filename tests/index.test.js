@@ -48,6 +48,24 @@ test("assistant falls back when D1 queries fail", async () => {
   assert.match(body.reply, /أهلاً بك في دهب بلاي/);
 });
 
+test("login reports the failing authentication stage when D1 lookup is unavailable", async () => {
+  const DB = {
+    prepare() {
+      return { bind() { return { first: async () => { throw new Error("D1 unavailable"); } }; } };
+    }
+  };
+  const response = await worker.fetch(request("/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "owner@example.com", password: "a-valid-test-password" })
+  }), { DB });
+  assert.equal(response.status, 500);
+  const body = await response.json();
+  assert.equal(body.error, "auth_database_error");
+  assert.equal(body.stage, "account_lookup");
+  assert.match(body.message, /لم يتم تغيير الحساب أو كلمة المرور/);
+});
+
 test("owner routes reject requests without a verified owner token", async () => {
   const response = await worker.fetch(request("/api/owner/apps", { headers: { authorization: "Bearer owner-token" } }), {});
   assert.equal(response.status, 401);
