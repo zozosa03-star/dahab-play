@@ -1711,6 +1711,13 @@ export default {
         let serialized; try { serialized = JSON.stringify(config); } catch { return json({ error: "invalid_config" }, 400); }
         if (serialized.length > 48000 || Number(config.version) !== 1) return json({ error: "config_too_large_or_unsupported", message: "حجم الإعدادات كبير أو إصدارها غير مدعوم." }, 400);
         if (config.home && config.home.mode !== "ads_only") return json({ error: "invalid_home_mode", message: "الرئيسية في دهب بلاي مخصصة للإعلانات فقط." }, 400);
+        const allowedHomeModules = ["text", "image_slider", "video", "gif", "bottom_banner"];
+        if (config.home?.modules !== undefined) {
+          const modules = config.home.modules;
+          if (!Array.isArray(modules) || modules.length > allowedHomeModules.length || new Set(modules).size !== modules.length || modules.some(module => typeof module !== "string" || !allowedHomeModules.includes(module))) {
+            return json({ error: "invalid_home_modules", message: "قائمة وحدات الإعلانات غير صالحة أو تحتوي على وحدة مكررة." }, 400);
+          }
+        }
         const colorFields = {
           appearance: ["accentColor", "primaryColor", "backgroundColor", "surfaceColor", "textColor"],
           advertising: ["textColor", "backgroundColor", "highlightColor"]
