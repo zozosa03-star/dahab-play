@@ -210,7 +210,7 @@ test("owner ad ordering rejects IDs that do not match the current ad list", asyn
   assert.equal(writes, 0);
 });
 
-test("fresh local database applies required additive migrations after the base schema", async () => {
+test("fresh local database uses the canonical base schema plus visitor analytics only", async () => {
   const [schema, analyticsMigration, pointsMigration, cloudMigration, migration, packageJson] = await Promise.all([
     readFile(new URL("../schema.sql", import.meta.url), "utf8"),
     readFile(new URL("../migrations/0006_visitor_analytics.sql", import.meta.url), "utf8"),
@@ -228,7 +228,8 @@ test("fresh local database applies required additive migrations after the base s
   assert.match(pointsMigration, /CREATE TABLE IF NOT EXISTS app_point_claims/);
   assert.match(cloudMigration, /CREATE TABLE IF NOT EXISTS owner_cloud_config/);
   assert.match(migration, /ALTER TABLE ads ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 1000000/);
-  assert.match(JSON.parse(packageJson).scripts["db:local"], /schema\.sql.*0006_visitor_analytics\.sql.*0015_owner_ad_ordering\.sql/);
+  assert.match(JSON.parse(packageJson).scripts["db:local"], /schema\.sql.*0006_visitor_analytics\.sql/);
+  assert.doesNotMatch(JSON.parse(packageJson).scripts["db:local"], /0015_owner_ad_ordering/);
   assert.doesNotMatch(JSON.parse(packageJson).scripts["db:local"], /0012_owner_app_download_points|0013_advertising_campaign_workflow|0014_owner_cloud_config/);
 });
 test("owner panel exposes controls to move and persist ad ordering", async () => {
