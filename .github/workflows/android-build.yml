@@ -10,17 +10,16 @@ on:
       - "android/**"
       - ".github/workflows/android-build.yml"
   workflow_dispatch:
-  # Refresh the private signing-key backup before GitHub's 90-day artifact expiry.
   schedule:
     - cron: "17 3 1 * *"
+
+permissions:
+  contents: read
 
 jobs:
   android-release-build:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -31,78 +30,54 @@ jobs:
         with:
           gradle-version: "9.6.0"
       - uses: android-actions/setup-android@v3
-      - name: Install Android 17 extension SDK and build tools
+      - name: Install Android SDK
         run: sdkmanager --install "platforms;android-37-ext2" "build-tools;37.0.0"
-      - name: Restore the permanent release signing key
+      - name: Restore signing key from encrypted repository secrets
+        id: signing
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_BASE64: ${{ secrets.DAHAB_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.DAHAB_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.DAHAB_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DAHAB_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          SIGNING_STAGE="$RUNNER_TEMP/dahab-signing-download"
-          SIGNING_BACKUP="$RUNNER_TEMP/dahab-signing-backup"
-          mkdir -p "$SIGNING_STAGE" "$SIGNING_BACKUP"
-          ARTIFACT_NAME="dahab-play-release-signed-v1.3.0"
-          SOURCE_RUN=""
-          while IFS= read -r CANDIDATE_RUN; do
-            [ -n "$CANDIDATE_RUN" ] || continue
-            rm -rf "$SIGNING_STAGE" "$SIGNING_BACKUP"
-            mkdir -p "$SIGNING_STAGE" "$SIGNING_BACKUP"
-            if gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir "$SIGNING_STAGE" >/dev/null 2>&1; then
-              FOUND_KEYSTORE="$(find "$SIGNING_STAGE" -type f -name '*.jks' -print -quit)"
-              FOUND_CREDENTIALS="$(find "$SIGNING_STAGE" -type f -name 'KEEP-PRIVATE-signing-credentials.txt' -print -quit)"
-              if [ -n "$FOUND_KEYSTORE" ] && [ -n "$FOUND_CREDENTIALS" ]; then
-                cp "$FOUND_KEYSTORE" "$SIGNING_BACKUP/dahab-play-release.jks"
-                cp "$FOUND_CREDENTIALS" "$SIGNING_BACKUP/KEEP-PRIVATE-signing-credentials.txt"
-                SOURCE_RUN="$CANDIDATE_RUN"
-                break
-              fi
-            fi
-          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts | map(select(.name == "'"$ARTIFACT_NAME"'" and .expired == false)) | sort_by(.created_at) | reverse | .[].workflow_run.id')
-          if [ -z "$SOURCE_RUN" ]; then
-            echo "::error::No complete unexpired signing backup was found. Refusing to generate a different signing key."
-            exit 1
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release build skipped: configure the four DAHAB_* signing secrets first."
+            exit 0
           fi
-          KEYSTORE_FILE="$SIGNING_BACKUP/dahab-play-release.jks"
-          CREDENTIALS_FILE="$SIGNING_BACKUP/KEEP-PRIVATE-signing-credentials.txt"
-          STORE_PASS="$(sed -n 's/^DAHAB_STORE_PASSWORD=//p' "$CREDENTIALS_FILE" | head -n 1)"
-          KEY_PASS="$(sed -n 's/^DAHAB_KEY_PASSWORD=//p' "$CREDENTIALS_FILE" | head -n 1)"
-          KEY_ALIAS="$(sed -n 's/^DAHAB_KEY_ALIAS=//p' "$CREDENTIALS_FILE" | head -n 1)"
-          if [ -z "$STORE_PASS" ] || [ -z "$KEY_PASS" ] || [ -z "$KEY_ALIAS" ]; then
-            echo "::error::Signing credentials are incomplete. Refusing to build."
-            exit 1
-          fi
-          echo "::add-mask::$STORE_PASS"
-          echo "::add-mask::$KEY_PASS"
+          KEYSTORE_FILE="$RUNNER_TEMP/dahab-play-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+          test -s "$KEYSTORE_FILE"
+          echo "::add-mask::$STORE_PASSWORD"
+          echo "::add-mask::$KEY_PASSWORD"
           {
             echo "DAHAB_KEYSTORE_FILE=$KEYSTORE_FILE"
-            echo "DAHAB_STORE_PASSWORD=$STORE_PASS"
-            echo "DAHAB_KEY_PASSWORD=$KEY_PASS"
+            echo "DAHAB_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "DAHAB_KEY_PASSWORD=$KEY_PASSWORD"
             echo "DAHAB_KEY_ALIAS=$KEY_ALIAS"
           } >> "$GITHUB_ENV"
-          echo "Permanent signing key restored from backup run $SOURCE_RUN."
+          echo "available=true" >> "$GITHUB_OUTPUT"
       - name: Assemble signed release APK
+        if: steps.signing.outputs.available == 'true'
         run: gradle -p android :app:assembleRelease
       - name: Verify APK signature
+        if: steps.signing.outputs.available == 'true'
         run: |
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
-      - name: Upload signed release APK and refreshed private signing backup
+      - name: Upload signed release APK only
+        if: steps.signing.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: dahab-play-release-signed-v1.3.0
-          path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            ${{ runner.temp }}/dahab-signing-backup/
-          retention-days: 90
-      - name: Build debug APK for pull request only
-        if: github.event_name == 'pull_request'
-        run: gradle -p android :app:assembleDebug
+          name: dahab-play-release-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
 
   android-debug-build:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -113,7 +88,7 @@ jobs:
         with:
           gradle-version: "9.6.0"
       - uses: android-actions/setup-android@v3
-      - name: Install Android 17 extension SDK and build tools
+      - name: Install Android SDK
         run: sdkmanager --install "platforms;android-37-ext2" "build-tools;37.0.0"
       - name: Assemble debug APK
         run: gradle -p android :app:assembleDebug
