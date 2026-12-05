@@ -2108,10 +2108,10 @@ private fun StoreRoot(
                 }
                 if (selected == "رئيسية") {
                     item {
-                        when {
-                            loadingAds -> CircularProgressIndicator(color = Gold, modifier = Modifier.size(26.dp))
-                            ads.isEmpty() -> Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
-                            else -> ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured") }
+                        if (loadingAds) {
+                            CircularProgressIndicator(color = Gold, modifier = Modifier.size(26.dp))
+                        } else {
+                            ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured") }
                                 .forEach { ad ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
                                     if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
