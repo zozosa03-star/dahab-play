@@ -917,3 +917,16 @@ test("advertising migration preserves legacy image ads instead of treating them 
   assert.match(migration.slice(backfill), /WHEN image_url IS NOT NULL AND TRIM\(image_url\) <> '' THEN 'image'/);
   assert.match(migration.slice(backfill), /ELSE 'text'/);
 });
+
+
+test("developer upload authorization accepts active native cookie sessions", async () => {
+  const workerSource = await readFile(new URL("../index.js", import.meta.url), "utf8");
+  const authStart = workerSource.indexOf("async function requireDeveloper");
+  const authEnd = workerSource.indexOf("\nasync function uploadDeveloperApp", authStart);
+  assert.ok(authStart >= 0 && authEnd > authStart);
+  const authFunction = workerSource.slice(authStart, authEnd);
+  assert.match(authFunction, /const sessionUser = await currentUser\(request, env\)/);
+  assert.match(authFunction, /sessionUser\?\.role === "developer"/);
+  assert.match(authFunction, /Authorization|authorization|Bearer/);
+  assert.match(workerSource, /u\.status='active'/);
+});
