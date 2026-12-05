@@ -1385,6 +1385,7 @@ advertiseForm?.addEventListener("submit", async event => {
 (function initCloudBannerAd(){
   const root=document.querySelector("#main-ad-content");
   if(!root)return;
+  let rotationTimer=null;
   const allowedTags=new Set(["DIV","SPAN","P","STRONG","SMALL","VIDEO","SOURCE","IMG","A","BR","H1","H2","H3","BUTTON","UL","OL","LI","STYLE"]);
   const safeCssProperties=new Set(["color","background","background-color","border","border-color","border-radius","padding","padding-top","padding-right","padding-bottom","padding-left","margin","margin-top","margin-bottom","width","max-width","min-width","height","max-height","min-height","display","flex","flex-direction","align-items","justify-content","gap","font-size","font-weight","text-align","text-decoration","line-height","object-fit","aspect-ratio","animation","animation-name","animation-duration","animation-delay","animation-iteration-count","animation-direction","animation-timing-function","transform","opacity","box-shadow","overflow","white-space","letter-spacing"]);
   function safeDeclarations(value){
@@ -1442,7 +1443,8 @@ advertiseForm?.addEventListener("submit", async event => {
       const response=await fetch("/api/ads?placement=home_banner",{credentials:"same-origin",headers:{accept:"application/json"}});
       if(!response.ok)return;
       const data=await response.json();const ads=Array.isArray(data.ads)?data.ads:[];
-      if(!ads.length)return;
+      if(rotationTimer){window.clearInterval(rotationTimer);rotationTimer=null}
+      if(!ads.length){root.replaceChildren(document.createTextNode("مساحة الإعلان الرئيسية"));return;}
       const render=ad=>{
         const type=String(ad.content_type||"html");
         if(type==="html"&&typeof ad.html_code==="string"&&ad.html_code.trim()){
@@ -1479,7 +1481,7 @@ advertiseForm?.addEventListener("submit", async event => {
         root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
       };
       let current=0;render(ads[current]);
-      if(ads.length>1)window.setInterval(()=>{if(document.hidden)return;current=(current+1)%ads.length;render(ads[current]);},6000);
+      if(ads.length>1)rotationTimer=window.setInterval(()=>{if(document.hidden)return;current=(current+1)%ads.length;render(ads[current]);},6000);
     }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
   }
   load();
