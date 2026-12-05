@@ -61,6 +61,19 @@
 <section class="view panel" id="view-cloud" hidden>
 <div class="topline"><h2>التحكم السحابي الكامل</h2><button id="cloud-refresh" type="button">إعادة تحميل</button></div>
 <p class="note">هذه إعدادات مركزية محفوظة على خادم دهب بلاي. عدّلها بصيغة JSON صحيحة ثم احفظ؛ لا تضع كلمات مرور أو مفاتيح API هنا. الرئيسية مضبوطة على الإعلانات فقط، ولا تسمح هذه الإعدادات بعرض التطبيقات فيها.</p>
+<h3>محرر ألوان المتجر والإعلانات</h3>
+<p class="note">اختر ألوان الواجهة وألوان النصوص الإعلانية وخلفياتها. تتزامن هذه القيم مع إعدادات JSON قبل الحفظ.</p>
+<div class="form-grid" id="cloud-color-controls">
+<label class="field">اللون الأساسي<input type="color" data-cloud-color="primary" value="#073D35"></label>
+<label class="field">اللون الذهبي<input type="color" data-cloud-color="accent" value="#D4AF37"></label>
+<label class="field">خلفية الواجهة<input type="color" data-cloud-color="background" value="#F5F0E6"></label>
+<label class="field">خلفية البطاقات<input type="color" data-cloud-color="surface" value="#FFFFFF"></label>
+<label class="field">لون النصوص<input type="color" data-cloud-color="text" value="#172B27"></label>
+<label class="field">لون نص الإعلان<input type="color" data-cloud-color="adText" value="#FFFFFF"></label>
+<label class="field">خلفية الإعلان النصي<input type="color" data-cloud-color="adBackground" value="#073D35"></label>
+<label class="field">لون تمييز الإعلان<input type="color" data-cloud-color="adHighlight" value="#D4AF37"></label>
+</div>
+<div class="actions"><button type="button" id="cloud-colors-apply">تطبيق الألوان على الإعدادات</button></div>
 <label class="field">إعدادات المتجر السحابية<textarea id="cloud-config-json" rows="22" spellcheck="false" dir="ltr" style="font-family:ui-monospace,monospace;text-align:left"></textarea></label>
 <div class="actions"><button class="primary" id="cloud-save" type="button">حفظ ونشر الإعدادات السحابية</button></div>
 <p id="cloud-status" class="status" role="status" aria-live="polite"></p>
@@ -231,10 +244,23 @@ document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.tar
 tools.addEventListener("click",async e=>{const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");try{const path=b.dataset.kind==="app-review"?"/api/owner/apps/"+b.dataset.id+"/review":b.dataset.kind==="app-status"?"/api/owner/apps/"+b.dataset.id+"/status":b.dataset.kind==="update-review"?"/api/owner/updates/"+b.dataset.id+"/review":b.dataset.kind==="ad-review"?"/api/owner/ads/"+b.dataset.id+"/review":"/api/owner/users/"+b.dataset.id+"/status";const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});msg(d.message||"تم.");await loadOverview();await loadApps();if(b.dataset.kind==="update-review")await loadUpdates();if(b.dataset.kind==="ad-review")await loadAds();if(b.dataset.kind==="user-status")await loadUsers()}catch(err){msg(err.message);b.disabled=false}});
 
 
+function syncCloudColorInputs(config){
+ const a=config.appearance||{},ad=config.advertising||{};
+ const values={primary:a.primaryColor||"#073D35",accent:a.accentColor||"#D4AF37",background:a.backgroundColor||"#F5F0E6",surface:a.surfaceColor||"#FFFFFF",text:a.textColor||"#172B27",adText:ad.textColor||"#FFFFFF",adBackground:ad.backgroundColor||"#073D35",adHighlight:ad.highlightColor||"#D4AF37"};
+ Object.entries(values).forEach(([key,value])=>{const input=document.querySelector('[data-cloud-color="'+key+'"]');if(input&&/^#[0-9a-f]{6}$/i.test(value))input.value=value});
+}
+function applyCloudColorInputs(){
+ const box=$("#cloud-config-json"),config=JSON.parse(box.value),a=config.appearance||(config.appearance={}),ad=config.advertising||(config.advertising={});
+ const val=key=>document.querySelector('[data-cloud-color="'+key+'"]').value;
+ a.primaryColor=val("primary");a.accentColor=val("accent");a.backgroundColor=val("background");a.surfaceColor=val("surface");a.textColor=val("text");
+ ad.textColor=val("adText");ad.backgroundColor=val("adBackground");ad.highlightColor=val("adHighlight");
+ box.value=JSON.stringify(config,null,2);$("#cloud-status").textContent="تم تحديث الألوان في الإعدادات. اضغط حفظ لنشرها سحابياً.";
+}
+$("#cloud-colors-apply").addEventListener("click",()=>{try{applyCloudColorInputs()}catch(e){$("#cloud-status").textContent="تعذر تحديث الألوان: "+e.message}});
 async function loadCloudConfig(){
  const box=$("#cloud-config-json"),label=$("#cloud-status");
  label.textContent="جارٍ تحميل الإعدادات السحابية...";
- try{const d=await api("/api/owner/cloud-config");box.value=JSON.stringify(d.config,null,2);label.textContent=d.updated_at?"آخر تحديث: "+d.updated_at:"لم تُحفظ إعدادات مخصصة بعد؛ المعروض هو الإعداد الافتراضي."}
+ try{const d=await api("/api/owner/cloud-config");box.value=JSON.stringify(d.config,null,2);syncCloudColorInputs(d.config);label.textContent=d.updated_at?"آخر تحديث: "+d.updated_at:"لم تُحفظ إعدادات مخصصة بعد؛ المعروض هو الإعداد الافتراضي."}
  catch(e){label.textContent=e.message}
 }
 $("#cloud-refresh").addEventListener("click",loadCloudConfig);
