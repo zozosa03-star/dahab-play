@@ -1700,7 +1700,7 @@ export default {
       if (url.pathname === "/api/owner/cloud-config" && request.method === "GET") {
         try {
           const row = await env.DB.prepare("SELECT config_json,updated_at FROM owner_cloud_config WHERE config_key='storefront' LIMIT 1").first();
-          const defaults = { version: 1, appearance: { accentColor: "#D4AF37", theme: "dark" }, home: { mode: "ads_only", modules: ["text", "image_slider", "video", "gif", "bottom_banner"] }, navigation: { sections: ["home", "apps", "games"], categories: ["تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة"] }, features: {} };
+          const defaults = { version: 1, appearance: { accentColor: "#D4AF37", primaryColor: "#073D35", backgroundColor: "#10100F", surfaceColor: "#1B1A17", textColor: "#F8F5ED", theme: "dark" }, advertising: { textColor: "#FFFFFF", backgroundColor: "#073D35", highlightColor: "#D4AF37" }, home: { mode: "ads_only", modules: ["text", "image_slider", "video", "gif", "bottom_banner"] }, navigation: { sections: ["home", "apps", "games"], categories: ["تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة"] }, features: {} };
           return json({ config: row ? JSON.parse(row.config_json) : defaults, updated_at: row?.updated_at || null });
         } catch { return json({ error: "cloud_config_unavailable", message: "تعذر تحميل إعدادات النظام السحابية. تأكد من تطبيق migration 0014." }, 503); }
       }
