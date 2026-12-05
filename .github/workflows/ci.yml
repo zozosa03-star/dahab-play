@@ -1,9 +1,9 @@
 name: verify
 on:
   push:
-    branches: [main, feature/facebook-lite-legacy-phones]
+    branches: [main, feature/facebook-lite-legacy-phones, feature/cloud-owner-control]
   pull_request:
-    branches: [main, feature/home-ads-only-categories]
+    branches: [main, feature/home-ads-only-categories, feature/cloud-owner-control]
 permissions:
   contents: read
 jobs:
