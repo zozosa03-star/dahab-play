@@ -311,7 +311,8 @@ $("#owner-ad-form").addEventListener("submit",async e=>{
   payload.set("html_code",f.elements.content_type.value==="html"?f.elements.text_content.value:"");
   payload.set("asset_url",f.elements.asset_url.value);payload.set("target_url",f.elements.target_url.value);
   payload.set("placement",f.elements.placement.value);payload.set("duration_days",f.elements.duration_days.value);
-  payload.set("starts_at",f.elements.starts_at.value);payload.set("ends_at",f.elements.ends_at.value);
+  const asIso=value=>value?new Date(value).toISOString():"";
+  payload.set("starts_at",asIso(f.elements.starts_at.value));payload.set("ends_at",asIso(f.elements.ends_at.value));
   payload.set("enabled",String(f.elements.enabled.checked));
   if(f.elements.creative.files[0])payload.set("creative",f.elements.creative.files[0]);
   const d=await api("/api/owner/ads/manage",{method:"POST",body:payload});
