@@ -2,7 +2,13 @@
 (async function loadDahabCloudConfig(){
   try {
     const response = await fetch("/api/public/config", { credentials: "same-origin", cache: "no-store" });
-    if (!response.ok) return;
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      document.documentElement.dataset.cloudConfig = "error";
+      document.dispatchEvent(new CustomEvent("dahab:cloud-config-error", { detail: { status: response.status, error: detail.error || "cloud_config_unavailable", message: detail.message || "تعذر تحميل إعدادات الواجهة السحابية." } }));
+      console.warn("Dahab Play cloud configuration unavailable:", response.status, detail.error || "unknown");
+      return;
+    }
     const payload = await response.json();
     const config = payload && payload.config;
     if (!config || Number(config.version) !== 1) return;
@@ -18,7 +24,10 @@
       document.querySelectorAll('[data-cloud-label="' + key + '"]').forEach(node => { node.textContent = value.slice(0, 100); });
     });
     document.dispatchEvent(new CustomEvent("dahab:cloud-config", { detail: config }));
-  } catch (_) {
-    // The storefront remains usable with its built-in defaults when cloud config is unavailable.
+  } catch (error) {
+    document.documentElement.dataset.cloudConfig = "error";
+    document.dispatchEvent(new CustomEvent("dahab:cloud-config-error", { detail: { error: "cloud_config_request_failed", message: "تعذر الاتصال بإعدادات الواجهة السحابية." } }));
+    console.warn("Dahab Play cloud configuration request failed:", String(error?.message || error));
+    // Keep the storefront usable with built-in defaults, but expose the failure for diagnostics.
   }
 })();
