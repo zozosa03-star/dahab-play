@@ -150,6 +150,7 @@ class ComposeStoreActivity : ComponentActivity() {
                     onReviewOwnerApp = { id, approve -> reviewOwnerApp(id, approve) },
                     onSaveOwnerAd = { id, title, type, content, asset, target, placement, days, enabled -> saveOwnerAd(id, title, type, content, asset, target, placement, days, enabled) },
                     onDeleteOwnerAd = { id -> deleteOwnerAd(id) },
+                    onReorderOwnerAds = { ids -> reorderOwnerAds(ids) },
                     onAuthenticate = { email, password, displayName, create, developer -> authenticate(email, password, displayName, create, developer) },
                     onLogout = { logout() },
                     onDownload = { path, packageName -> enqueueVerifiedDownload(path, packageName) },
@@ -670,7 +671,7 @@ class ComposeStoreActivity : ComponentActivity() {
         buildList {
             for (i in 0 until array.length()) {
                 val ad = array.optJSONObject(i) ?: continue
-                add(ManagedAd(ad.optString("id"), ad.optString("title"), ad.optString("html_code"), ad.optInt("enabled") == 1, ad.optString("content_type","html"), ad.optString("placement","home_banner"), ad.optString("text_content"), ad.optString("image_url"), ad.optString("target_url"), ad.optInt("duration_days",7)))
+                add(ManagedAd(ad.optString("id"), ad.optString("title"), ad.optString("html_code"), ad.optInt("enabled") == 1, ad.optString("content_type","html"), ad.optString("placement","home_banner"), ad.optString("text_content"), ad.optString("image_url"), ad.optString("target_url"), ad.optInt("duration_days",7), ad.optInt("sort_order",1000000)))
             }
         }
     } catch (_: Exception) { emptyList() }
@@ -687,6 +688,13 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/owner/ads/manage/" + id, "DELETE")
         null
     } catch (e: Exception) { e.message ?: "تعذر حذف الإعلان." }
+
+    private suspend fun reorderOwnerAds(ids: List<String>): String? = try {
+        val ordered = JSONArray()
+        ids.forEach { ordered.put(it) }
+        apiRequest("api/owner/ads/manage/reorder", "POST", JSONObject().put("ids", ordered))
+        null
+    } catch (e: Exception) { e.message ?: "تعذر حفظ ترتيب الإعلانات." }
 
     private suspend fun fetchAccountSection(section: String): String = try {
         when (section) {
@@ -851,7 +859,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
 }
 
 private data class AdCard(val title: String, val description: String, val contentType: String, val placement: String, val textContent: String, val htmlCode: String, val imageUrl: String, val targetUrl: String)
-private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean, val contentType: String, val placement: String, val textContent: String, val assetUrl: String, val targetUrl: String, val durationDays: Int)
+private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean, val contentType: String, val placement: String, val textContent: String, val assetUrl: String, val targetUrl: String, val durationDays: Int, val sortOrder: Int)
 private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
 private data class OwnerPendingUpdate(val id: String, val appId: String, val appName: String, val version: String, val currentVersion: String)
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
@@ -931,6 +939,7 @@ private fun StoreRoot(
     onReviewOwnerApp: suspend (String, Boolean) -> String?,
     onSaveOwnerAd: suspend (String, String, String, String, String, String, String, String, Boolean) -> String?,
     onDeleteOwnerAd: suspend (String) -> String?,
+    onReorderOwnerAds: suspend (List<String>) -> String?,
     onAuthenticate: suspend (String, String, String, Boolean, Boolean) -> String?,
     onLogout: suspend () -> String?,
     onDownload: (String, String) -> Unit,
@@ -1941,12 +1950,30 @@ private fun StoreRoot(
                                 Text("الإعلانات المحفوظة", color = Emerald, fontWeight = FontWeight.Bold)
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (managedAds.isEmpty()) Text("لا توجد إعلانات محفوظة.", color = Ink.copy(alpha = .65f))
-                                managedAds.forEach { ad ->
+                                managedAds.forEachIndexed { adIndex, ad ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
                                             Text("النوع: ${ad.contentType} • الموضع: ${ad.placement} • " + if (ad.enabled) "منشور" else "مسودة", color = Ink.copy(alpha = .7f))
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                TextButton(onClick = {
+                                                    if (adIndex > 0) scope.launch {
+                                                        sectionBusy = true
+                                                        val reordered = managedAds.toMutableList().apply { add(adIndex - 1, removeAt(adIndex)) }
+                                                        adActionError = onReorderOwnerAds(reordered.map { it.id })
+                                                        managedAds = loadOwnerAds()
+                                                        sectionBusy = false
+                                                    }
+                                                }, enabled = !sectionBusy && adIndex > 0) { Text("↑") }
+                                                TextButton(onClick = {
+                                                    if (adIndex < managedAds.lastIndex) scope.launch {
+                                                        sectionBusy = true
+                                                        val reordered = managedAds.toMutableList().apply { add(adIndex + 1, removeAt(adIndex)) }
+                                                        adActionError = onReorderOwnerAds(reordered.map { it.id })
+                                                        managedAds = loadOwnerAds()
+                                                        sectionBusy = false
+                                                    }
+                                                }, enabled = !sectionBusy && adIndex < managedAds.lastIndex) { Text("↓") }
                                                 OutlinedButton(onClick = { editingAdId = ad.id; editingAdTitle = ad.title; editingAdHtml = if (ad.contentType == "html") ad.htmlCode else ad.textContent; editingAdType = ad.contentType; editingAdAsset = ad.assetUrl; editingAdTarget = ad.targetUrl; editingAdPlacement = ad.placement; editingAdDays = ad.durationDays.toString(); editingAdEnabled = ad.enabled; adActionError = null }, modifier = Modifier.weight(1f)) { Text("تعديل") }
                                                 TextButton(onClick = {
                                                     scope.launch {
