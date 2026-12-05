@@ -52,10 +52,21 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val Emerald = Color(0xFF073D32)
-private val Gold = Color(0xFFD6AD55)
-private val Ivory = Color(0xFFF5F4EF)
-private val Ink = Color(0xFF17231F)
+private val emeraldColorState = mutableStateOf(Color(0xFF073D32))
+private val goldColorState = mutableStateOf(Color(0xFFD6AD55))
+private val ivoryColorState = mutableStateOf(Color(0xFFF5F4EF))
+private val surfaceColorState = mutableStateOf(Color.White)
+private val inkColorState = mutableStateOf(Color(0xFF17231F))
+private val Emerald: Color get() = emeraldColorState.value
+private val Gold: Color get() = goldColorState.value
+private val Ivory: Color get() = ivoryColorState.value
+private val Surface: Color get() = surfaceColorState.value
+private val Ink: Color get() = inkColorState.value
+
+private fun parseCloudColor(value: String?, fallback: Color): Color {
+    if (value == null || !value.matches(Regex("^#[0-9a-fA-F]{6}$"))) return fallback
+    return runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrDefault(fallback)
+}
 
 private data class AuthUser(val uid: String, val displayName: String, val role: String)
 
@@ -121,9 +132,15 @@ class ComposeStoreActivity : ComponentActivity() {
         lifecycleScope.launch { authUser = fetchSession() }
     }
 
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch { refreshCloudAppearance() }
+    }
+
     private suspend fun apiRequest(path: String, method: String = "GET", payload: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
         val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            useCaches = false
             connectTimeout = 15000
             readTimeout = 20000
             setRequestProperty("Accept", "application/json")
@@ -150,6 +167,21 @@ class ComposeStoreActivity : ComponentActivity() {
             result
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private suspend fun refreshCloudAppearance() {
+        try {
+            val root = apiRequest("api/public/config")
+            val config = root.optJSONObject("config") ?: return
+            val appearance = config.optJSONObject("appearance") ?: return
+            emeraldColorState.value = parseCloudColor(appearance.optString("primaryColor", null), Color(0xFF073D32))
+            goldColorState.value = parseCloudColor(appearance.optString("accentColor", null), Color(0xFFD6AD55))
+            ivoryColorState.value = parseCloudColor(appearance.optString("backgroundColor", null), Color(0xFFF5F4EF))
+            surfaceColorState.value = parseCloudColor(appearance.optString("surfaceColor", null), Color.White)
+            inkColorState.value = parseCloudColor(appearance.optString("textColor", null), Color(0xFF17231F))
+        } catch (_: Exception) {
+            // Keep the last known appearance when the network is unavailable.
         }
     }
 
@@ -662,7 +694,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
             primary = Emerald,
             secondary = Gold,
             background = Ivory,
-            surface = Color.White,
+            surface = Surface,
             onPrimary = Ivory,
             onSecondary = Ink,
             onBackground = Ink
