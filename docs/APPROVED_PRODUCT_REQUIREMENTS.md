@@ -86,6 +86,9 @@ This document is the implementation source of truth for Dahab Play. It records t
 - Added public cloud-config loading, application of validated presentation variables, and activation of the selected dark theme.
 - Kept the home page advertising-focused and removed featured app tiles/wallet shortcuts from that view.
 - Added owner ad creative upload from device (JPEG/PNG/WebP/GIF/MP4/WebM, max 25 MiB), content-signature checks, private object storage, HTTPS destination validation, and explicit start/end scheduling fields.
+- Added local-file creative preview before upload and allowed uploaded files to be used without requiring an external media URL; existing uploaded media remains editable without re-upload.
+- Added rotating display for multiple main-banner campaigns, image slider, video, GIF, featured and bottom-banner placements; the text ticker now scrolls and pauses on hover.
+- Added owner campaign status labels: scheduled, active, expired, and temporarily paused, with pause/restart controls.
 - Preserved remote asset URL support and ensured a replacement URL does not keep displaying an older uploaded creative.
 - Added owner login failure-stage diagnostics without changing owner credentials or account privileges.
 
