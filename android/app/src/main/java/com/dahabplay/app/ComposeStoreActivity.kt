@@ -479,7 +479,7 @@ class ComposeStoreActivity : ComponentActivity() {
                 return@withContext "الملف المحدد ليس APK صالحاً."
             }
             val boundary = "DahabOwner" + System.currentTimeMillis().toString()
-            connection = (URL(baseUrl + "api/owner/apps").openConnection() as HttpURLConnection).apply {
+            val conn = (URL(baseUrl + "api/owner/apps").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 30000
                 readTimeout = 120000
@@ -489,7 +489,8 @@ class ComposeStoreActivity : ComponentActivity() {
                 setRequestProperty("Origin", baseUrl.trimEnd('/'))
                 setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             }
-            connection.outputStream.use { output ->
+            connection = conn
+            conn.outputStream.use { output ->
                 val fields = mapOf("name" to name.trim(), "description" to description.trim(), "category" to category.trim(), "version" to version.trim(), "package_name" to packageName.trim())
                 fields.forEach { (key, value) ->
                     output.write("--$boundary\r\n".toByteArray())
@@ -515,8 +516,8 @@ class ComposeStoreActivity : ComponentActivity() {
                 }
                 output.write("\r\n--$boundary--\r\n".toByteArray())
             }
-            val status = connection.responseCode
-            val stream = if (status >= 400) connection.errorStream else connection.inputStream
+            val status = conn.responseCode
+            val stream = if (status >= 400) conn.errorStream else conn.inputStream
             val result = JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}")
             if (status >= 400) result.optString("message", "فشل رفع التطبيق.") else result.optString("message", "تم رفع التطبيق ونشره.")
         } catch (e: Exception) { e.message ?: "تعذر رفع ملف APK." }
