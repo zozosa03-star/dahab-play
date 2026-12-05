@@ -1032,8 +1032,9 @@ test("verified advertiser campaign publishes with an explicit finite schedule", 
   const inquiryId = "99999999-9999-4999-8999-999999999999";
   const DB = {
     prepare(sql) {
-      return { bind(...values) {
+      return { sql, bind(...values) {
         return {
+          sql,
           first: async () => ({
             id: inquiryId, title: "حملة اختبار", description: "وصف إعلان اختباري",
             target_url: "https://example.com", status: "approved", payment_status: "verified",
