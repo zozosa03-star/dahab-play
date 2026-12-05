@@ -79,6 +79,7 @@ class ComposeStoreActivity : ComponentActivity() {
     private var authUser by mutableStateOf<AuthUser?>(null)
     private var cloudRefreshVersion by mutableIntStateOf(0)
     private var cloudStoreSections by mutableStateOf(storeSections)
+    private var cloudHomeModules by mutableStateOf(setOf("text", "image_slider", "video", "gif", "bottom_banner"))
     private val pendingInstallDownloads = mutableMapOf<Long, String>()
     private val installDownloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -107,7 +108,20 @@ class ComposeStoreActivity : ComponentActivity() {
                     user = authUser,
                     cloudRefreshVersion = cloudRefreshVersion,
                     cloudSections = cloudStoreSections,
-                    loadAds = { fetchAds() },
+                    loadAds = {
+                        val enabledModules = cloudHomeModules
+                        fetchAds().filter { ad ->
+                            val module = when (ad.placement) {
+                                "ticker" -> "text"
+                                "home_slider" -> "image_slider"
+                                "video" -> "video"
+                                "gif" -> "gif"
+                                "bottom_banner" -> "bottom_banner"
+                                else -> null
+                            }
+                            module == null || module in enabledModules
+                        }
+                    },
                     loadCatalog = { category, query -> fetchCatalog(category, query) },
                     loadAccountSection = { section -> fetchAccountSection(section) },
                     loadOwnerAds = { fetchOwnerAds() },
@@ -224,6 +238,16 @@ class ComposeStoreActivity : ComponentActivity() {
                     }
                 }
                 cloudStoreSections = (listOf("رئيسية") + configured).take(12)
+            }
+            config.optJSONObject("home")?.optJSONArray("modules")?.let { values ->
+                val allowed = setOf("text", "image_slider", "video", "gif", "bottom_banner")
+                cloudHomeModules = buildSet {
+                    for (i in 0 until values.length()) {
+                        val module = values.optString(i).trim().lowercase()
+                        if (module in allowed) add(module)
+                    }
+                }
+                cloudRefreshVersion += 1
             }
         } catch (_: Exception) {
             // Keep the last known appearance when the network is unavailable.
