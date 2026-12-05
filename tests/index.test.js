@@ -19,6 +19,21 @@ test("owner login page loads its deferred external script and binds the login fo
   assert.match(adminScript, /#login-status["']\)\.textContent=["']جارٍ التحقق/);
 });
 
+test("owner cloud panel exposes shared category controls and applies them to the config editor", async () => {
+  const [adminHtml, adminScript, cloudScript, androidSource] = await Promise.all([
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/cloud-config.js", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8")
+  ]);
+  assert.match(adminHtml, /id="cloud-category-controls"/);
+  assert.match(adminHtml, /data-cloud-category="تواصل"/);
+  assert.match(adminScript, /function applyCloudCategoryInputs\(\)/);
+  assert.match(adminScript, /config\.navigation\.categories=/);
+  assert.match(cloudScript, /configuredCategories/);
+  assert.match(androidSource, /optJSONArray\("categories"\)/);
+});
+
 test("health endpoint reports the API is alive", async () => {
   const response = await worker.fetch(request("/api/health"), {});
   assert.equal(response.status, 200);
