@@ -9,7 +9,6 @@ ALTER TABLE ad_inquiries ADD COLUMN payment_review_note TEXT;
 ALTER TABLE ad_inquiries ADD COLUMN published_ad_id TEXT;
 
 ALTER TABLE ads ADD COLUMN content_type TEXT NOT NULL DEFAULT 'html';
-ALTER TABLE ads ADD COLUMN html_code TEXT;
 
 -- Preserve creatives created before content_type existed. Those rows received the
 -- default 'html' above, but only rows with real HTML should remain HTML creatives.

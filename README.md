@@ -74,3 +74,8 @@ For an **existing** database, take a verified backup first, then test each migra
 The matching `:apply` scripts target the remote D1 database. Do not run them until the backup is verified and the local migration has succeeded. Migration 0013 uses `ALTER TABLE`; apply it only once to a database that does not already have those columns. These commands do not deploy the Worker.
 
 The owner controls which published apps earn points, the point amount for each app, and whether earning is enabled. A user earns the configured points only after the APK download body is fully consumed; interrupted downloads remain retryable and completed rewards cannot be claimed twice.
+
+
+## Approved product requirements
+
+The owner's confirmed product decisions and implementation acceptance criteria are maintained in [docs/APPROVED_PRODUCT_REQUIREMENTS.md](docs/APPROVED_PRODUCT_REQUIREMENTS.md). This document supersedes older conflicting notes. Treat a requirement as implemented only after its UI, API, database, security, and end-to-end checks have passed.

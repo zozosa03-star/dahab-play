@@ -52,10 +52,21 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val Emerald = Color(0xFF073D32)
-private val Gold = Color(0xFFD6AD55)
-private val Ivory = Color(0xFFF5F4EF)
-private val Ink = Color(0xFF17231F)
+private val emeraldColorState = mutableStateOf(Color(0xFF073D32))
+private val goldColorState = mutableStateOf(Color(0xFFD6AD55))
+private val ivoryColorState = mutableStateOf(Color(0xFFF5F4EF))
+private val surfaceColorState = mutableStateOf(Color.White)
+private val inkColorState = mutableStateOf(Color(0xFF17231F))
+private val Emerald: Color get() = emeraldColorState.value
+private val Gold: Color get() = goldColorState.value
+private val Ivory: Color get() = ivoryColorState.value
+private val StoreSurface: Color get() = surfaceColorState.value
+private val Ink: Color get() = inkColorState.value
+
+private fun parseCloudColor(value: String?, fallback: Color): Color {
+    if (value == null || !value.matches(Regex("^#[0-9a-fA-F]{6}$"))) return fallback
+    return runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrDefault(fallback)
+}
 
 private data class AuthUser(val uid: String, val displayName: String, val role: String)
 
@@ -63,6 +74,8 @@ class ComposeStoreActivity : ComponentActivity() {
     private val baseUrl = "https://dahab-play.zozosa03.workers.dev/"
     private var sessionCookie: String = ""
     private var authUser by mutableStateOf<AuthUser?>(null)
+    private var cloudRefreshVersion by mutableIntStateOf(0)
+    private var cloudStoreSections by mutableStateOf(storeSections)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,6 +84,8 @@ class ComposeStoreActivity : ComponentActivity() {
             DahabTheme {
                 StoreRoot(
                     user = authUser,
+                    cloudRefreshVersion = cloudRefreshVersion,
+                    cloudSections = cloudStoreSections,
                     loadAds = { fetchAds() },
                     loadCatalog = { category, query -> fetchCatalog(category, query) },
                     loadAccountSection = { section -> fetchAccountSection(section) },
@@ -121,9 +136,16 @@ class ComposeStoreActivity : ComponentActivity() {
         lifecycleScope.launch { authUser = fetchSession() }
     }
 
+    override fun onResume() {
+        super.onResume()
+        cloudRefreshVersion += 1
+        lifecycleScope.launch { refreshCloudAppearance() }
+    }
+
     private suspend fun apiRequest(path: String, method: String = "GET", payload: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
         val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            useCaches = false
             connectTimeout = 15000
             readTimeout = 20000
             setRequestProperty("Accept", "application/json")
@@ -150,6 +172,34 @@ class ComposeStoreActivity : ComponentActivity() {
             result
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private suspend fun refreshCloudAppearance() {
+        try {
+            val root = apiRequest("api/public/config")
+            val config = root.optJSONObject("config") ?: return
+            val appearance = config.optJSONObject("appearance")
+            if (appearance != null) {
+                emeraldColorState.value = parseCloudColor(appearance.optString("primaryColor", null), Color(0xFF073D32))
+                goldColorState.value = parseCloudColor(appearance.optString("accentColor", null), Color(0xFFD6AD55))
+                ivoryColorState.value = parseCloudColor(appearance.optString("backgroundColor", null), Color(0xFFF5F4EF))
+                surfaceColorState.value = parseCloudColor(appearance.optString("surfaceColor", null), Color.White)
+                inkColorState.value = parseCloudColor(appearance.optString("textColor", null), Color(0xFF17231F))
+            }
+            config.optJSONObject("navigation")?.optJSONArray("sections")?.let { values ->
+                val labels = mapOf("home" to "رئيسية", "apps" to "تطبيقات", "games" to "ألعاب", "communication" to "تواصل", "education" to "تعليم", "books" to "كتب", "blogs" to "مدونات", "tools" to "أدوات")
+                val configured = buildList {
+                    for (i in 0 until values.length()) {
+                        val raw = values.optString(i).trim()
+                        val label = labels[raw.lowercase()] ?: raw
+                        if (label.isNotBlank() && label !in this && label != "رئيسية") add(label)
+                    }
+                }
+                cloudStoreSections = (listOf("رئيسية") + configured).take(7)
+            }
+        } catch (_: Exception) {
+            // Keep the last known appearance when the network is unavailable.
         }
     }
 
@@ -662,7 +712,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
             primary = Emerald,
             secondary = Gold,
             background = Ivory,
-            surface = Color.White,
+            surface = StoreSurface,
             onPrimary = Ivory,
             onSecondary = Ink,
             onBackground = Ink
@@ -704,6 +754,8 @@ private val storeSections = listOf("رئيسية", "ألعاب", "تواصل", "
 @Composable
 private fun StoreRoot(
     user: AuthUser?,
+    cloudRefreshVersion: Int,
+    cloudSections: List<String>,
     loadAds: suspend () -> List<AdCard>,
     loadCatalog: suspend (String, String) -> List<StoreApp>,
     loadAccountSection: suspend (String) -> String,
@@ -838,12 +890,13 @@ private fun StoreRoot(
         }.build()
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(cloudRefreshVersion) {
+        loadingAds = true
         ads = loadAds()
         loadingAds = false
     }
-    LaunchedEffect(selected, appliedQuery) {
-        if (selected in listOf("رئيسية", "ألعاب", "تواصل", "تعليم", "تطبيقات", "كتب", "مدونات")) {
+    LaunchedEffect(selected, appliedQuery, cloudRefreshVersion) {
+        if (selected in cloudSections) {
             loadingApps = true
             apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
             loadingApps = false
@@ -1042,7 +1095,7 @@ private fun StoreRoot(
                     }
                     NavigationBar(containerColor = Emerald, contentColor = Ivory, tonalElevation = 0.dp) {
                         val icons = listOf(Icons.Default.Home, Icons.Default.SportsEsports, Icons.Default.Forum, Icons.Default.School, Icons.Default.Apps, Icons.Default.MenuBook, Icons.Default.Article)
-                        storeSections.forEachIndexed { index, section ->
+                        cloudSections.forEachIndexed { index, section ->
                             NavigationBarItem(
                                 selected = selected == section,
                                 onClick = { selected = section },

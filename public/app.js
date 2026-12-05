@@ -1385,97 +1385,57 @@ advertiseForm?.addEventListener("submit", async event => {
 (function initCloudBannerAd(){
   const root=document.querySelector("#main-ad-content");
   if(!root)return;
-  const allowedTags=new Set(["DIV","SPAN","P","STRONG","SMALL","VIDEO","SOURCE","IMG","A","BR","H1","H2","H3","BUTTON","UL","OL","LI","STYLE"]);
-  const safeCssProperties=new Set(["color","background","background-color","border","border-color","border-radius","padding","padding-top","padding-right","padding-bottom","padding-left","margin","margin-top","margin-bottom","width","max-width","min-width","height","max-height","min-height","display","flex","flex-direction","align-items","justify-content","gap","font-size","font-weight","text-align","text-decoration","line-height","object-fit","aspect-ratio","animation","animation-name","animation-duration","animation-delay","animation-iteration-count","animation-direction","animation-timing-function","transform","opacity","box-shadow","overflow","white-space","letter-spacing"]);
-  function safeDeclarations(value){
-    return String(value||"").split(";").map(part=>{const i=part.indexOf(":");if(i<1)return "";const prop=part.slice(0,i).trim().toLowerCase();const val=part.slice(i+1).trim();if(!safeCssProperties.has(prop)||!val||/url\s*\(|expression|javascript:|@import|behavior|binding/i.test(val)||/[{}<>]/.test(val))return "";return prop+":"+val;}).filter(Boolean).join(";");
-  }
-  function safeStyleSheet(value){
-    let css=String(value||"");
-    if(/url\s*\(|expression|javascript:|@import|behavior|binding/i.test(css))return "";
-    const keyframes=[];
-    css=css.replace(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/gi,(all,name,body)=>{
-      const frames=body.replace(/([^{}]+)\{([^{}]*)\}/g,(rule,declarations)=>{const clean=safeDeclarations(declarations);return clean?rule.trim()+"{"+clean+"}":"";});
-      if(frames)keyframes.push("@keyframes "+name+"{"+frames+"}");
-      return "";
-    });
-    const rules=[];
-    css.replace(/([^{}]+)\{([^{}]*)\}/g,(all,selector,declarations)=>{
-      const sel=selector.trim();
-      if(!/^(?:\.[\w-]+|(?:div|span|p|img|video|a|strong|small|button|li))(?:\s*(?:>|\s)\s*(?:\.[\w-]+|(?:div|span|p|img|video|a|strong|small|button|li)))*(?::hover|:active)?$/i.test(sel))return all;
-      const clean=safeDeclarations(declarations);
-      if(clean)rules.push("#main-ad-content "+sel+"{"+clean+"}");
-      return all;
-    });
-    return keyframes.concat(rules).join("\n");
-  }
+  let rotationTimer=null;
   function safeUrl(value){
     try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin||(u.protocol==="http:"&&u.hostname==="app.syriatel.sy"))?u.href:"";}catch{return "";}
-  }
-  function cleanNode(node){
-    if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent||"");
-    if(node.nodeType!==Node.ELEMENT_NODE||!allowedTags.has(node.tagName))return document.createDocumentFragment();
-    if(node.tagName==="STYLE"){const safe=safeStyleSheet(node.textContent||"");if(!safe)return document.createDocumentFragment();const style=document.createElement("style");style.textContent=safe;return style;}
-    const el=document.createElement(node.tagName.toLowerCase());
-    const inlineStyle=safeDeclarations(node.getAttribute("style")||"");if(inlineStyle)el.setAttribute("style",inlineStyle);
-    const classes=(node.getAttribute("class")||"").split(/\s+/).filter(name=>/^[\w-]{1,60}$/.test(name)).join(" ");if(classes)el.className=classes;
-    if(node.tagName==="VIDEO"){
-      el.controls=true;el.autoplay=true;el.muted=true;el.loop=true;el.playsInline=true;el.preload="metadata";el.setAttribute("aria-label","إعلان فيديو");el.className="cloud-ad-video";
-    }
-    if(node.tagName==="IMG"){
-      const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();
-      el.src=src;el.alt=(node.getAttribute("alt")||"إعلان").slice(0,120);el.loading="eager";
-    }
-    if(node.tagName==="SOURCE"){
-      const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();
-      el.src=src;const type=node.getAttribute("type")||"";if(/^video\/(mp4|webm|ogg)$/i.test(type))el.type=type;
-    }
-    if(node.tagName==="A"){
-      const href=safeUrl(node.getAttribute("href")||"");if(!href)return document.createDocumentFragment();
-      el.href=href;el.target="_self";el.rel="noopener noreferrer sponsored";
-    }
-    for(const child of node.childNodes)el.append(cleanNode(child));
-    return el;
   }
   async function load(){
     try{
       const response=await fetch("/api/ads?placement=home_banner",{credentials:"same-origin",headers:{accept:"application/json"}});
       if(!response.ok)return;
-      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads[0]:null;
-      if(!ad)return;
-      const type=String(ad.content_type||"html");
-      if(type==="html"&&typeof ad.html_code==="string"&&ad.html_code.trim()){
-        const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
-        const fragment=document.createDocumentFragment();
-        for(const styleNode of parsed.querySelectorAll("style")){
-          const safe=safeStyleSheet(styleNode.textContent||"");
-          if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
-        }
-        for(const child of parsed.body.childNodes){
-          if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
-          fragment.append(cleanNode(child));
-        }
-        if(!fragment.childNodes.length)return;
-        root.replaceChildren(fragment);
-      }else{
-        const fragment=document.createDocumentFragment();
-        const target=safeUrl(ad.target_url||"");
-        const mediaUrl=safeUrl(ad.image_url||ad.creative_url||"");
-        let content;
-        if(type==="image"||type==="gif"){
-          if(!mediaUrl)return;
-          content=document.createElement("img");content.src=mediaUrl;content.alt=String(ad.title||"إعلان").slice(0,120);content.loading="eager";content.style.maxWidth="100%";content.style.maxHeight="220px";content.style.objectFit="contain";
-        }else if(type==="video"){
-          if(!mediaUrl)return;
-          content=document.createElement("video");content.src=mediaUrl;content.controls=true;content.autoplay=true;content.muted=true;content.loop=true;content.playsInline=true;content.style.maxWidth="100%";content.style.maxHeight="220px";
-          content.play().catch(()=>{});
+      const data=await response.json();const ads=Array.isArray(data.ads)?data.ads:[];
+      if(rotationTimer){window.clearInterval(rotationTimer);rotationTimer=null}
+      if(!ads.length){root.replaceChildren(document.createTextNode("مساحة الإعلان الرئيسية"));return;}
+      const render=ad=>{
+        const type=String(ad.content_type||"html");
+        if(type==="html"&&typeof ad.html_code==="string"&&ad.html_code.trim()){
+          const frame=document.createElement("iframe");
+          frame.title=String(ad.title||"إعلان دهب بلاي").slice(0,120);
+          frame.setAttribute("sandbox","");
+          frame.setAttribute("referrerpolicy","no-referrer");
+          frame.setAttribute("loading","lazy");
+          frame.style.cssText="display:block;width:100%;min-height:180px;max-height:320px;border:0;border-radius:12px;background:#fff";
+          frame.srcdoc=ad.html_code;
+          frame.style.pointerEvents="none";
+          const target=safeUrl(ad.target_url||"");
+          if(target){
+            const link=document.createElement("a");
+            link.href=target;link.target="_blank";link.rel="noopener noreferrer sponsored";
+            link.setAttribute("aria-label","فتح "+String(ad.title||"الإعلان").slice(0,120));
+            link.append(frame);root.replaceChildren(link);
+          }else root.replaceChildren(frame);
         }else{
-          content=document.createElement("p");content.textContent=String(ad.text_content||ad.title||"إعلان").slice(0,2000);
+          const fragment=document.createDocumentFragment();
+          const target=safeUrl(ad.target_url||"");
+          const mediaUrl=safeUrl(ad.image_url||ad.creative_url||"");
+          let content;
+          if(type==="image"||type==="gif"){
+            if(!mediaUrl)return;
+            content=document.createElement("img");content.src=mediaUrl;content.alt=String(ad.title||"إعلان").slice(0,120);content.loading="eager";content.style.maxWidth="100%";content.style.maxHeight="220px";content.style.objectFit="contain";
+          }else if(type==="video"){
+            if(!mediaUrl)return;
+            content=document.createElement("video");content.src=mediaUrl;content.controls=true;content.autoplay=true;content.muted=true;content.loop=true;content.playsInline=true;content.style.maxWidth="100%";content.style.maxHeight="220px";
+            content.play().catch(()=>{});
+          }else{
+            content=document.createElement("p");content.textContent=String(ad.text_content||ad.title||"إعلان").slice(0,2000);
+          }
+          if(target){const link=document.createElement("a");link.href=target;link.rel="noopener noreferrer sponsored";link.append(content);fragment.append(link);}else fragment.append(content);
+          root.replaceChildren(fragment);
         }
-        if(target){const link=document.createElement("a");link.href=target;link.rel="noopener noreferrer sponsored";link.append(content);fragment.append(link);}else fragment.append(content);
-        root.replaceChildren(fragment);
-      }
-      root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
+        root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
+      };
+      let current=0;render(ads[current]);
+      if(ads.length>1)rotationTimer=window.setInterval(()=>{if(document.hidden)return;current=(current+1)%ads.length;render(ads[current]);},6000);
     }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
   }
   load();
@@ -1648,11 +1608,34 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
     }
     return card;
   }
-  function renderSingle(host, ad, className) {
-    if (!host || !ad) return;
-    host.replaceChildren(makeAdContent(ad, true));
+  function renderRotating(host, ads, className, intervalMs = 5000) {
+    if (!host || !ads.length) return;
+    host.replaceChildren();
     host.classList.add(className);
+    host.setAttribute("aria-live", "polite");
+    host.setAttribute("aria-roledescription", "عرض إعلانات متناوبة");
+    const slides = ads.map((ad, index) => {
+      const slide = document.createElement("div");
+      slide.className = "live-ad-slide" + (index === 0 ? " active" : "");
+      slide.append(makeAdContent(ad, true));
+      host.append(slide);
+      return slide;
+    });
     host.hidden = false;
+    if (slides.length > 1) {
+      let current = 0;
+      let timer = null;
+      const advance = () => {
+        if (document.hidden) return;
+        slides[current]?.classList.remove("active");
+        current = (current + 1) % slides.length;
+        slides[current]?.classList.add("active");
+      };
+      const start = () => { if (!timer) timer = window.setInterval(advance, intervalMs); };
+      const stop = () => { if (timer) window.clearInterval(timer); timer = null; };
+      document.addEventListener("visibilitychange", () => document.hidden ? stop() : start());
+      start();
+    }
   }
   async function load() {
     try {
@@ -1663,9 +1646,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       const byPlacement = name => ads.filter(ad => ad.placement === name);
       const tickerAds = byPlacement("ticker");
       if (hosts.ticker && tickerAds.length) {
-        const content = document.createDocumentFragment();
+        const track = document.createElement("div");
+        track.className = "live-ad-ticker-track";
         tickerAds.forEach((ad, index) => {
-          if (index) content.append(document.createTextNode("   ✦   "));
+          if (index) track.append(document.createTextNode("   ✦   "));
           const label = document.createTextNode(String(ad.text_content || ad.title || "إعلان").slice(0, 2000));
           const target = safeAdUrl(ad.target_url);
           if (target) {
@@ -1674,12 +1658,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
             link.target = "_blank";
             link.rel = "noopener noreferrer sponsored";
             link.append(label);
-            content.append(link);
-          } else {
-            content.append(label);
-          }
+            track.append(link);
+          } else track.append(label);
         });
-        hosts.ticker.replaceChildren(content);
+        hosts.ticker.replaceChildren(track);
         hosts.ticker.hidden = false;
       }
       const sliderAds = byPlacement("home_slider");
@@ -1701,16 +1683,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
           }, 3000);
         }
       }
-      renderSingle(hosts.video, byPlacement("video")[0], "live-ad-video-content");
-      renderSingle(hosts.gif, byPlacement("gif")[0], "live-ad-gif-content");
-      if (hosts.featured) {
-        const featured = byPlacement("featured");
-        if (featured.length) {
-          hosts.featured.replaceChildren(...featured.map(ad => makeAdContent(ad)));
-          hosts.featured.hidden = false;
-        }
-      }
-      renderSingle(hosts.bottom, byPlacement("bottom_banner")[0], "live-ad-bottom-content");
+      renderRotating(hosts.video, byPlacement("video"), "live-ad-video-content", 8000);
+      renderRotating(hosts.gif, byPlacement("gif"), "live-ad-gif-content", 5000);
+      renderRotating(hosts.featured, byPlacement("featured"), "live-ad-featured-content", 6000);
+      renderRotating(hosts.bottom, byPlacement("bottom_banner"), "live-ad-bottom-content", 6000);
     } catch {
       /* Ads are optional; the storefront remains usable if the feed is unavailable. */
     }

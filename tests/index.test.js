@@ -6,6 +6,19 @@ import worker from "../index.js";
 const request = (path, options = {}) =>
   new Request("https://dahab-play.test" + path, options);
 
+
+test("owner login page loads its deferred external script and binds the login form", async () => {
+  const [adminHtml, adminScript] = await Promise.all([
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8")
+  ]);
+  assert.match(adminHtml, /<script src="\/admin\.js" defer><\/script>/);
+  assert.doesNotMatch(adminHtml, /<script>\s*[\s\S]*?<\/script>/);
+  assert.match(adminScript, /#login-form["']\)\.addEventListener\(["']submit/);
+  assert.match(adminScript, /api\(["']\/api\/auth\/login/);
+  assert.match(adminScript, /#login-status["']\)\.textContent=["']جارٍ التحقق/);
+});
+
 test("health endpoint reports the API is alive", async () => {
   const response = await worker.fetch(request("/api/health"), {});
   assert.equal(response.status, 200);
@@ -46,6 +59,24 @@ test("assistant falls back when D1 queries fail", async () => {
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.match(body.reply, /أهلاً بك في دهب بلاي/);
+});
+
+test("login reports the failing authentication stage when D1 lookup is unavailable", async () => {
+  const DB = {
+    prepare() {
+      return { bind() { return { first: async () => { throw new Error("D1 unavailable"); } }; } };
+    }
+  };
+  const response = await worker.fetch(request("/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "owner@example.com", password: "a-valid-test-password" })
+  }), { DB });
+  assert.equal(response.status, 500);
+  const body = await response.json();
+  assert.equal(body.error, "auth_database_error");
+  assert.equal(body.stage, "account_lookup");
+  assert.match(body.message, /لم يتم تغيير الحساب أو كلمة المرور/);
 });
 
 test("owner routes reject requests without a verified owner token", async () => {
@@ -945,11 +976,15 @@ test("native HTML ad creatives respect the slider and bottom banner slot heights
 });
 
 
-test("advertising migration preserves legacy image ads instead of treating them as empty HTML", async () => {
-  const migration = await readFile(new URL("../migrations/0013_advertising_campaign_workflow.sql", import.meta.url), "utf8");
-  const htmlColumn = migration.indexOf("ALTER TABLE ads ADD COLUMN html_code TEXT;");
+test("advertising migration reuses the legacy HTML column and preserves old creatives", async () => {
+  const [legacyMigration, migration] = await Promise.all([
+    readFile(new URL("../migrations/0005_owner_managed_ads.sql", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0013_advertising_campaign_workflow.sql", import.meta.url), "utf8")
+  ]);
+  assert.match(legacyMigration, /ALTER TABLE ads ADD COLUMN html_code TEXT;/);
+  assert.doesNotMatch(migration, /ALTER TABLE ads ADD COLUMN html_code TEXT;/);
   const backfill = migration.indexOf("UPDATE ads\nSET content_type = CASE");
-  assert.ok(htmlColumn >= 0 && backfill > htmlColumn, "HTML column must exist before legacy creative backfill");
+  assert.ok(backfill >= 0, "legacy creative backfill exists");
   assert.match(migration.slice(backfill), /WHEN image_url IS NOT NULL AND TRIM\(image_url\) <> '' THEN 'image'/);
   assert.match(migration.slice(backfill), /ELSE 'text'/);
 });
@@ -976,4 +1011,68 @@ test("native downloads forward the signed-in session for download rewards", asyn
   const downloadFunction = composeSource.slice(downloadStart, downloadEnd);
   assert.match(downloadFunction, /sessionCookie\.isNotBlank\(\)/);
   assert.match(downloadFunction, /request\.addRequestHeader\("Cookie", sessionCookie\)/);
+});
+
+test("owner can verify an advertiser payment reference only after it is submitted", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return { run: async () => {
+          statements.push({ sql, values });
+          return { meta: { changes: 1 } };
+        } };
+      } };
+    }
+  };
+  const id = "88888888-8888-4888-8888-888888888888";
+  const response = await worker.fetch(request("/api/owner/ads/" + id + "/payment", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ status: "verified", note: "تمت مطابقة العملية" })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 200);
+  const update = statements.find(item => /UPDATE ad_inquiries SET payment_status/.test(item.sql));
+  assert.ok(update);
+  assert.equal(update.values[0], "verified");
+  assert.equal(update.values[2], id);
+  assert.match(update.sql, /payment_status='pending_verification'/);
+  assert.ok(statements.some(item => /INSERT INTO audit_log/.test(item.sql)));
+});
+
+test("verified advertiser campaign publishes with an explicit finite schedule", async () => {
+  const statements = [];
+  const inquiryId = "99999999-9999-4999-8999-999999999999";
+  const DB = {
+    prepare(sql) {
+      return { sql, bind(...values) {
+        return {
+          sql,
+          first: async () => ({
+            id: inquiryId, title: "حملة اختبار", description: "وصف إعلان اختباري",
+            target_url: "https://example.com", status: "approved", payment_status: "verified",
+            duration_days: 7, placement: "home_banner", ad_type: "banner_code",
+            html_code: "<div>creative</div>", file_key: null, file_type: null
+          }),
+          run: async () => ({ meta: { changes: 1 } })
+        };
+      } };
+    },
+    batch: async items => {
+      statements.push(...items.map(item => item.sql));
+      return [];
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/" + inquiryId + "/publish", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: "{}"
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(body.id);
+  assert.match(body.message, /تم نشر الإعلان حتى/);
+  assert.ok(statements.some(sql => /INSERT INTO ads/.test(sql) && /ends_at/.test(sql)));
+  assert.ok(statements.some(sql => /UPDATE ad_inquiries SET published_ad_id/.test(sql)));
+  assert.ok(statements.some(sql => /INSERT INTO audit_log/.test(sql)));
 });
