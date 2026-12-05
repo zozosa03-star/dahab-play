@@ -60,7 +60,7 @@ private val inkColorState = mutableStateOf(Color(0xFF17231F))
 private val Emerald: Color get() = emeraldColorState.value
 private val Gold: Color get() = goldColorState.value
 private val Ivory: Color get() = ivoryColorState.value
-private val Surface: Color get() = surfaceColorState.value
+private val StoreSurface: Color get() = surfaceColorState.value
 private val Ink: Color get() = inkColorState.value
 
 private fun parseCloudColor(value: String?, fallback: Color): Color {
@@ -694,7 +694,7 @@ private fun DahabTheme(content: @Composable () -> Unit) {
             primary = Emerald,
             secondary = Gold,
             background = Ivory,
-            surface = Surface,
+            surface = StoreSurface,
             onPrimary = Ivory,
             onSecondary = Ink,
             onBackground = Ink
