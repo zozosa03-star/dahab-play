@@ -752,7 +752,26 @@ class ComposeStoreActivity : ComponentActivity() {
             }
             "النقاط" -> {
                 val data = apiRequest("api/points")
-                "رصيدك: ${data.optInt("balance", 0)} نقطة\nمستواك: ${data.optString("level", "برونزي")}"
+                val history = data.optJSONArray("history") ?: JSONArray()
+                val reasonLabels = mapOf(
+                    "app_download_reward" to "مكافأة تنزيل تطبيق مكتمل",
+                    "successful_app_download" to "تنزيل تطبيق مكتمل",
+                    "reward_offer" to "مكافأة استبدال عرض"
+                )
+                val entries = (0 until minOf(history.length(), 20)).mapNotNull { index ->
+                    val item = history.optJSONObject(index) ?: return@mapNotNull null
+                    val delta = item.optInt("delta", 0)
+                    val sign = if (delta > 0) "+" else ""
+                    val reason = reasonLabels[item.optString("reason")] ?: "حركة نقاط"
+                    val date = item.optString("created_at").takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+                    "$sign$delta نقطة — $reason$date"
+                }
+                buildString {
+                    append("رصيدك: ${data.optInt("balance", 0)} نقطة\n")
+                    append("مستواك: ${data.optString("level", "برونزي")}")
+                    append("\n\nسجل آخر الحركات:")
+                    append(if (entries.isEmpty()) "\nلا توجد حركات نقاط بعد." else "\n" + entries.joinToString("\n"))
+                }
             }
             "إدارة تطبيقاتي" -> {
                 val data = apiRequest("api/developer/apps")
