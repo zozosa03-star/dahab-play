@@ -634,6 +634,107 @@ async function backfillMissing2113Icons(env, limit = 10) {
   }
 }
 
+
+function safePublicHttpsUrl(value) {
+  let url;
+  try { url = new URL(String(value || "")); } catch { return null; }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443") ||
+      !host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+      host === "0.0.0.0" || host === "127.0.0.1" || host === "::1" ||
+      /^(10|127|192\.168|169\.254)\./.test(host) ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host) || /^\[?([0-9a-f]*:){2,}/i.test(host)) return null;
+  return url;
+}
+async function ensureOwnerLibraryTable(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS owner_library_source (
+    id INTEGER PRIMARY KEY CHECK(id=1), source_url TEXT NOT NULL, updated_by TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+async function readOwnerLibraryCatalog(db) {
+  await ensureOwnerLibraryTable(db);
+  const row = await db.prepare("SELECT source_url FROM owner_library_source WHERE id=1").first();
+  if (!row?.source_url) throw new Error("library_source_not_configured");
+  const sourceUrl = safePublicHttpsUrl(row.source_url);
+  if (!sourceUrl) throw new Error("library_source_url_invalid");
+  const response = await fetch(sourceUrl.toString(), { headers: { accept: "application/json" }, redirect: "error" });
+  if (!response.ok) throw new Error("library_source_unavailable");
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > 2 * 1024 * 1024) throw new Error("library_catalog_too_large");
+  const raw = await response.text();
+  if (raw.length > 2 * 1024 * 1024) throw new Error("library_catalog_too_large");
+  const data = JSON.parse(raw);
+  const entries = Array.isArray(data) ? data : Array.isArray(data?.apps) ? data.apps : Array.isArray(data?.packages) ? data.packages : null;
+  if (!entries) throw new Error("library_catalog_invalid");
+  const apps = entries.slice(0, 500).map(item => {
+    const packageName = cleanText(item?.package_name || item?.package || item?.id, 160);
+    const apkUrl = safePublicHttpsUrl(item?.apk_url || item?.download_url || item?.downloadUrl || item?.url);
+    const hash = String(item?.sha256 || item?.hash || "").toLowerCase();
+    const size = Number(item?.size);
+    return {
+      name: cleanText(item?.name || item?.title, 80), package_name: packageName,
+      version: cleanText(item?.version, 40), category: cleanText(item?.category, 40) || "أدوات",
+      description: cleanText(item?.description, 1000),
+      icon_url: safePublicHttpsUrl(item?.icon_url || item?.icon)?.toString() || null,
+      apk_url: apkUrl?.toString() || null, sha256: hash,
+      size: Number.isSafeInteger(size) ? size : 0,
+      eligible: !!(packageName && PACKAGE_NAME.test(packageName) && apkUrl &&
+        /^[a-f0-9]{64}$/.test(hash) && Number.isSafeInteger(size) && size >= 4 && size <= MAX_APK_BYTES)
+    };
+  }).filter(item => item.name && item.package_name);
+  return { source_url: sourceUrl.toString(), apps };
+}
+async function importOwnerLibraryApp(request, env, uid) {
+  let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+  const packageName = cleanText(body?.package_name, 160);
+  if (!PACKAGE_NAME.test(packageName)) return json({ error: "invalid_package" }, 400);
+  let catalog;
+  try { catalog = await readOwnerLibraryCatalog(env.DB); }
+  catch (error) {
+    const reason = String(error?.message || "");
+    return json({ error: reason || "library_unavailable", message: reason === "library_source_not_configured" ? "أضف رابط مكتبة أولاً." : "تعذر قراءة المكتبة أو أن رابطها/فهرسها غير صالح." }, 422);
+  }
+  const app = catalog.apps.find(item => item.package_name === packageName);
+  if (!app) return json({ error: "app_not_found", message: "التطبيق غير موجود في فهرس المكتبة المحددة." }, 404);
+  if (!app.eligible) return json({ error: "app_not_verifiable", message: "هذا العنصر ينقصه رابط APK آمن أو SHA-256 أو حجم صحيح؛ لم يتم سحبه." }, 422);
+  try { await ensureAppSourceColumns(env); } catch { return json({ error: "app_schema_unavailable" }, 503); }
+  const existing = await env.DB.prepare("SELECT id,name,version,status FROM apps WHERE package_name=? LIMIT 1").bind(packageName).first();
+  if (existing) return json({ error: "app_already_exists", message: "التطبيق موجود مسبقاً في دهب بلاي.", app: existing }, 409);
+  const storage = getAppFiles(env);
+  if (!storage?.put || !storage?.delete) return json({ error: "storage_not_configured" }, 503);
+  let response, bytes;
+  try {
+    response = await fetch(app.apk_url, { headers: { accept: "application/vnd.android.package-archive, application/octet-stream" }, redirect: "error" });
+    if (!response.ok) throw new Error("download_failed");
+    const declared = Number(response.headers.get("content-length") || 0);
+    if (declared && declared !== app.size) throw new Error("size_mismatch");
+    bytes = await readBoundedApk(response, app.size);
+  } catch (error) {
+    return json({ error: "apk_download_failed", message: String(error?.message) === "size_mismatch" ? "حجم الملف لا يطابق الفهرس." : "تعذر تنزيل ملف APK من المكتبة." }, 502);
+  }
+  if (bytes.byteLength !== app.size) return json({ error: "apk_size_mismatch" }, 422);
+  const sig = new Uint8Array(bytes, 0, 4);
+  if (sig[0] !== 0x50 || sig[1] !== 0x4b || sig[2] !== 0x03 || sig[3] !== 0x04) return json({ error: "invalid_apk" }, 422);
+  const actualHash = bytesToHex(await crypto.subtle.digest("SHA-256", bytes));
+  if (actualHash !== app.sha256) return json({ error: "apk_hash_mismatch", message: "فشل تطابق SHA-256 مع المكتبة." }, 422);
+  let quota;
+  try { quota = await reserveOwnerAppUploadSlot(env.DB, uid); }
+  catch { return json({ error: "upload_limit_unavailable" }, 503); }
+  if (!quota.allowed) return json({ error: "owner_upload_rate_limited", message: "الحد 10 تطبيقات خلال 10 دقائق. حاول بعد انتهاء الفترة.", upload_limit: quota }, 429);
+  const id = crypto.randomUUID(), objectKey = "apps/" + id + ".apk";
+  const sourceLabel = "مكتبة المالك";
+  try {
+    await storage.put(objectKey, bytes, { httpMetadata: { contentType: "application/vnd.android.package-archive" }, customMetadata: { appId:id, ownerUid:uid, packageName, sha256:actualHash, sourceUrl:catalog.source_url } });
+    await env.DB.prepare("INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,source_url,icon_url,source_kind,source_label,status) VALUES (?,?,?,?,?,?,?,?,?,?,'custom_library',?, 'approved')")
+      .bind(id,uid,app.name,app.description||("تم استيراد "+app.name+" من مكتبة المالك."),app.category,app.version,packageName,objectKey,catalog.source_url,app.icon_url,sourceLabel).run();
+  } catch {
+    try { await storage.delete(objectKey); } catch {}
+    return json({ error: "library_import_failed", message: "تعذر حفظ التطبيق في التخزين السحابي." }, 500);
+  }
+  return json({ ok:true, app:{id,name:app.name,package_name:packageName,status:"approved"}, upload_limit:quota, message:"تم سحب التطبيق والتحقق من SHA-256 وحفظه في سحابة دهب بلاي." },201);
+}
+
 async function import2113App(request, env, uid) {
   const storage = getAppFiles(env);
   if (!storage?.put || !storage?.delete) {
@@ -2049,6 +2150,31 @@ export default {
         if (updates === null) warnings.push("app_updates");
         return json({ stats: { apps:apps||0, pending_apps:pending||0, pending_updates:updates||0, pending_ads:ads||0, users:users||0, ...visitors }, warnings });
       }
+
+
+      if (url.pathname === "/api/owner/library-source" && request.method === "GET") {
+        try { await ensureOwnerLibraryTable(env.DB); const row = await env.DB.prepare("SELECT source_url,updated_at FROM owner_library_source WHERE id=1").first(); return json({ source_url: row?.source_url || "", updated_at: row?.updated_at || null }); }
+        catch { return json({ error:"library_config_unavailable" },503); }
+      }
+      if (url.pathname === "/api/owner/library-source" && request.method === "PUT") {
+        let body; try { body=await request.json(); } catch { return json({error:"invalid_json"},400); }
+        const sourceUrl=safePublicHttpsUrl(body?.source_url);
+        if(!sourceUrl) return json({error:"invalid_library_url",message:"استخدم رابط HTTPS عام مباشر لفهرس JSON، دون بيانات دخول أو عنوان داخلي."},400);
+        try {
+          const response=await fetch(sourceUrl.toString(),{headers:{accept:"application/json"},redirect:"error"});
+          if(!response.ok) return json({error:"library_unreachable",message:"تعذر فتح رابط المكتبة."},422);
+          const raw=await response.text(); if(raw.length>2*1024*1024) return json({error:"catalog_too_large"},413);
+          const data=JSON.parse(raw); if(!(Array.isArray(data)||Array.isArray(data?.apps)||Array.isArray(data?.packages))) return json({error:"invalid_catalog",message:"الفهرس يجب أن يكون JSON array أو يحتوي apps أو packages."},422);
+          await ensureOwnerLibraryTable(env.DB);
+          await env.DB.prepare("INSERT INTO owner_library_source (id,source_url,updated_by) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET source_url=excluded.source_url,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(sourceUrl.toString(),uid).run();
+          return json({ok:true,source_url:sourceUrl.toString(),message:"تم حفظ رابط المكتبة السحابية."});
+        } catch { return json({error:"library_validation_failed",message:"تعذر التحقق من فهرس المكتبة بصيغة JSON."},422); }
+      }
+      if (url.pathname === "/api/owner/library-catalog" && request.method === "GET") {
+        try { const catalog=await readOwnerLibraryCatalog(env.DB); return json({apps:catalog.apps.map(({apk_url,...safe})=>safe),count:catalog.apps.length,source_url:catalog.source_url}); }
+        catch { return json({error:"library_catalog_unavailable",message:"تعذر تحميل المكتبة. تأكد من حفظ رابط فهرس JSON."},422); }
+      }
+      if (url.pathname === "/api/owner/library-import" && request.method === "POST") return importOwnerLibraryApp(request,env,uid);
 
       if (url.pathname === "/api/owner/apps/2113-catalog" && request.method === "GET") {
         try {
