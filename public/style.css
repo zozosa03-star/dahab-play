@@ -1052,7 +1052,10 @@ html[data-store-theme="light"] .welcome-announcement-bot small{color:#655b49}
 .live-ad-ticker,.live-ad-slider,.live-ad-video,.live-ad-gif,.live-ad-featured{margin:14px 0;padding:12px;border:1px solid #6b542c;border-radius:14px;background:#1b1a17;color:#f8f5ed}
 .live-ad-ticker[hidden],.live-ad-slider[hidden],.live-ad-video[hidden],.live-ad-gif[hidden],.live-ad-featured[hidden],.live-ad-bottom[hidden]{display:none}
 .live-ad-ticker{overflow:hidden;white-space:nowrap;background:#073d32;color:#f5f4ef}
-.live-ad-ticker span{display:inline-block;min-width:100%;animation:dahabTicker 18s linear infinite}
+.live-ad-ticker .live-ad-ticker-track{display:inline-block;min-width:100%;width:max-content;animation:dahabTicker 18s linear infinite}
+.live-ad-ticker:hover .live-ad-ticker-track{animation-play-state:paused}
+.live-ad-featured .live-ad-slide{grid-column:1/-1}
+.live-ad-video .live-ad-slide,.live-ad-gif .live-ad-slide,.live-ad-bottom .live-ad-slide{width:100%}
 @keyframes dahabTicker{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
 .live-ad-slide{display:none}.live-ad-slide.active{display:block}
 .live-ad-card{display:grid;gap:8px;min-width:0}
