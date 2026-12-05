@@ -496,16 +496,20 @@ async function openAppDetails(app) {
     icon.append(img);
   } else icon.textContent = (app.name || "ت").trim().charAt(0);
   const download = document.querySelector("#app-detail-download");
-  const hasInternalApk = typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
-  const isDirectApk = app.direct_apk === true && typeof app.download_url === "string";
+  const isMetaApp = /^(?:meta|whatsapp llc)$/i.test(String(app.developer || "").trim()) || /^(?:facebook(?: lite)?|messenger|instagram|whatsapp(?: messenger)?)$/i.test(String(app.name || "").trim());
+  const hasInternalApk = !isMetaApp && typeof app.download_url === "string" && app.download_url.startsWith("/api/apps/");
+  const isDirectApk = !isMetaApp && app.direct_apk === true && typeof app.download_url === "string";
   let externalSource = "";
   try {
     const parsedSource = new URL(app.source_url || "");
     if (parsedSource.protocol === "https:" || (parsedSource.protocol === "http:" && parsedSource.hostname === "app.syriatel.sy")) externalSource = parsedSource.href;
   } catch {}
+  if (isMetaApp) externalSource = "";
   const sourceLabel = escapeHtml(app.source_label || (app.wallet_kind === "sham" ? "الموقع الرسمي لشام كاش" : "الموقع الرسمي للمطوّر"));
   const isWallet = ["sham", "syriatel", "mtn"].includes(app.wallet_kind);
-  const sourceReason = app.wallet_kind === "sham"
+  const sourceReason = isMetaApp
+    ? "وفق سياسة دهب بلاي، لا نعرض تنزيل تطبيقات Meta إلا عند التحقق من رابط APK مباشر مستضاف رسمياً من Meta. لا يتوفر حالياً رابط مستوفٍ لهذا الشرط، لذلك لن نوجّهك إلى متجر أو صفحة خارجية ولن نستضيف نسخة غير موثّقة."
+    : app.wallet_kind === "sham"
     ? "لماذا نوجّهك إلى المصدر الرسمي؟ لأن شام كاش محفظة مالية، وسلامة الحساب والبيانات والمعاملات مهمة. نفتح موقع الشركة الرسمي حتى تحصل على النسخة الصحيحة والحديثة، ولا نستضيف APK غير موثّق أو قديم."
     : isWallet
       ? "لماذا نوجّهك إلى المصدر الرسمي؟ لأن تطبيقات الدفع والمحافظ تتعامل مع حسابك وبياناتك المالية. نعتمد رابط الشركة نفسها لتقليل مخاطر النسخ المعدّلة أو غير الموثّقة وحماية حقوق المطوّر."
