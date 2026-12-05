@@ -863,5 +863,6 @@ test("native ticker ads keep individual destination links", async () => {
   const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
   assert.match(composeSource, /val tickerAds = ads\.filter \{ it\.placement == "ticker" \}/);
   assert.match(composeSource, /ad\.targetUrl\.startsWith\("https:\/\/"\)/);
-  assert.match(composeSource, /horizontalScroll\(rememberScrollState\(\)\)/);
+  assert.match(composeSource, /horizontalScroll\(tickerScrollState\)/);
+  assert.match(composeSource, /animateScrollTo\(tickerScrollState\.maxValue\)/);
 });
