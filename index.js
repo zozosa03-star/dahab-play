@@ -326,6 +326,35 @@ function getAppFiles(env) {
 }
 
 const MAX_APK_BYTES = 100 * 1024 * 1024;
+
+async function reserveOwnerAppUploadSlot(db, ownerUid) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS owner_app_upload_windows (
+    owner_uid TEXT PRIMARY KEY,
+    window_started_at TEXT NOT NULL,
+    upload_count INTEGER NOT NULL DEFAULT 0 CHECK(upload_count BETWEEN 0 AND 10),
+    FOREIGN KEY(owner_uid) REFERENCES users(uid) ON DELETE CASCADE
+  )`).run();
+  const reserved = await db.prepare(`
+    INSERT INTO owner_app_upload_windows (owner_uid, window_started_at, upload_count)
+    VALUES (?, CURRENT_TIMESTAMP, 1)
+    ON CONFLICT(owner_uid) DO UPDATE SET
+      window_started_at = CASE
+        WHEN datetime(owner_app_upload_windows.window_started_at, '+10 minutes') <= CURRENT_TIMESTAMP
+        THEN CURRENT_TIMESTAMP ELSE owner_app_upload_windows.window_started_at END,
+      upload_count = CASE
+        WHEN datetime(owner_app_upload_windows.window_started_at, '+10 minutes') <= CURRENT_TIMESTAMP
+        THEN 1 ELSE owner_app_upload_windows.upload_count + 1 END
+    WHERE datetime(owner_app_upload_windows.window_started_at, '+10 minutes') <= CURRENT_TIMESTAMP
+       OR owner_app_upload_windows.upload_count < 10
+    RETURNING upload_count, datetime(window_started_at, '+10 minutes') AS reset_at
+  `).bind(ownerUid).first();
+  if (reserved) return { allowed: true, used: Number(reserved.upload_count), limit: 10, window_minutes: 10, reset_at: reserved.reset_at };
+  const current = await db.prepare(
+    "SELECT upload_count, datetime(window_started_at, '+10 minutes') AS reset_at FROM owner_app_upload_windows WHERE owner_uid=? LIMIT 1"
+  ).bind(ownerUid).first();
+  return { allowed: false, used: Number(current?.upload_count || 10), limit: 10, window_minutes: 10, reset_at: current?.reset_at || null };
+}
+
 const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
 
 function decodeHtmlText(value) {
@@ -2070,13 +2099,17 @@ export default {
         const bytes = await file.arrayBuffer();
         const sig = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
         if (sig.length < 4 || sig[0] !== 0x50 || sig[1] !== 0x4b || sig[2] !== 0x03 || sig[3] !== 0x04) return json({ error: "invalid_apk_signature", message: "الملف لا يبدو كحزمة APK صالحة." }, 400);
+        let uploadLimit;
+        try { uploadLimit = await reserveOwnerAppUploadSlot(env.DB, uid); }
+        catch { return json({ error: "upload_limit_unavailable", message: "تعذر التحقق من حد الرفع؛ لم يبدأ رفع التطبيق. أعد المحاولة." }, 503); }
+        if (!uploadLimit.allowed) return json({ error: "owner_upload_rate_limited", message: "وصلت إلى الحد الأقصى: 10 تطبيقات خلال 10 دقائق. حاول مجدداً بعد انتهاء الفترة الحالية.", upload_limit: uploadLimit }, 429);
         const id = crypto.randomUUID();
         const objectKey = "apps/" + id + ".apk";
         try {
           await storage.put(objectKey, bytes, { httpMetadata: { contentType: "application/vnd.android.package-archive" }, customMetadata: { appId: id, ownerUid: uid } });
           await env.DB.prepare("INSERT INTO apps (id,developer_uid,name,description,category,version,package_name,object_key,status) VALUES (?,?,?,?,?,?,?,?, 'approved')").bind(id, uid, name, description, category, version, packageName, objectKey).run();
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, "owner_app_published", "app", id, JSON.stringify({ version, package_name: packageName })).run();
-          return json({ ok: true, app: { id, name, version, status: "approved" }, message: "تم رفع التطبيق ونشره من حساب المالك." }, 201);
+          return json({ ok: true, app: { id, name, version, status: "approved" }, upload_limit: uploadLimit, message: "تم رفع التطبيق ونشره من حساب المالك." }, 201);
         } catch {
           try { await storage.delete(objectKey); } catch {}
           return json({ error: "owner_upload_failed", message: "تعذر حفظ التطبيق. تحقق من إعدادات قاعدة البيانات والتخزين." }, 500);
