@@ -60,6 +60,10 @@ private val goldColorState = mutableStateOf(Color(0xFFD6AD55))
 private val ivoryColorState = mutableStateOf(Color(0xFFF5F4EF))
 private val surfaceColorState = mutableStateOf(Color.White)
 private val inkColorState = mutableStateOf(Color(0xFF17231F))
+private val cloudDarkThemeState = mutableStateOf(true)
+private val adTextColorState = mutableStateOf(Color.White)
+private val adBackgroundColorState = mutableStateOf(Color(0xFF073D32))
+private val adHighlightColorState = mutableStateOf(Color(0xFFD6AD55))
 private val Emerald: Color get() = emeraldColorState.value
 private val Gold: Color get() = goldColorState.value
 private val Ivory: Color get() = ivoryColorState.value
@@ -222,11 +226,17 @@ class ComposeStoreActivity : ComponentActivity() {
             val config = root.optJSONObject("config") ?: return
             val appearance = config.optJSONObject("appearance")
             if (appearance != null) {
+                cloudDarkThemeState.value = appearance.optString("theme", "dark").equals("dark", ignoreCase = true)
                 emeraldColorState.value = parseCloudColor(appearance.optString("primaryColor", null), Color(0xFF073D32))
                 goldColorState.value = parseCloudColor(appearance.optString("accentColor", null), Color(0xFFD6AD55))
                 ivoryColorState.value = parseCloudColor(appearance.optString("backgroundColor", null), Color(0xFFF5F4EF))
                 surfaceColorState.value = parseCloudColor(appearance.optString("surfaceColor", null), Color.White)
                 inkColorState.value = parseCloudColor(appearance.optString("textColor", null), Color(0xFF17231F))
+            }
+            config.optJSONObject("advertising")?.let { advertising ->
+                adTextColorState.value = parseCloudColor(advertising.optString("textColor", null), Color.White)
+                adBackgroundColorState.value = parseCloudColor(advertising.optString("backgroundColor", null), Color(0xFF073D32))
+                adHighlightColorState.value = parseCloudColor(advertising.optString("highlightColor", null), Color(0xFFD6AD55))
             }
             config.optJSONObject("navigation")?.let { navigation ->
                 val values = navigation.optJSONArray("categories") ?: JSONArray().apply { listOf("تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة").forEach(::put) }
@@ -876,18 +886,30 @@ class ComposeStoreActivity : ComponentActivity() {
 
 @Composable
 private fun DahabTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
+    val scheme = if (cloudDarkThemeState.value) {
+        darkColorScheme(
             primary = Emerald,
             secondary = Gold,
             background = Ivory,
             surface = StoreSurface,
             onPrimary = Ivory,
             onSecondary = Ink,
-            onBackground = Ink
-        ),
-        content = content
-    )
+            onBackground = Ink,
+            onSurface = Ink
+        )
+    } else {
+        lightColorScheme(
+            primary = Emerald,
+            secondary = Gold,
+            background = Ivory,
+            surface = StoreSurface,
+            onPrimary = Ivory,
+            onSecondary = Ink,
+            onBackground = Ink,
+            onSurface = Ink
+        )
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
 }
 
 private data class AdCard(val title: String, val description: String, val contentType: String, val placement: String, val textContent: String, val htmlCode: String, val imageUrl: String, val targetUrl: String)
