@@ -23,7 +23,7 @@
 <div id="stats" class="stats"></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <nav class="tabs" aria-label="أقسام الإدارة">
-<button class="active" data-tab="apps">التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button>
+<button class="active" data-tab="apps">التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button><button data-tab="cloud">التحكم السحابي</button>
 </nav>
 <section class="view panel" id="view-apps"><div class="topline"><h2>إدارة التطبيقات</h2><select id="app-filter" style="max-width:220px"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المنشورة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option><option value="all">كل التطبيقات</option></select></div><div id="apps-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-upload" hidden>
@@ -58,6 +58,13 @@
 <hr><h3>نشر تحديثات الموقع</h3><p class="note">نشر ملفات المتجر يتم عبر GitHub Actions عند دمج التغييرات في الفرع الرئيسي، ثم نشر Worker على Cloudflare. مفاتيح النشر تبقى محفوظة في إعدادات الخدمة ولا تظهر في هذه اللوحة.</p>
 </section>
 <section class="view panel" id="view-automation-runs" hidden><div class="topline"><h2>سجل عمليات السحب والنشر</h2><button id="refresh-automation-runs">تحديث السجل</button></div><div class="stats" id="automation-history-stats"><div class="stat"><span>إجمالي مرات التشغيل</span><b id="history-total-runs">—</b></div><div class="stat"><span>تطبيقات نُشرت</span><b id="history-total-imported">—</b></div><div class="stat"><span>موجودة مسبقاً</span><b id="history-total-skipped">—</b></div><div class="stat"><span>عمليات تعذّرت</span><b id="history-total-failed">—</b></div></div><div id="automation-runs-full">جارٍ تحميل السجل...</div></section>
+<section class="view panel" id="view-cloud" hidden>
+<div class="topline"><h2>التحكم السحابي الكامل</h2><button id="cloud-refresh" type="button">إعادة تحميل</button></div>
+<p class="note">هذه إعدادات مركزية محفوظة على خادم دهب بلاي. عدّلها بصيغة JSON صحيحة ثم احفظ؛ لا تضع كلمات مرور أو مفاتيح API هنا. الرئيسية مضبوطة على الإعلانات فقط، ولا تسمح هذه الإعدادات بعرض التطبيقات فيها.</p>
+<label class="field">إعدادات المتجر السحابية<textarea id="cloud-config-json" rows="22" spellcheck="false" dir="ltr" style="font-family:ui-monospace,monospace;text-align:left"></textarea></label>
+<div class="actions"><button class="primary" id="cloud-save" type="button">حفظ ونشر الإعدادات السحابية</button></div>
+<p id="cloud-status" class="status" role="status" aria-live="polite"></p>
+</section>
 <section class="view panel" id="view-security" hidden>
 <div class="topline"><h2>مركز حماية الإدارة</h2><button id="refresh-security">تحديث بيانات الحماية</button></div>
 <p class="note">راقب جلسات الدخول وسجل عمليات الإدارة. يمكنك إنهاء الجلسات الأخرى مع إبقاء هذا الجهاز متصلاً.</p>
@@ -220,9 +227,23 @@ $("#automation-run").addEventListener("click",async e=>{
  try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"run"})});msg(d.summary||d.message||"انتهت العملية.");await loadAutomation();await loadOverview();await loadApps()}
  catch(err){msg(err.message);await loadAutomation()}finally{b.disabled=false}
 });
-document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
+document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets();if(b.dataset.tab==="cloud")await loadCloudConfig()});
 tools.addEventListener("click",async e=>{const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");try{const path=b.dataset.kind==="app-review"?"/api/owner/apps/"+b.dataset.id+"/review":b.dataset.kind==="app-status"?"/api/owner/apps/"+b.dataset.id+"/status":b.dataset.kind==="update-review"?"/api/owner/updates/"+b.dataset.id+"/review":b.dataset.kind==="ad-review"?"/api/owner/ads/"+b.dataset.id+"/review":"/api/owner/users/"+b.dataset.id+"/status";const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});msg(d.message||"تم.");await loadOverview();await loadApps();if(b.dataset.kind==="update-review")await loadUpdates();if(b.dataset.kind==="ad-review")await loadAds();if(b.dataset.kind==="user-status")await loadUsers()}catch(err){msg(err.message);b.disabled=false}});
 
+
+async function loadCloudConfig(){
+ const box=$("#cloud-config-json"),label=$("#cloud-status");
+ label.textContent="جارٍ تحميل الإعدادات السحابية...";
+ try{const d=await api("/api/owner/cloud-config");box.value=JSON.stringify(d.config,null,2);label.textContent=d.updated_at?"آخر تحديث: "+d.updated_at:"لم تُحفظ إعدادات مخصصة بعد؛ المعروض هو الإعداد الافتراضي."}
+ catch(e){label.textContent=e.message}
+}
+$("#cloud-refresh").addEventListener("click",loadCloudConfig);
+$("#cloud-save").addEventListener("click",async e=>{
+ const b=e.currentTarget,box=$("#cloud-config-json"),label=$("#cloud-status");b.disabled=true;
+ try{const config=JSON.parse(box.value);const d=await api("/api/owner/cloud-config",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({config})});label.textContent=d.message;await loadCloudConfig()}
+ catch(err){label.textContent=err instanceof SyntaxError?"صيغة JSON غير صحيحة. راجع الفواصل والأقواس.":err.message}
+ finally{b.disabled=false}
+});
 async function loadMyAds(){const box=$("#my-ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads/manage");const a=d.ads||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><div class="meta">'+(x.enabled?'منشور':'مسودة')+' · '+esc(x.created_at)+'</div><div class="actions"><button data-my-ad-edit="'+esc(x.id)+'">تعديل</button><button data-my-ad-toggle="'+esc(x.id)+'" data-enabled="'+(x.enabled?0:1)+'">'+(x.enabled?'إيقاف':'نشر')+'</button><button class="danger" data-my-ad-delete="'+esc(x.id)+'">حذف</button></div></article>').join(""):"لا توجد إعلانات بعد. أنشئ أول إعلان من الزر أعلاه."}catch(e){box.textContent=e.message}}
 $("#new-owner-ad").addEventListener("click",()=>{const f=$("#owner-ad-form");f.reset();f.elements.id.value="";f.hidden=false;$("#owner-ad-preview").hidden=true});
 $("#cancel-owner-ad").addEventListener("click",()=>{$("#owner-ad-form").hidden=true;$("#owner-ad-preview").hidden=true});
