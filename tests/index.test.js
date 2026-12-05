@@ -172,7 +172,7 @@ test("app detail dialog and prayer controls are present in the web app", async (
 
 test("Meta apps never expose external or hosted APK downloads without verified Meta-hosted direct APK", async () => {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
-  assert.match(source, /const isMetaApp = \/\^\(\?:meta\|whatsapp llc\)\$/i/);
+  assert.ok(source.includes("const isMetaApp = /^(?:meta|whatsapp llc)$/i.test"), "Meta developer detection is present");
   assert.match(source, /const hasInternalApk = !isMetaApp/);
   assert.match(source, /const isDirectApk = !isMetaApp/);
   assert.match(source, /if \(isMetaApp\) externalSource = ""/);
