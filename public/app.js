@@ -1390,16 +1390,12 @@ advertiseForm?.addEventListener("submit", async event => {
     for(const child of node.childNodes)el.append(cleanNode(child));
     return el;
   }
-  async function load(){
+  let activeAds=[],activeAdIndex=0,rotationTimer=null;
+  function renderAd(ad){
     try{
-      const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});
-      if(!response.ok)return;
-      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads[0]:null;
       if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
       const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
       const fragment=document.createDocumentFragment();
-      // HTML parsers may move <style> blocks into <head>; collect them explicitly
-      // so safe, scoped animations are retained with the banner content.
       for(const styleNode of parsed.querySelectorAll("style")){
         const safe=safeStyleSheet(styleNode.textContent||"");
         if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
@@ -1409,12 +1405,32 @@ advertiseForm?.addEventListener("submit", async event => {
         fragment.append(cleanNode(child));
       }
       if(!fragment.childNodes.length)return;
-      root.replaceChildren(fragment);root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
+      root.replaceChildren(fragment);
+      root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
+      root.dataset.adTarget=typeof ad.target_url==="string"&&/^https:\/\//i.test(ad.target_url)?ad.target_url:"";
+      root.style.cursor=root.dataset.adTarget?"pointer":"";
       root.querySelectorAll("video").forEach(video=>{
         const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
         const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
         video.play().catch(()=>{});
       });
+    }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
+  }
+  root.addEventListener("click",event=>{
+    const target=root.dataset.adTarget;
+    if(!target||event.target.closest("a,button,video"))return;
+    window.open(target,"_blank","noopener,noreferrer");
+  });
+  async function load(){
+    try{
+      const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});
+      if(!response.ok)return;
+      const data=await response.json();
+      activeAds=Array.isArray(data.ads)?data.ads.filter(ad=>ad&&typeof ad.html_code==="string"&&ad.html_code.trim()):[];
+      if(!activeAds.length)return;
+      activeAdIndex=0;renderAd(activeAds[activeAdIndex]);
+      if(rotationTimer)clearInterval(rotationTimer);
+      if(activeAds.length>1)rotationTimer=setInterval(()=>{activeAdIndex=(activeAdIndex+1)%activeAds.length;renderAd(activeAds[activeAdIndex]);},7000);
     }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
   }
   load();
