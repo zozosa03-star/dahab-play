@@ -760,15 +760,20 @@ class ComposeStoreActivity : ComponentActivity() {
                 )
                 val entries = (0 until minOf(history.length(), 20)).mapNotNull { index ->
                     val item = history.optJSONObject(index) ?: return@mapNotNull null
-                    val delta = item.optInt("delta", 0)
+                    val delta = item.optLong("delta", 0L)
                     val sign = if (delta > 0) "+" else ""
                     val reason = reasonLabels[item.optString("reason")] ?: "حركة نقاط"
                     val date = item.optString("created_at").takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
                     "$sign$delta نقطة — $reason$date"
                 }
+                val balance = data.optLong("balance", 0L)
+                val nextLevel = data.optString("next_level").takeIf { it.isNotBlank() && it != "null" }
+                val nextLevelPoints = data.optLong("next_level_points", -1L)
+                val progress = if (nextLevel != null && nextLevelPoints >= 0L) "\nالمتبقي للوصول إلى $nextLevel: ${(nextLevelPoints - balance).coerceAtLeast(0L)} نقطة" else "\nوصلت إلى أعلى مستوى متاح."
                 buildString {
-                    append("رصيدك: ${data.optInt("balance", 0)} نقطة\n")
+                    append("رصيدك: $balance نقطة\n")
                     append("مستواك: ${data.optString("level", "برونزي")}")
+                    append(progress)
                     append("\n\nسجل آخر الحركات:")
                     append(if (entries.isEmpty()) "\nلا توجد حركات نقاط بعد." else "\n" + entries.joinToString("\n"))
                 }
