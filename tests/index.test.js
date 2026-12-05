@@ -81,6 +81,21 @@ test("owner cloud panel exposes shared category controls and applies them to the
   assert.match(androidSource, /optJSONArray\("categories"\)/);
 });
 
+test("owner cloud panel exposes all five homepage ad module controls", async () => {
+  const [adminHtml, adminScript] = await Promise.all([
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8")
+  ]);
+  assert.match(adminHtml, /id="cloud-home-modules-controls"/);
+  for (const module of ["text", "image_slider", "video", "gif", "bottom_banner"]) {
+    assert.match(adminHtml, new RegExp('data-cloud-module="' + module + '"'));
+  }
+  assert.match(adminHtml, /id="cloud-home-modules-apply"/);
+  assert.match(adminScript, /function syncCloudHomeModuleInputs\(config\)/);
+  assert.match(adminScript, /function applyCloudHomeModuleInputs\(\)/);
+  assert.match(adminScript, /config\.home\.modules=/);
+});
+
 test("health endpoint reports the API is alive", async () => {
   const response = await worker.fetch(request("/api/health"), {});
   assert.equal(response.status, 200);
