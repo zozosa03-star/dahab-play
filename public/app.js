@@ -1239,10 +1239,20 @@ async function loadPoints() {
     }
     if (!response.ok) throw new Error(data.message || "تعذر تحميل النقاط.");
     if (balance) balance.textContent = "رصيدك الحالي: " + Number(data.balance || 0) + " نقطة";
+    const level = document.querySelector("#points-level");
+    if (level) level.textContent = data.level ? "مستواك الحالي: " + data.level +
+      (data.next_level && Number.isFinite(Number(data.next_level_points))
+        ? " · تحتاج " + Math.max(0, Number(data.next_level_points) - Number(data.balance || 0)) + " نقطة للوصول إلى " + data.next_level
+        : " · وصلت إلى أعلى مستوى متاح") : "";
+    const reasonLabels = {
+      app_download_reward: "مكافأة تنزيل تطبيق مكتمل",
+      successful_app_download: "تنزيل تطبيق مكتمل",
+      reward_offer: "مكافأة استبدال عرض"
+    };
     const rows = Array.isArray(data.history) ? data.history : [];
     if (history) history.innerHTML = rows.length ? rows.map(row =>
       '<article class="point-row"><strong>' + (Number(row.delta) > 0 ? "+" : "") + Number(row.delta) +
-      ' نقطة</strong><span>' + (row.reason === "successful_app_download" ? "تنزيل تطبيق مكتمل" : "حركة نقاط") +
+      ' نقطة</strong><span>' + escapeHtml(reasonLabels[row.reason] || "حركة نقاط") +
       '</span><small>' + escapeHtml(row.created_at || "") + '</small></article>'
     ).join("") : '<p class="panel-note">لا توجد حركات نقاط بعد.</p>';
   } catch (error) {
