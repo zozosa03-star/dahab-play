@@ -1995,9 +1995,11 @@ private fun StoreRoot(
                         }
                     }
                 } else {
-                item {
-                    Text(if (selected == "رئيسية") "اكتشف عالم دهب بلاي" else selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("تطبيقات وألعاب ومحتوى في مكان واحد", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
+                if (selected != "رئيسية") {
+                    item {
+                        Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("تصفح التطبيقات المنشورة ضمن هذا القسم", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
+                    }
                 }
                 if (selected == "رئيسية" && ads.any { it.placement == "home_slider" }) {
                     item {
@@ -2054,16 +2056,18 @@ private fun StoreRoot(
                         }
                     }
                 }
-                item {
-                    OutlinedTextField(
-                        value = searchText,
-                        onValueChange = { searchText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("ابحث عن تطبيق أو لعبة") }
-                    )
-                    Button(onClick = { appliedQuery = searchText.trim() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("بحث")
+                if (selected != "رئيسية") {
+                    item {
+                        OutlinedTextField(
+                            value = searchText,
+                            onValueChange = { searchText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("ابحث عن تطبيق أو لعبة") }
+                        )
+                        Button(onClick = { appliedQuery = searchText.trim() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("بحث")
+                        }
                     }
                 }
                 if (selected != "رئيسية") {
@@ -2071,7 +2075,7 @@ private fun StoreRoot(
                         Text("تصفح $selected", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
-                if (selected != "رئيسية" || appliedQuery.isNotBlank()) {
+                if (selected != "رئيسية") {
                     if (loadingApps) {
                         item { CircularProgressIndicator(color = Gold, modifier = Modifier.size(28.dp)) }
                     } else if (apps.isEmpty()) {
@@ -2102,20 +2106,13 @@ private fun StoreRoot(
                 }
                 if (selected == "رئيسية") {
                     item {
-                        Column(
-                            Modifier.fillMaxWidth().background(Emerald, RoundedCornerShape(18.dp)).padding(18.dp)
-                        ) {
-                            Text("مرحباً بك في دهب بلاي", color = Gold, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(6.dp))
-                            Text("متجرك العربي للتطبيقات والألعاب", color = Ivory)
-                        }
-                    }
-                    item {
-                        Text("إعلانات المتجر", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         when {
                             loadingAds -> CircularProgressIndicator(color = Gold, modifier = Modifier.size(26.dp))
-                            ads.isEmpty() -> Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
-                            else -> ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured") }.forEach { ad ->
+                            ads.none { it.placement in listOf("home_slider", "ticker", "home_banner", "video", "gif", "featured", "bottom_banner") } ->
+                                Text("لا توجد إعلانات منشورة حالياً.", color = Ink.copy(alpha = .6f))
+                            else -> ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured", "bottom_banner") }
+                                .sortedBy { if (it.placement == "bottom_banner") 1 else 0 }
+                                .forEach { ad ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
                                     if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
                                 }) {
@@ -2129,11 +2126,6 @@ private fun StoreRoot(
                                     }
                                 }
                             }
-                        }
-                    }
-                    item {
-                        OutlinedButton(onClick = onOpenLegacy, modifier = Modifier.fillMaxWidth()) {
-                            Text("فتح وظائف المتجر الحالية (مرحلياً)")
                         }
                     }
                 } else {
