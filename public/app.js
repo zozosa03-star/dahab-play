@@ -1642,7 +1642,26 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       const response = await fetch("/api/ads", { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } });
       if (!response.ok) return;
       const data = await response.json();
-      const ads = Array.isArray(data.ads) ? data.ads : [];
+      const configuredModules = window.DahabCloudConfig?.home?.modules;
+      const enabledModules = new Set(Array.isArray(configuredModules)
+        ? configuredModules.map(value => String(value).trim().toLowerCase())
+        : ["text", "image_slider", "video", "gif", "bottom_banner"]);
+      const moduleByPlacement = {
+        ticker: "text",
+        home_slider: "image_slider",
+        video: "video",
+        gif: "gif",
+        bottom_banner: "bottom_banner"
+      };
+      const ads = (Array.isArray(data.ads) ? data.ads : []).filter(ad => {
+        const module = moduleByPlacement[ad.placement];
+        return !module || enabledModules.has(module);
+      });
+      Object.values(hosts).forEach(host => {
+        if (!host) return;
+        host.replaceChildren();
+        host.hidden = true;
+      });
       const byPlacement = name => ads.filter(ad => ad.placement === name);
       const tickerAds = byPlacement("ticker");
       if (hosts.ticker && tickerAds.length) {
@@ -1692,4 +1711,5 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
     }
   }
   load();
+  document.addEventListener("dahab:cloud-config", load);
 })();
