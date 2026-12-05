@@ -39,17 +39,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/dahab-signing"
+          SIGNING_STAGE="$RUNNER_TEMP/dahab-signing-download"
+          SIGNING_BACKUP="$RUNNER_TEMP/dahab-signing-backup"
+          mkdir -p "$SIGNING_STAGE" "$SIGNING_BACKUP"
           ARTIFACT_NAME="dahab-play-release-signed-v1.3.0"
           SOURCE_RUN=""
           while IFS= read -r CANDIDATE_RUN; do
             [ -n "$CANDIDATE_RUN" ] || continue
-            rm -rf "$RUNNER_TEMP/dahab-signing"
-            mkdir -p "$RUNNER_TEMP/dahab-signing"
-            if gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir "$RUNNER_TEMP/dahab-signing" >/dev/null 2>&1; then
-              KEYSTORE_FILE="$(find "$RUNNER_TEMP/dahab-signing" -type f -name '*.jks' -print -quit)"
-              CREDENTIALS_FILE="$(find "$RUNNER_TEMP/dahab-signing" -type f -name 'KEEP-PRIVATE-signing-credentials.txt' -print -quit)"
-              if [ -n "$KEYSTORE_FILE" ] && [ -n "$CREDENTIALS_FILE" ]; then
+            rm -rf "$SIGNING_STAGE" "$SIGNING_BACKUP"
+            mkdir -p "$SIGNING_STAGE" "$SIGNING_BACKUP"
+            if gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir "$SIGNING_STAGE" >/dev/null 2>&1; then
+              FOUND_KEYSTORE="$(find "$SIGNING_STAGE" -type f -name '*.jks' -print -quit)"
+              FOUND_CREDENTIALS="$(find "$SIGNING_STAGE" -type f -name 'KEEP-PRIVATE-signing-credentials.txt' -print -quit)"
+              if [ -n "$FOUND_KEYSTORE" ] && [ -n "$FOUND_CREDENTIALS" ]; then
+                cp "$FOUND_KEYSTORE" "$SIGNING_BACKUP/dahab-play-release.jks"
+                cp "$FOUND_CREDENTIALS" "$SIGNING_BACKUP/KEEP-PRIVATE-signing-credentials.txt"
                 SOURCE_RUN="$CANDIDATE_RUN"
                 break
               fi
@@ -59,6 +63,8 @@ jobs:
             echo "::error::No complete unexpired signing backup was found. Refusing to generate a different signing key."
             exit 1
           fi
+          KEYSTORE_FILE="$SIGNING_BACKUP/dahab-play-release.jks"
+          CREDENTIALS_FILE="$SIGNING_BACKUP/KEEP-PRIVATE-signing-credentials.txt"
           STORE_PASS="$(sed -n 's/^DAHAB_STORE_PASSWORD=//p' "$CREDENTIALS_FILE" | head -n 1)"
           KEY_PASS="$(sed -n 's/^DAHAB_KEY_PASSWORD=//p' "$CREDENTIALS_FILE" | head -n 1)"
           KEY_ALIAS="$(sed -n 's/^DAHAB_KEY_ALIAS=//p' "$CREDENTIALS_FILE" | head -n 1)"
@@ -86,7 +92,7 @@ jobs:
           name: dahab-play-release-signed-v1.3.0
           path: |
             android/app/build/outputs/apk/release/app-release.apk
-            ${{ runner.temp }}/dahab-signing/
+            ${{ runner.temp }}/dahab-signing-backup/
           retention-days: 90
       - name: Build debug APK for pull request only
         if: github.event_name == 'pull_request'
