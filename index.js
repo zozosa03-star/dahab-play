@@ -2155,7 +2155,19 @@ export default {
         } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0013." }, 500); }
       }
       if (url.pathname === "/api/owner/ads/manage" && request.method === "POST") {
-        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        let body, creativeFile = null;
+        try {
+          if ((request.headers.get("content-type") || "").includes("multipart/form-data")) {
+            const form = await request.formData();
+            body = Object.fromEntries(form.entries());
+            creativeFile = form.get("creative");
+            if (!(creativeFile instanceof File) || !creativeFile.size) creativeFile = null;
+            body.enabled = form.get("enabled") === "true";
+          } else {
+            body = await request.json();
+            body.enabled = body?.enabled === true;
+          }
+        } catch { return json({ error: "invalid_request_body", message: "تعذر قراءة بيانات الإعلان أو الملف المرفق." }, 400); }
         const id = cleanText(body?.id, 64) || crypto.randomUUID();
         const title = cleanText(body?.title, 120);
         const contentType = cleanText(body?.content_type || "html", 16);
