@@ -38,7 +38,9 @@ async function passwordHash(password, saltHex) {
 function cookieValue(request, name) {
   const cookies = request.headers.get("cookie") || "";
   const entry = cookies.split(";").map(part => part.trim()).find(part => part.startsWith(name + "="));
-  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : "";
+  if (!entry) return "";
+  try { return decodeURIComponent(entry.slice(name.length + 1)); }
+  catch { return ""; }
 }
 function sessionCookie(token, maxAge = SESSION_TTL_SECONDS) {
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Lax`;
@@ -46,7 +48,7 @@ function sessionCookie(token, maxAge = SESSION_TTL_SECONDS) {
 function sameOrigin(request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
-  try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
+  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
 async function currentUser(request, env) {
   if (!env.DB) return null;
