@@ -65,6 +65,19 @@ test("owner ad ordering rejects duplicate IDs", async () => {
   assert.equal(body.error, "invalid_order");
 });
 
+test("fresh local database applies the ad-order migration after the base schema", async () => {
+  const [schema, migration, packageJson] = await Promise.all([
+    readFile(new URL("../schema.sql", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0015_owner_ad_ordering.sql", import.meta.url), "utf8"),
+    readFile(new URL("../package.json", import.meta.url), "utf8")
+  ]);
+  const adsTable = schema.match(/CREATE TABLE IF NOT EXISTS ads \(([\s\S]*?)\n\);/);
+  assert.ok(adsTable);
+  assert.doesNotMatch(adsTable[1], /sort_order/);
+  assert.match(migration, /ALTER TABLE ads ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 1000000/);
+  assert.match(JSON.parse(packageJson).scripts["db:local"], /schema\.sql.*0015_owner_ad_ordering\.sql/);
+});
+
 test("owner panel exposes controls to move and persist ad ordering", async () => {
   const [adminHtml, adminScript] = await Promise.all([
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
