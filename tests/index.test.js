@@ -1244,3 +1244,19 @@ test("verified advertiser campaign publishes with an explicit finite schedule", 
   assert.ok(statements.some(sql => /UPDATE ad_inquiries SET published_ad_id/.test(sql)));
   assert.ok(statements.some(sql => /INSERT INTO audit_log/.test(sql)));
 });
+
+
+test("owner advertising colors target rendered web ad placements", async () => {
+  const [stylesheet, cloudScript, renderer] = await Promise.all([
+    readFile(new URL("../public/style.css", import.meta.url), "utf8"),
+    readFile(new URL("../public/cloud-config.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8")
+  ]);
+  assert.match(cloudScript, /--dahab-ad-text/);
+  assert.match(cloudScript, /--dahab-ad-background/);
+  assert.match(cloudScript, /--dahab-ad-highlight/);
+  assert.match(renderer, /className = "live-ad-card"/);
+  assert.match(stylesheet, /\.live-ad-card[\s\S]*?var\(--dahab-ad-background/);
+  assert.match(stylesheet, /\.live-ad-ticker[\s\S]*?var\(--dahab-ad-background/);
+  assert.match(stylesheet, /\.live-ad-card strong[\s\S]*?var\(--dahab-ad-highlight/);
+});
