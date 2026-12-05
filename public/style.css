@@ -1089,3 +1089,65 @@ body:has(.live-ad-bottom:not([hidden])) .assistant{bottom:138px}
 .ad{color:var(--dahab-ad-text);background:var(--dahab-ad-background);border-color:var(--dahab-ad-highlight)}
 .ad small,.ad button{color:var(--dahab-ad-highlight)}
 .ad button{border-color:var(--dahab-ad-highlight)}
+
+
+/* Cloud-managed light appearance: complements the existing dark palette. */
+html[data-store-theme="light"]{
+  color-scheme:light;
+  --bg:#f5f4ef;--panel:#ffffff;--surface:#ffffff;--gold:#9a6b13;--gold-deep:#80560d;
+  --gold-soft:#f5ead0;--gold-line:#e1d1ad;--muted:#6d675b;--dahab-text:#25251f;
+}
+html[data-store-theme="light"],html[data-store-theme="light"] body{
+  background:var(--bg)!important;color:var(--dahab-text)!important;
+}
+html[data-store-theme="light"] .top,
+html[data-store-theme="light"] .cats,
+html[data-store-theme="light"] .category-tabs,
+html[data-store-theme="light"] .store-layout,
+html[data-store-theme="light"] .store-content,
+html[data-store-theme="light"] main,
+html[data-store-theme="light"] .view-panel,
+html[data-store-theme="light"] .bottom-nav{
+  background:var(--bg)!important;color:var(--dahab-text)!important;border-color:var(--gold-line)!important;
+}
+html[data-store-theme="light"] .app,
+html[data-store-theme="light"] .empty,
+html[data-store-theme="light"] .reserved-apps,
+html[data-store-theme="light"] .reserved-app-slot,
+html[data-store-theme="light"] .store-menu,
+html[data-store-theme="light"] .settings-card,
+html[data-store-theme="light"] #points-panel{
+  background:var(--panel)!important;color:var(--dahab-text)!important;border-color:var(--gold-line)!important;
+}
+html[data-store-theme="light"] input,
+html[data-store-theme="light"] select,
+html[data-store-theme="light"] textarea,
+html[data-store-theme="light"] .search-capsule,
+html[data-store-theme="light"] button,
+html[data-store-theme="light"] .menu-link,
+html[data-store-theme="light"] .view-button{
+  background:var(--panel);color:var(--dahab-text);border-color:var(--gold-line);
+}
+html[data-store-theme="light"] .brand,
+html[data-store-theme="light"] .section-head h2,
+html[data-store-theme="light"] h1,
+html[data-store-theme="light"] h2,
+html[data-store-theme="light"] h3{
+  color:var(--gold)!important;
+}
+html[data-store-theme="light"] .app p,
+html[data-store-theme="light"] .app .meta,
+html[data-store-theme="light"] .panel-note,
+html[data-store-theme="light"] .section-head span,
+html[data-store-theme="light"] footer{color:var(--muted)!important}
+html[data-store-theme="light"] #auth-dialog,
+html[data-store-theme="light"] #advertise-dialog,
+html[data-store-theme="light"] #app-detail-dialog{
+  background:var(--panel)!important;color:var(--dahab-text)!important;border-color:var(--gold-line)!important;
+}
+html[data-store-theme="light"] .ad,
+html[data-store-theme="light"] [data-advertisement]{
+  background:var(--dahab-ad-background,#fff8e8)!important;color:var(--dahab-ad-text,#40351f)!important;border-color:var(--dahab-ad-highlight,var(--gold))!important;
+}
+html[data-store-theme="light"] .ad strong,
+html[data-store-theme="light"] [data-advertisement] strong{color:var(--dahab-ad-highlight,var(--gold))!important}
