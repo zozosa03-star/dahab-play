@@ -1406,7 +1406,14 @@ advertiseForm?.addEventListener("submit", async event => {
           frame.setAttribute("loading","lazy");
           frame.style.cssText="display:block;width:100%;min-height:180px;max-height:320px;border:0;border-radius:12px;background:#fff";
           frame.srcdoc=ad.html_code;
-          root.replaceChildren(frame);
+          frame.style.pointerEvents="none";
+          const target=safeUrl(ad.target_url||"");
+          if(target){
+            const link=document.createElement("a");
+            link.href=target;link.target="_blank";link.rel="noopener noreferrer sponsored";
+            link.setAttribute("aria-label","فتح "+String(ad.title||"الإعلان").slice(0,120));
+            link.append(frame);root.replaceChildren(link);
+          }else root.replaceChildren(frame);
         }else{
           const fragment=document.createDocumentFragment();
           const target=safeUrl(ad.target_url||"");
