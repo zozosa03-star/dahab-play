@@ -26,8 +26,19 @@
     Object.entries(vars).forEach(([name,value])=>{if(typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value))document.documentElement.style.setProperty(name,value)});
     document.documentElement.dataset.cloudConfig = "loaded";
     document.getElementById("cloud-config-warning")?.remove();
-    const allowed = Array.isArray(config.navigation?.categories) ? new Set(config.navigation.categories.map(String)) : null;
-    if (allowed) document.querySelectorAll("#categories [data-category]").forEach(button => { button.hidden = !allowed.has(button.dataset.category); });
+    const categoryNames = ["تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة"];
+    const configuredCategories = config.navigation?.categories;
+    if (Array.isArray(configuredCategories)) {
+      const allowed = new Set(configuredCategories.map(value => String(value).trim()).filter(value => categoryNames.includes(value)));
+      document.querySelectorAll("#categories [data-category]").forEach(button => {
+        button.hidden = !allowed.has(button.dataset.category);
+      });
+      const active = document.querySelector("#categories [data-category].active");
+      if (active?.hidden) {
+        const firstVisible = document.querySelector("#categories [data-category]:not([hidden])");
+        if (firstVisible) firstVisible.click();
+      }
+    }
     const labels = config.labels && typeof config.labels === "object" ? config.labels : {};
     Object.entries(labels).forEach(([key, value]) => {
       if (!/^[a-z0-9_-]{1,48}$/i.test(key) || typeof value !== "string") return;
