@@ -1151,3 +1151,30 @@ html[data-store-theme="light"] [data-advertisement]{
 }
 html[data-store-theme="light"] .ad strong,
 html[data-store-theme="light"] [data-advertisement] strong{color:var(--dahab-ad-highlight,var(--gold))!important}
+
+
+/* Apply the owner-managed advertising palette to the actual live ad components. */
+.live-ad-ticker,
+.live-ad-ticker-track,
+.live-ad-ticker-track a,
+.live-ad-card,
+.live-ad-bottom .live-ad-card{
+  background:var(--dahab-ad-background,var(--dahab-primary))!important;
+  color:var(--dahab-ad-text,#fff)!important;
+  border-color:var(--dahab-ad-highlight,var(--gold))!important;
+}
+.live-ad-card strong,
+.live-ad-card h2,
+.live-ad-card h3,
+.live-ad-ticker-track a:hover{
+  color:var(--dahab-ad-highlight,var(--gold))!important;
+}
+.live-ad-card p,
+.live-ad-card span,
+.live-ad-ticker-track{
+  color:var(--dahab-ad-text,#fff);
+}
+.live-ad-card a,
+.live-ad-ticker-track a{
+  color:var(--dahab-ad-highlight,var(--gold));
+}
