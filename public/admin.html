@@ -74,6 +74,24 @@
 <label class="field">لون تمييز الإعلان<input type="color" data-cloud-color="adHighlight" value="#D4AF37"></label>
 </div>
 <div class="actions"><button type="button" id="cloud-colors-apply">تطبيق الألوان على الإعدادات</button></div>
+<h3>معاينة الثيم وحفظ القوالب</h3>
+<p class="note">تظهر المعاينة فور تغيير الألوان دون نشرها للزوار. يمكنك حفظ عدة قوالب واستعادتها، ثم حفظ الإعدادات السحابية لنشر الثيم المختار.</p>
+<div class="form-grid">
+<label class="field">اسم الثيم<input id="cloud-theme-name" maxlength="40" placeholder="مثلاً: الذهبي الداكن"></label>
+<label class="field">الثيمات المحفوظة<select id="cloud-theme-list"><option value="">لا توجد ثيمات محفوظة</option></select></label>
+</div>
+<div class="actions">
+<button type="button" id="cloud-theme-save">حفظ الثيم الحالي</button>
+<button type="button" id="cloud-theme-apply">استعادة الثيم المحدد</button>
+<button type="button" class="danger" id="cloud-theme-delete">حذف الثيم المحدد</button>
+</div>
+<div id="cloud-theme-preview" style="border:2px solid #D4AF37;border-radius:14px;padding:18px;background:#FFFFFF;color:#172B27">
+<strong>معاينة دهب بلاي</strong>
+<p>هذا نموذج لبطاقة تطبيق ونص إعلان، لتشاهد تباين الألوان قبل الحفظ.</p>
+<div style="padding:12px;border-radius:10px;background:#073D35;color:#FFFFFF;border:1px solid #D4AF37">
+<b>إعلان تجريبي</b><p style="color:#D4AF37;margin:6px 0 0">كلمة مميزة داخل الإعلان</p>
+</div>
+</div>
 <label class="field">إعدادات المتجر السحابية<textarea id="cloud-config-json" rows="22" spellcheck="false" dir="ltr" style="font-family:ui-monospace,monospace;text-align:left"></textarea></label>
 <div class="actions"><button class="primary" id="cloud-save" type="button">حفظ ونشر الإعدادات السحابية</button></div>
 <p id="cloud-status" class="status" role="status" aria-live="polite"></p>
@@ -328,6 +346,42 @@ function syncCloudColorInputs(config){
  const values={primary:a.primaryColor||"#073D35",accent:a.accentColor||"#D4AF37",background:a.backgroundColor||"#F5F0E6",surface:a.surfaceColor||"#FFFFFF",text:a.textColor||"#172B27",adText:ad.textColor||"#FFFFFF",adBackground:ad.backgroundColor||"#073D35",adHighlight:ad.highlightColor||"#D4AF37"};
  Object.entries(values).forEach(([key,value])=>{const input=document.querySelector('[data-cloud-color="'+key+'"]');if(input&&/^#[0-9a-f]{6}$/i.test(value))input.value=value});
 }
+function cloudReadTheme(){
+ const val=key=>document.querySelector('[data-cloud-color="'+key+'"]').value;
+ return {appearance:{primaryColor:val("primary"),accentColor:val("accent"),backgroundColor:val("background"),surfaceColor:val("surface"),textColor:val("text")},advertising:{textColor:val("adText"),backgroundColor:val("adBackground"),highlightColor:val("adHighlight")}};
+}
+function cloudPaintPreview(theme){
+ const p=$("#cloud-theme-preview"),a=theme.appearance||{},ad=theme.advertising||{};
+ p.style.background=a.surfaceColor||"#FFFFFF";p.style.color=a.textColor||"#172B27";p.style.borderColor=a.accentColor||"#D4AF37";
+ const sample=p.querySelector("div");sample.style.background=ad.backgroundColor||"#073D35";sample.style.color=ad.textColor||"#FFFFFF";sample.style.borderColor=ad.highlightColor||"#D4AF37";
+ sample.querySelector("p").style.color=ad.highlightColor||"#D4AF37";
+}
+function cloudRenderThemes(config){
+ const list=$("#cloud-theme-list"),themes=Array.isArray(config.themes)?config.themes:[];
+ list.innerHTML=themes.length?themes.map((t,i)=>'<option value="'+i+'">'+esc(t.name||("ثيم "+(i+1)))+'</option>').join(""):'<option value="">لا توجد ثيمات محفوظة</option>';
+}
+function cloudSetColorInputs(theme){
+ const a=theme.appearance||{},ad=theme.advertising||{},values={primary:a.primaryColor,accent:a.accentColor,background:a.backgroundColor,surface:a.surfaceColor,text:a.textColor,adText:ad.textColor,adBackground:ad.backgroundColor,adHighlight:ad.highlightColor};
+ Object.entries(values).forEach(([key,value])=>{const el=document.querySelector('[data-cloud-color="'+key+'"]');if(el&&/^#[0-9a-f]{6}$/i.test(value||""))el.value=value});
+ cloudPaintPreview(theme);
+}
+function cloudConfigFromEditor(){return JSON.parse($("#cloud-config-json").value)}
+function cloudWriteThemeToEditor(theme){
+ const config=cloudConfigFromEditor();config.appearance={...(config.appearance||{}),...(theme.appearance||{})};config.advertising={...(config.advertising||{}),...(theme.advertising||{})};$("#cloud-config-json").value=JSON.stringify(config,null,2);cloudSetColorInputs(theme);
+}
+$("#cloud-theme-save").addEventListener("click",()=>{
+ try{const config=cloudConfigFromEditor(),name=$("#cloud-theme-name").value.trim();if(!name)throw Error("اكتب اسماً للثيم أولاً.");
+ const themes=Array.isArray(config.themes)?config.themes:[],theme={name, ...cloudReadTheme()};const old=themes.findIndex(t=>t.name===name);if(old>=0)themes[old]=theme;else themes.push(theme);
+ config.themes=themes;$("#cloud-config-json").value=JSON.stringify(config,null,2);cloudRenderThemes(config);$("#cloud-theme-list").value=String(old>=0?old:themes.length-1);$("#cloud-status").textContent="حُفظ الثيم في المحرر. اضغط حفظ ونشر الإعدادات السحابية لتثبيته.";
+ }catch(e){$("#cloud-status").textContent=e.message}
+});
+$("#cloud-theme-apply").addEventListener("click",()=>{
+ try{const config=cloudConfigFromEditor(),index=Number($("#cloud-theme-list").value),theme=config.themes?.[index];if(!theme)throw Error("اختر ثيماً محفوظاً.");cloudWriteThemeToEditor(theme);$("#cloud-status").textContent="تمت استعادة الثيم في المعاينة والمحرر. احفظ لنشره."}catch(e){$("#cloud-status").textContent=e.message}
+});
+$("#cloud-theme-delete").addEventListener("click",()=>{
+ try{const config=cloudConfigFromEditor(),index=Number($("#cloud-theme-list").value);if(!Array.isArray(config.themes)||!config.themes[index])throw Error("اختر ثيماً لحذفه.");config.themes.splice(index,1);$("#cloud-config-json").value=JSON.stringify(config,null,2);cloudRenderThemes(config);$("#cloud-status").textContent="حُذف الثيم من المحرر. اضغط حفظ لتأكيد الحذف."}catch(e){$("#cloud-status").textContent=e.message}
+});
+document.querySelectorAll("[data-cloud-color]").forEach(el=>el.addEventListener("input",()=>cloudPaintPreview(cloudReadTheme())));
 function applyCloudColorInputs(){
  const box=$("#cloud-config-json"),config=JSON.parse(box.value),a=config.appearance||(config.appearance={}),ad=config.advertising||(config.advertising={});
  const val=key=>document.querySelector('[data-cloud-color="'+key+'"]').value;
@@ -339,7 +393,7 @@ $("#cloud-colors-apply").addEventListener("click",()=>{try{applyCloudColorInputs
 async function loadCloudConfig(){
  const box=$("#cloud-config-json"),label=$("#cloud-status");
  label.textContent="جارٍ تحميل الإعدادات السحابية...";
- try{const d=await api("/api/owner/cloud-config");box.value=JSON.stringify(d.config,null,2);syncCloudColorInputs(d.config);label.textContent=d.updated_at?"آخر تحديث: "+d.updated_at:"لم تُحفظ إعدادات مخصصة بعد؛ المعروض هو الإعداد الافتراضي."}
+ try{const d=await api("/api/owner/cloud-config");box.value=JSON.stringify(d.config,null,2);syncCloudColorInputs(d.config);cloudRenderThemes(d.config);cloudPaintPreview({appearance:d.config.appearance||{},advertising:d.config.advertising||{}});label.textContent=d.updated_at?"آخر تحديث: "+d.updated_at:"لم تُحفظ إعدادات مخصصة بعد؛ المعروض هو الإعداد الافتراضي."}
  catch(e){label.textContent=e.message}
 }
 $("#cloud-refresh").addEventListener("click",loadCloudConfig);
