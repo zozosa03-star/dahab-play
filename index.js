@@ -1711,6 +1711,23 @@ export default {
         let serialized; try { serialized = JSON.stringify(config); } catch { return json({ error: "invalid_config" }, 400); }
         if (serialized.length > 48000 || Number(config.version) !== 1) return json({ error: "config_too_large_or_unsupported", message: "حجم الإعدادات كبير أو إصدارها غير مدعوم." }, 400);
         if (config.home && config.home.mode !== "ads_only") return json({ error: "invalid_home_mode", message: "الرئيسية في دهب بلاي مخصصة للإعلانات فقط." }, 400);
+        const colorFields = {
+          appearance: ["accentColor", "primaryColor", "backgroundColor", "surfaceColor", "textColor"],
+          advertising: ["textColor", "backgroundColor", "highlightColor"]
+        };
+        for (const [section, fields] of Object.entries(colorFields)) {
+          const values = config[section];
+          if (values === undefined) continue;
+          if (!values || typeof values !== "object" || Array.isArray(values)) return json({ error: "invalid_colors", message: "إعدادات الألوان غير صالحة." }, 400);
+          for (const field of fields) {
+            if (values[field] !== undefined && (typeof values[field] !== "string" || !/^#[0-9a-f]{6}$/i.test(values[field]))) {
+              return json({ error: "invalid_colors", message: "يجب أن تكون جميع الألوان بصيغة HEX صحيحة مثل #073D35." }, 400);
+            }
+          }
+        }
+        if (config.appearance?.theme !== undefined && !["light", "dark"].includes(config.appearance.theme)) {
+          return json({ error: "invalid_theme", message: "اختر النمط الفاتح أو الداكن." }, 400);
+        }
         const allowedCategories = ["تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة"];
         if (config.navigation?.categories !== undefined) {
           const categories = config.navigation.categories;
