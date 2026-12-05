@@ -12,7 +12,7 @@
     "test": "node --test",
     "db:auth:local": "wrangler d1 execute dahab-play --local --file=./migrations/0002_auth.sql",
     "db:auth:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0002_auth.sql",
-    "build": "node --check index.js && node --check public/app.js && node --check public/prayer.js && node --check public/service-worker.js && node --check public/contact.js",
+    "build": "node --check index.js && node --check public/cloud-config.js && node --check public/app.js && node --check public/prayer.js && node --check public/service-worker.js && node --check public/contact.js",
     "db:updates:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0003_app_updates.sql",
     "db:updates:local": "wrangler d1 execute dahab-play --local --file=./migrations/0003_app_updates.sql",
     "db:support:local": "wrangler d1 execute dahab-play --local --file=./migrations/0004_support_messages.sql",
