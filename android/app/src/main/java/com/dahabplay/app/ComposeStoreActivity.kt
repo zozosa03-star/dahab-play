@@ -1028,7 +1028,7 @@ private fun StoreRoot(
                             contentAlignment = Alignment.Center
                         ) {
                             if (fixedAd.contentType == "html" && fixedAd.htmlCode.isNotBlank()) {
-                                AdHtmlContent(fixedAd.htmlCode)
+                                AdHtmlContent(fixedAd.htmlCode, 60.dp)
                             } else if (fixedAd.contentType == "video" && fixedAd.imageUrl.startsWith("https://")) {
                                 AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(fixedAd.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(60.dp), update = { video -> if (!video.isPlaying) video.start() })
                             } else if ((fixedAd.contentType == "image" || fixedAd.contentType == "gif") && fixedAd.imageUrl.startsWith("https://")) {
@@ -1736,7 +1736,7 @@ private fun StoreRoot(
                             }) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(slide.title, color = Emerald, fontWeight = FontWeight.Bold)
-                                    if (slide.contentType == "html" && slide.htmlCode.isNotBlank()) AdHtmlContent(slide.htmlCode)
+                                    if (slide.contentType == "html" && slide.htmlCode.isNotBlank()) AdHtmlContent(slide.htmlCode, 200.dp)
                                     if (slide.contentType == "video" && slide.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(slide.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(200.dp), update = { video -> if (!video.isPlaying) video.start() })
                                     if ((slide.contentType == "image" || slide.contentType == "gif") && slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(200.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                                     if (slide.textContent.isNotBlank()) Text(slide.textContent, color = Ink)
@@ -1921,9 +1921,9 @@ private fun AdSlot(title: String, subtitle: String) {
 
 
 @Composable
-private fun AdHtmlContent(html: String) {
+private fun AdHtmlContent(html: String, height: androidx.compose.ui.unit.Dp = 640.dp) {
     AndroidView(
-        modifier = Modifier.fillMaxWidth().height(640.dp),
+        modifier = Modifier.fillMaxWidth().height(height),
         factory = { context ->
             WebView(context).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
