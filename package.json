@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:local": "wrangler d1 execute dahab-play --local --file=./schema.sql && wrangler d1 execute dahab-play --local --file=./migrations/0006_visitor_analytics.sql && wrangler d1 execute dahab-play --local --file=./migrations/0012_owner_app_download_points.sql && wrangler d1 execute dahab-play --local --file=./migrations/0014_owner_cloud_config.sql && wrangler d1 execute dahab-play --local --file=./migrations/0015_owner_ad_ordering.sql",
+    "db:local": "wrangler d1 execute dahab-play --local --file=./schema.sql && wrangler d1 execute dahab-play --local --file=./migrations/0006_visitor_analytics.sql && wrangler d1 execute dahab-play --local --file=./migrations/0007_app_sources.sql && wrangler d1 execute dahab-play --local --file=./migrations/0008_user_library.sql && wrangler d1 execute dahab-play --local --file=./migrations/0009_reward_offers_and_levels.sql && wrangler d1 execute dahab-play --local --file=./migrations/0010_developer_lifetime_payments.sql && wrangler d1 execute dahab-play --local --file=./migrations/0011_developer_access_requests.sql && wrangler d1 execute dahab-play --local --file=./migrations/0012_owner_app_download_points.sql && wrangler d1 execute dahab-play --local --file=./migrations/0013_advertising_campaign_workflow.sql && wrangler d1 execute dahab-play --local --file=./migrations/0014_owner_cloud_config.sql && wrangler d1 execute dahab-play --local --file=./migrations/0015_owner_ad_ordering.sql",
     "db:apply": "wrangler d1 execute dahab-play --remote --file=./schema.sql",
     "test": "node --test",
     "db:auth:local": "wrangler d1 execute dahab-play --local --file=./migrations/0002_auth.sql",
