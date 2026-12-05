@@ -99,7 +99,15 @@ CREATE TABLE IF NOT EXISTS ads (
   enabled INTEGER NOT NULL DEFAULT 0,
   impressions INTEGER NOT NULL DEFAULT 0,
   clicks INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  content_type TEXT NOT NULL DEFAULT 'html',
+  html_code TEXT,
+  placement TEXT NOT NULL DEFAULT 'home_banner',
+  text_content TEXT,
+  asset_key TEXT,
+  advertiser_inquiry_id TEXT,
+  updated_by TEXT,
+  file_type TEXT
 );
 
 -- Owner-managed fixed fees. Amounts are stored in minor currency units.
@@ -213,7 +221,15 @@ CREATE TABLE IF NOT EXISTS ad_inquiries (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   reviewed_by TEXT,
   reviewed_at TEXT,
-  review_note TEXT
+  review_note TEXT,
+  quoted_amount_minor INTEGER,
+  currency TEXT NOT NULL DEFAULT 'SYP',
+  duration_days INTEGER,
+  placement TEXT NOT NULL DEFAULT 'home_banner',
+  payment_reference TEXT,
+  payment_status TEXT NOT NULL DEFAULT 'not_requested',
+  payment_review_note TEXT,
+  published_ad_id TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_ad_inquiries_status ON ad_inquiries(status, created_at);
 
@@ -340,3 +356,93 @@ CREATE TABLE IF NOT EXISTS developer_requests (
   FOREIGN KEY(reviewed_by) REFERENCES users(uid)
 );
 CREATE INDEX IF NOT EXISTS idx_developer_requests_status ON developer_requests(status, created_at);
+
+-- Developer lifetime payment and owner download reward tables (migrations 0010 and 0012).
+PRAGMA foreign_keys = ON;
+
+-- Developer lifetime plan and manual Sham Cash verification.
+-- Apply only after review; this file does not alter a live database by itself.
+CREATE TABLE IF NOT EXISTS developer_payment_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  provider TEXT NOT NULL DEFAULT 'sham_cash',
+  account_identifier TEXT NOT NULL,
+  amount_usd INTEGER NOT NULL DEFAULT 15 CHECK (amount_usd = 15),
+  plan_name TEXT NOT NULL DEFAULT 'lifetime',
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_by TEXT
+);
+INSERT OR IGNORE INTO developer_payment_settings (id, provider, account_identifier, amount_usd, plan_name)
+VALUES (1, 'sham_cash', '9731711f46350e9c572ddde3350cb1b5', 15, 'lifetime');
+
+CREATE TABLE IF NOT EXISTS developer_payment_requests (
+  id TEXT PRIMARY KEY,
+  uid TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'sham_cash',
+  amount_usd INTEGER NOT NULL DEFAULT 15 CHECK (amount_usd = 15),
+  transaction_code TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_at TEXT,
+  reviewed_by TEXT,
+  review_note TEXT,
+  UNIQUE(uid, transaction_code),
+  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE,
+  FOREIGN KEY(reviewed_by) REFERENCES users(uid)
+);
+CREATE INDEX IF NOT EXISTS idx_developer_payment_requests_status ON developer_payment_requests(status, submitted_at);
+CREATE INDEX IF NOT EXISTS idx_developer_payment_requests_uid ON developer_payment_requests(uid, submitted_at);
+
+CREATE TABLE IF NOT EXISTS developer_lifetime_subscriptions (
+  uid TEXT PRIMARY KEY,
+  plan_name TEXT NOT NULL DEFAULT 'lifetime',
+  amount_usd INTEGER NOT NULL DEFAULT 15 CHECK (amount_usd = 15),
+  payment_request_id TEXT NOT NULL UNIQUE,
+  activated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  activated_by TEXT NOT NULL,
+  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE,
+  FOREIGN KEY(payment_request_id) REFERENCES developer_payment_requests(id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_developer_payment_transaction_code
+  ON developer_payment_requests(transaction_code);
+
+
+-- Owner-controlled per-app download rewards.
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS app_point_rewards (
+  app_id TEXT PRIMARY KEY,
+  points INTEGER NOT NULL CHECK(points > 0 AND points <= 1000000),
+  enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+  updated_by TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(app_id) REFERENCES apps(id) ON DELETE CASCADE,
+  FOREIGN KEY(updated_by) REFERENCES users(uid)
+);
+
+CREATE TABLE IF NOT EXISTS app_point_claims (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL,
+  uid TEXT NOT NULL,
+  points_awarded INTEGER NOT NULL CHECK(points_awarded > 0),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','completed')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  completed_at TEXT,
+  UNIQUE(app_id, uid),
+  FOREIGN KEY(app_id) REFERENCES apps(id) ON DELETE CASCADE,
+  FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_app_point_claims_user ON app_point_claims(uid, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_points_ledger_app_download_reference
+ON points_ledger(reference_id)
+WHERE reason='app_download_reward' AND reference_id IS NOT NULL;
+
+
+-- Indexes introduced by advertising migration 0013; columns are defined above for fresh databases.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ads_advertiser_inquiry
+ON ads(advertiser_inquiry_id) WHERE advertiser_inquiry_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_ads_public_placement
+ON ads(enabled, placement, starts_at, ends_at);
+CREATE INDEX IF NOT EXISTS idx_ad_inquiries_payment
+ON ad_inquiries(payment_status, status, created_at);
