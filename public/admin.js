@@ -300,6 +300,19 @@ document.querySelectorAll("[data-cloud-color]").forEach(el=>{
  hex.addEventListener("change",()=>{const value=hex.value.trim();if(!/^#[0-9a-f]{6}$/i.test(value)){hex.setCustomValidity("أدخل كود HEX صحيحاً مثل #073D35");hex.reportValidity();return}hex.setCustomValidity("");el.value=value;cloudPaintPreview(cloudReadTheme())});
 });
 $("#cloud-theme-mode")?.addEventListener("change",()=>cloudPaintPreview(cloudReadTheme()));
+const cloudCategoryNames=["تواصل","ألعاب","أدوات","تعليم","تعديل","ترفيه","كتب","تسوق","خدمات","سفر","رياضة"];
+function syncCloudCategoryInputs(config){
+ const configured=Array.isArray(config?.navigation?.categories)?new Set(config.navigation.categories.map(String)):new Set(cloudCategoryNames);
+ document.querySelectorAll("[data-cloud-category]").forEach(input=>{input.checked=configured.has(input.dataset.cloudCategory)});
+}
+function applyCloudCategoryInputs(){
+ const box=$("#cloud-config-json"),config=JSON.parse(box.value);
+ config.navigation=config.navigation||{};
+ config.navigation.categories=Array.from(document.querySelectorAll("[data-cloud-category]:checked"),input=>input.dataset.cloudCategory);
+ box.value=JSON.stringify(config,null,2);
+ $("#cloud-status").textContent="تم تحديث التصنيفات في الإعدادات. اضغط حفظ ونشر الإعدادات السحابية لتطبيقها على الموقع والتطبيق.";
+}
+$("#cloud-categories-apply")?.addEventListener("click",()=>{try{applyCloudCategoryInputs()}catch(e){$("#cloud-status").textContent="تعذر تحديث التصنيفات: "+e.message}});
 function applyCloudColorInputs(){
  const box=$("#cloud-config-json"),config=JSON.parse(box.value),a=config.appearance||(config.appearance={}),ad=config.advertising||(config.advertising={});
  const val=key=>document.querySelector('[data-cloud-color="'+key+'"]').value;
@@ -311,7 +324,7 @@ $("#cloud-colors-apply").addEventListener("click",()=>{try{applyCloudColorInputs
 async function loadCloudConfig(){
  const box=$("#cloud-config-json"),label=$("#cloud-status");
  label.textContent="جارٍ تحميل الإعدادات السحابية...";
- try{const d=await api("/api/owner/cloud-config");box.value=JSON.stringify(d.config,null,2);syncCloudColorInputs(d.config);cloudRenderThemes(d.config);cloudPaintPreview({appearance:d.config.appearance||{},advertising:d.config.advertising||{}});label.textContent=d.updated_at?"آخر تحديث: "+d.updated_at:"لم تُحفظ إعدادات مخصصة بعد؛ المعروض هو الإعداد الافتراضي."}
+ try{const d=await api("/api/owner/cloud-config");box.value=JSON.stringify(d.config,null,2);syncCloudColorInputs(d.config);syncCloudCategoryInputs(d.config);cloudRenderThemes(d.config);cloudPaintPreview({appearance:d.config.appearance||{},advertising:d.config.advertising||{}});label.textContent=d.updated_at?"آخر تحديث: "+d.updated_at:"لم تُحفظ إعدادات مخصصة بعد؛ المعروض هو الإعداد الافتراضي."}
  catch(e){label.textContent=e.message}
 }
 $("#cloud-refresh").addEventListener("click",loadCloudConfig);
