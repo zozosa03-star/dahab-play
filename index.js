@@ -1936,7 +1936,7 @@ export default {
         const startsAt = cleanText(body?.starts_at, 40) || null;
         const endsAt = cleanText(body?.ends_at, 40) || null;
         const enabled = body?.enabled === true ? 1 : 0;
-        const datePattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/;
+        const datePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
         if (title.length < 2 || html.length < 20 || html.length > 60000 || !["html","image","gif","video","text"].includes(adType)) return json({ error: "invalid_fields", message: "تحقق من عنوان الإعلان ونوعه ومحتواه." }, 400);
         if ((startsAt && !datePattern.test(startsAt)) || (endsAt && !datePattern.test(endsAt)) || (startsAt && endsAt && startsAt >= endsAt)) return json({ error: "invalid_ad_dates", message: "تحقق من تاريخ البداية والنهاية." }, 400);
         for (const value of [targetUrl, mediaUrl]) if (value) { try { if (new URL(value).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_ad_url", message: "روابط الإعلان يجب أن تبدأ بـ HTTPS." }, 400); } }
