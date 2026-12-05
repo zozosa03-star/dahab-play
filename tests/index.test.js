@@ -857,3 +857,11 @@ test("ticker ads preserve each ad destination link", async () => {
   assert.match(appSource, /safeAdUrl\(ad\.target_url\)/);
   assert.match(appSource, /noopener noreferrer sponsored/);
 });
+
+
+test("native ticker ads keep individual destination links", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(composeSource, /val tickerAds = ads\.filter \{ it\.placement == "ticker" \}/);
+  assert.match(composeSource, /ad\.targetUrl\.startsWith\("https:\/\/"\)/);
+  assert.match(composeSource, /horizontalScroll\(rememberScrollState\(\)\)/);
+});
