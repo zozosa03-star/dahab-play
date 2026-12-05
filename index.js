@@ -788,7 +788,7 @@ async function uploadDeveloperApp(request, env) {
   const uid = await requireDeveloper(request, env);
   if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب مطوّر مفعّل." }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
-  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
+  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_lifetime_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
   if (!lifetimePlan) return json({ error: "developer_payment_required", message: "يلزم تأكيد دفع باقة المطوّر مدى الحياة بقيمة 15 دولاراً قبل رفع التطبيقات." }, 402);
   const storage = getAppFiles(env);
   if (!storage?.put || !storage?.delete) {
@@ -860,7 +860,7 @@ async function submitDeveloperUpdate(request, env, appId) {
   const uid = await requireDeveloper(request, env);
   if (!uid) return json({ error: "unauthorized" }, 401);
   if (!env.DB) return json({ error: "database_unavailable" }, 503);
-  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
+  const lifetimePlan = await env.DB.prepare("SELECT uid FROM developer_lifetime_subscriptions WHERE uid=? AND plan_name='lifetime' LIMIT 1").bind(uid).first();
   if (!lifetimePlan) return json({ error: "developer_payment_required", message: "يلزم تأكيد باقة المطوّر مدى الحياة قبل إرسال التحديثات." }, 402);
   const storage = getAppFiles(env);
   if (!storage?.put || !storage?.delete) return json({ error: "storage_not_configured", message: "التخزين السحابي غير مضبوط." }, 503);
@@ -1486,7 +1486,7 @@ export default {
       try {
         const [settings, subscription, latest] = await Promise.all([
           env.DB.prepare("SELECT provider,account_identifier,amount_usd,plan_name FROM developer_payment_settings WHERE id=1").first(),
-          env.DB.prepare("SELECT plan_name,activated_at FROM developer_subscriptions WHERE uid=?").bind(user.uid).first(),
+          env.DB.prepare("SELECT plan_name,activated_at FROM developer_lifetime_subscriptions WHERE uid=?").bind(user.uid).first(),
           env.DB.prepare("SELECT id,status,transaction_code,submitted_at,review_note FROM developer_payment_requests WHERE uid=? ORDER BY submitted_at DESC LIMIT 1").bind(user.uid).first()
         ]);
         return json({ payment: settings || null, subscription: subscription || null, latest_request: latest || null });
@@ -1502,7 +1502,7 @@ export default {
       const transactionCode = cleanText(body?.transaction_code, 100);
       if (transactionCode.length < 4) return json({ error: "invalid_transaction_code", message: "أدخل كود عملية التحويل بشكل صحيح." }, 400);
       try {
-        const active = await env.DB.prepare("SELECT uid FROM developer_subscriptions WHERE uid=? LIMIT 1").bind(user.uid).first();
+        const active = await env.DB.prepare("SELECT uid FROM developer_lifetime_subscriptions WHERE uid=? LIMIT 1").bind(user.uid).first();
         if (active) return json({ error: "already_activated", message: "باقة المطوّر مدى الحياة مفعّلة لحسابك." }, 409);
         const pending = await env.DB.prepare("SELECT id FROM developer_payment_requests WHERE uid=? AND status='pending' LIMIT 1").bind(user.uid).first();
         if (pending) return json({ error: "request_pending", message: "لديك طلب دفع قيد المراجعة بالفعل." }, 409);
@@ -1726,7 +1726,7 @@ export default {
           if (status === "approved") {
             await env.DB.batch([
               env.DB.prepare("UPDATE developer_payment_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=?,review_note=? WHERE id=? AND status='pending'").bind(uid,note,payment.id),
-              env.DB.prepare("INSERT INTO developer_subscriptions (uid,plan_name,amount_usd,payment_request_id,activated_by) SELECT ?,'lifetime',15,?,? WHERE EXISTS (SELECT 1 FROM developer_payment_requests WHERE id=? AND status='approved') ON CONFLICT(uid) DO NOTHING").bind(payment.uid,payment.id,uid,payment.id)
+              env.DB.prepare("INSERT INTO developer_lifetime_subscriptions (uid,plan_name,amount_usd,payment_request_id,activated_by) SELECT ?,'lifetime',15,?,? WHERE EXISTS (SELECT 1 FROM developer_payment_requests WHERE id=? AND status='approved') ON CONFLICT(uid) DO NOTHING").bind(payment.uid,payment.id,uid,payment.id)
             ]);
           } else {
             await env.DB.prepare("UPDATE developer_payment_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=?,review_note=? WHERE id=? AND status='pending'").bind(uid,note,payment.id).run();
