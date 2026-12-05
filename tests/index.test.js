@@ -1334,6 +1334,20 @@ test("app point reward management rejects unauthenticated reads and writes", asy
   assert.equal(databaseTouched, false, "unauthenticated requests must be rejected before database access");
 });
 
+test("user points screen reflects owner-configured app rewards and ledger reasons", async () => {
+  const [html, script] = await Promise.all([
+    readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8")
+  ]);
+  assert.match(html, /id="points-level"/);
+  assert.match(html, /تختلف مكافأة التنزيل حسب عدد النقاط الذي يحدده المالك لكل تطبيق/);
+  assert.doesNotMatch(html, /تُضاف نقطتان بعد اكتمال تنزيل/);
+  assert.match(script, /app_download_reward:\s*"مكافأة تنزيل تطبيق مكتمل"/);
+  assert.match(script, /reward_offer:\s*"مكافأة استبدال عرض"/);
+  assert.match(script, /data\.level/);
+  assert.match(script, /data\.next_level_points/);
+});
+
 test("web owner dashboard exposes per-app download reward controls", async () => {
   const [html, script] = await Promise.all([
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
