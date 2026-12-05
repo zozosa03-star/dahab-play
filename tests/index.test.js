@@ -881,3 +881,13 @@ test("native home slider renders HTML, video, image and GIF creatives", async ()
   assert.match(composeSource, /slide\.contentType == "image" \|\| slide\.contentType == "gif"/);
   assert.match(composeSource, /AdHtmlContent\(slide\.htmlCode\)/);
 });
+
+
+test("owner-created ads require an HTTPS destination URL", async () => {
+  const [workerSource, composeSource] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8")
+  ]);
+  assert.match(workerSource, /if \(!targetUrl\) return json\(\{ error: "target_url_required"/);
+  assert.match(composeSource, /رابط الوجهة عند الضغط \(مطلوب، HTTPS\)/);
+});
