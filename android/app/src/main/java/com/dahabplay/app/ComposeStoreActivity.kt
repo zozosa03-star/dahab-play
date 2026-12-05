@@ -997,9 +997,14 @@ private fun StoreRoot(
     }
     LaunchedEffect(selected, appliedQuery, cloudRefreshVersion) {
         if (selected in cloudSections) {
-            loadingApps = true
-            apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
-            loadingApps = false
+            if (selected == "رئيسية" && appliedQuery.isBlank()) {
+                apps = emptyList()
+                loadingApps = false
+            } else {
+                loadingApps = true
+                apps = loadCatalog(if (selected == "رئيسية") "" else selected, appliedQuery)
+                loadingApps = false
+            }
         } else if (selected == "لوحة المالك" && user?.role == "owner") {
             sectionBusy = true
             sectionText = loadAccountSection("لوحة المالك")
@@ -2016,12 +2021,13 @@ private fun StoreRoot(
                         Text("تصفح $selected", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
-                if (loadingApps) {
-                    item { CircularProgressIndicator(color = Gold, modifier = Modifier.size(28.dp)) }
-                } else if (apps.isEmpty()) {
-                    item { Text("ما في تطبيقات منشورة بهالقسم حالياً.", color = Ink.copy(alpha = .65f)) }
-                } else {
-                    items(apps.chunked(4), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
+                if (selected != "رئيسية" || appliedQuery.isNotBlank()) {
+                    if (loadingApps) {
+                        item { CircularProgressIndicator(color = Gold, modifier = Modifier.size(28.dp)) }
+                    } else if (apps.isEmpty()) {
+                        item { Text(if (selected == "رئيسية") "ما لقينا نتائج لهالبحث." else "ما في تطبيقات منشورة بهالقسم حالياً.", color = Ink.copy(alpha = .65f)) }
+                    } else {
+                        items(apps.chunked(4), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { app ->
                                 Column(
@@ -2041,6 +2047,7 @@ private fun StoreRoot(
                             }
                             repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
+                    }
                     }
                 }
                 if (selected == "رئيسية") {
