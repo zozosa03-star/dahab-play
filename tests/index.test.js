@@ -1348,6 +1348,14 @@ test("user points screen reflects owner-configured app rewards and ledger reason
   assert.match(script, /data\.next_level_points/);
 });
 
+test("native account points screen displays transaction history and app download rewards", async () => {
+  const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(source, /val history = data\.optJSONArray\("history"\)/);
+  assert.match(source, /app_download_reward" to "مكافأة تنزيل تطبيق مكتمل"/);
+  assert.match(source, /سجل آخر الحركات/);
+  assert.match(source, /entries\.joinToString\("\\n"\)/);
+});
+
 test("web owner dashboard exposes per-app download reward controls", async () => {
   const [html, script] = await Promise.all([
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
