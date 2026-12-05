@@ -12,7 +12,7 @@ async function checkSession(){
  }
  if(d.user?.role!=="owner"){loginPanel.hidden=false;tools.hidden=true;return}
  loginPanel.hidden=true;tools.hidden=false;
- await loadOverview();await loadApps();await loadTrustedCatalog();await loadAutomation();
+ await loadOverview();await loadApps();await loadTrustedCatalog();await loadSavedLibrarySource();await loadAutomation();
 }
 $("#login-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const b=Object.fromEntries(new FormData(form));const submit=form.querySelector('button[type="submit"]');submit.disabled=true;$("#login-status").textContent="جارٍ التحقق...";try{const d=await api("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(d.user?.role!=="owner")throw Error("هذا الحساب ليس حساب مالك.");form.reset();$("#login-status").textContent="تم تسجيل الدخول؛ جارٍ فتح لوحة الإدارة...";await checkSession()}catch(err){$("#login-status").textContent=err.message}finally{submit.disabled=false}});
 $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{location.reload()}});
@@ -83,7 +83,6 @@ $("#import-library-selected").addEventListener("click",async()=>{
  }finally{b.disabled=false}
 });
 async function loadSavedLibrarySource(){try{const d=await api("/api/owner/library-source");if(d.source_url)$("#owner-library-source-form").elements.source_url.value=d.source_url}catch{}}
-loadSavedLibrarySource();
 
 let trusted2113Catalog=[];
 let imported2113Count=0;
