@@ -872,3 +872,12 @@ test("owner ad editor exposes the bottom banner placement", async () => {
   const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
   assert.match(composeSource, /الموضع: home_banner \/ home_slider \/ video \/ gif \/ ticker \/ featured \/ bottom_banner/);
 });
+
+
+test("native home slider renders HTML, video, image and GIF creatives", async () => {
+  const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(composeSource, /slide\.contentType == "html"/);
+  assert.match(composeSource, /slide\.contentType == "video"/);
+  assert.match(composeSource, /slide\.contentType == "image" \|\| slide\.contentType == "gif"/);
+  assert.match(composeSource, /AdHtmlContent\(slide\.htmlCode\)/);
+});
