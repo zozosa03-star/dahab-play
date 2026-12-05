@@ -30,6 +30,8 @@ test("Android storefront applies cloud theme mode and advertising colors", async
   assert.match(source, /containerColor = adBackgroundColorState\.value/);
   assert.match(source, /background\(adBackgroundColorState\.value/);
   assert.match(source, /color = adHighlightColorState\.value/);
+  assert.match(source, /Card\(colors = CardDefaults\.cardColors\(containerColor = adBackgroundColorState\.value\)/);
+  assert.match(source, /Text\(ad\.description, color = adTextColorState\.value/);
 });
 
 test("web storefront explicitly applies cloud light and dark themes", async () => {
