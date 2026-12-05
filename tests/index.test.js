@@ -1263,4 +1263,6 @@ test("owner advertising colors target rendered web ad placements", async () => {
   assert.match(stylesheet, /\.live-ad-card[\s\S]*?var\(--dahab-ad-background/);
   assert.match(stylesheet, /\.live-ad-ticker[\s\S]*?var\(--dahab-ad-background/);
   assert.match(stylesheet, /\.live-ad-card strong[\s\S]*?var\(--dahab-ad-highlight/);
+  assert.match(stylesheet, /\.live-ad-bottom\{[\s\S]*?var\(--dahab-ad-background/);
+  assert.match(stylesheet, /\.live-ad-featured>a,[\s\S]*?var\(--dahab-ad-background/);
 });
