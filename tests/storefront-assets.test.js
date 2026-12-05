@@ -101,11 +101,12 @@ test("automatic imports prioritize useful well-known apps without bypassing sour
 });
 
 test("advertising requests support image, video, banner files, and review-only code", async () => {
-  const [html, app, worker, admin, schema] = await Promise.all([
+  const [html, app, worker, admin, adminScript, schema] = await Promise.all([
     read("../public/index.html"),
     read("../public/app.js"),
     read("../index.js"),
     read("../public/admin.html"),
+    read("../public/admin.js"),
     read("../schema.sql")
   ]);
   for (const type of ["image", "video", "banner_file", "banner_code"]) {
@@ -115,8 +116,8 @@ test("advertising requests support image, video, banner files, and review-only c
   assert.match(app, /new FormData\(advertiseForm\)/);
   assert.match(worker, /storage\.put\(fileKey,bytes/);
   assert.match(worker, /invalid_file_signature/);
-  assert.match(admin, /معاينة الملف المرفوع/);
-  assert.match(admin, /عرض كود البنر/);
+  assert.match(adminScript, /معاينة الملف المرفوع/);
+  assert.match(adminScript, /عرض كود البنر/);
   assert.match(schema, /ad_type TEXT NOT NULL DEFAULT 'image'/);
 });
 
