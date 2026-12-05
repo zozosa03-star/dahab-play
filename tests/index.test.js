@@ -1298,3 +1298,18 @@ test("owner advertising colors target rendered web ad placements", async () => {
   assert.match(stylesheet, /\.live-ad-bottom\{[\s\S]*?var\(--dahab-ad-background/);
   assert.match(stylesheet, /\.live-ad-featured>a,[\s\S]*?var\(--dahab-ad-background/);
 });
+
+
+test("web owner dashboard exposes per-app download reward controls", async () => {
+  const [html, script] = await Promise.all([
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8")
+  ]);
+  assert.match(html, /data-tab="app-points"/);
+  assert.match(html, /id="view-app-points"/);
+  assert.match(html, /id="refresh-app-point-rewards"/);
+  assert.match(script, /async function loadOwnerAppPointRewards\(\)/);
+  assert.match(script, /\/api\/owner\/app-point-rewards/);
+  assert.match(script, /data-app-point-reward-form/);
+  assert.match(script, /enabled:form\.elements\.enabled\.checked/);
+});
