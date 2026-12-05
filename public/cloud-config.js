@@ -20,8 +20,7 @@
     if (!config || Number(config.version) !== 1) return;
     window.DahabCloudConfig = Object.freeze(config);
     const appearance=config.appearance||{}, advertising=config.advertising||{};
-    if (appearance.theme === "dark") document.documentElement.dataset.storeTheme = "dark";
-    else delete document.documentElement.dataset.storeTheme;
+    document.documentElement.dataset.storeTheme = appearance.theme === "light" ? "light" : "dark";
     const vars={ "--gold":appearance.accentColor, "--gold-deep":appearance.accentColor, "--bg":appearance.backgroundColor, "--panel":appearance.surfaceColor, "--surface":appearance.surfaceColor, "--dahab-text":appearance.textColor, "--dahab-primary":appearance.primaryColor, "--dahab-ad-text":advertising.textColor, "--dahab-ad-background":advertising.backgroundColor, "--dahab-ad-highlight":advertising.highlightColor };
     Object.entries(vars).forEach(([name,value])=>{if(typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value))document.documentElement.style.setProperty(name,value)});
     document.documentElement.dataset.cloudConfig = "loaded";
