@@ -7,6 +7,12 @@ const request = (path, options = {}) =>
   new Request("https://dahab-play.test" + path, options);
 
 
+test("Facebook Lite is listed with Meta as developer and an official destination", async () => {
+  const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.match(source, /name:"Facebook Lite",category:"تواصل",developer:"Meta"/);
+  assert.match(source, /source_url:"https:\/\/www\.facebook\.com\/lite\//);
+});
+
 test("Meta apps never expose external or hosted APK downloads without verified Meta-hosted direct APK", async () => {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   assert.match(source, /const isMetaApp = \/\^\(\?:meta\|whatsapp llc\)\$/i/);
