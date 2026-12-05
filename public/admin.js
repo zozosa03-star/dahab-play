@@ -133,6 +133,38 @@ async function loadAds(){
  }catch(e){box.textContent=e.message}
 }
 async function loadUsers(){const box=$("#users-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/users");const a=d.users||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.display_name||"بدون اسم")+'</strong><div class="meta">'+esc(x.email||"لا يوجد بريد")+' · الدور: '+esc(x.role)+' · الحالة: '+esc(x.status)+'<br>UID: '+esc(x.uid)+'</div><div class="actions">'+(x.role!=="owner"?(x.status==="active"?'<button class="danger" data-kind="user-status" data-id="'+esc(x.uid)+'" data-status="suspended">إيقاف الحساب</button>':'<button class="primary" data-kind="user-status" data-id="'+esc(x.uid)+'" data-status="active">تفعيل الحساب</button>'):"حساب مالك")+'</div></article>').join(""):"لا يوجد مستخدمون."}catch(e){box.textContent=e.message}}
+
+async function loadDevelopers(){
+ const requestsBox=$("#developer-requests-list"),paymentsBox=$("#developer-payments-list");
+ requestsBox.textContent="جارٍ تحميل طلبات المطورين...";paymentsBox.textContent="جارٍ تحميل الدفعات...";
+ const results=await Promise.allSettled([api("/api/owner/developer-requests"),api("/api/owner/developer-payments")]);
+ const render=(box,rows,type)=>{
+  box.replaceChildren();
+  if(!rows.length){box.textContent=type==="request"?"لا توجد طلبات مطورين.":"لا توجد طلبات دفع.";return}
+  rows.forEach(x=>{
+   const item=document.createElement("article");item.className="item";
+   const title=document.createElement("strong");title.textContent=x.display_name||"مطور بدون اسم";item.append(title);
+   const meta=document.createElement("div");meta.className="meta";
+   meta.textContent=(x.email||"لا يوجد بريد")+" · "+(type==="request"?x.created_at:x.submitted_at)+" · الحالة: "+x.status+(type==="payment"?" · المبلغ: $"+Number(x.amount_usd||15).toFixed(2)+" · رقم العملية: "+(x.transaction_code||"غير متوفر"):" · UID: "+x.uid);
+   item.append(meta);
+   if(x.note){const note=document.createElement("p");note.textContent=x.note;item.append(note)}
+   if(x.review_note){const note=document.createElement("p");note.className="note";note.textContent="ملاحظة المراجعة: "+x.review_note;item.append(note)}
+   if(x.status==="pending"){
+    if(type==="payment"){const note=document.createElement("p");note.className="note";note.textContent="تحقق يدوياً من وصول الدفعة قبل التأكيد.";item.append(note)}
+    const actions=document.createElement("div");actions.className="actions";
+    for(const [status,label] of [["approved",type==="request"?"قبول وتفعيل صفة المطور":"تأكيد الدفع وتفعيل مدى الحياة"],["rejected",type==="request"?"رفض الطلب":"رفض إثبات الدفع"]]){
+     const button=document.createElement("button");button.className=status==="approved"?"primary":"danger";button.textContent=label;
+     button.dataset.kind=type==="request"?"developer-request-review":"developer-payment-review";button.dataset.id=x.id;button.dataset.status=status;actions.append(button);
+    }
+    item.append(actions);
+   }
+   box.append(item);
+  });
+ };
+ if(results[0].status==="fulfilled")render(requestsBox,results[0].value.requests||[],"request");else requestsBox.textContent=results[0].reason?.message||"تعذر تحميل طلبات المطورين.";
+ if(results[1].status==="fulfilled")render(paymentsBox,results[1].value.requests||[],"payment");else paymentsBox.textContent=results[1].reason?.message||"تعذر تحميل طلبات الدفع.";
+}
+$("#refresh-developers").addEventListener("click",loadDevelopers);
 async function loadSecurity(){
  const sessionsBox=$("#security-sessions"),eventsBox=$("#security-events");
  sessionsBox.textContent="جارٍ تحميل الجلسات...";eventsBox.textContent="جارٍ تحميل السجل...";
@@ -189,7 +221,7 @@ $("#automation-run").addEventListener("click",async e=>{
  try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"run"})});msg(d.summary||d.message||"انتهت العملية.");await loadAutomation();await loadOverview();await loadApps()}
  catch(err){msg(err.message);await loadAutomation()}finally{b.disabled=false}
 });
-document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="cloud")await loadCloudConfig();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="app-points")await loadOwnerAppPointRewards();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
+document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="developers")await loadDevelopers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="cloud")await loadCloudConfig();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="app-points")await loadOwnerAppPointRewards();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
 tools.addEventListener("click",async e=>{
  const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");
  try{
@@ -202,6 +234,8 @@ tools.addEventListener("click",async e=>{
   }else if(kind==="ad-payment")path="/api/owner/ads/"+id+"/payment";
   else if(kind==="ad-publish"){path="/api/owner/ads/"+id+"/publish";payload={};}
   else if(kind==="ad-status"){path="/api/owner/ads/"+id+"/status";payload={enabled:b.dataset.enabled==="1"};}
+  else if(kind==="developer-request-review")path="/api/owner/developer-requests/"+id+"/review";
+  else if(kind==="developer-payment-review")path="/api/owner/developer-payments/"+id+"/review";
   else path=kind==="app-review"?"/api/owner/apps/"+id+"/review":kind==="app-status"?"/api/owner/apps/"+id+"/status":kind==="update-review"?"/api/owner/updates/"+id+"/review":kind==="ad-review"?"/api/owner/ads/"+id+"/review":"/api/owner/users/"+id+"/status";
   const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
   msg(d.message||"تم.");await loadOverview();
@@ -209,6 +243,7 @@ tools.addEventListener("click",async e=>{
   if(kind==="update-review")await loadUpdates();
   if(kind.startsWith("ad-"))await loadAds();
   if(kind==="user-status")await loadUsers();
+  if(kind.startsWith("developer-"))await loadDevelopers();
  }catch(err){msg(err.message)}finally{b.disabled=false}
 });
 
