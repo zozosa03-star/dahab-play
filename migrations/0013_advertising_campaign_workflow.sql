@@ -9,6 +9,8 @@ ALTER TABLE ad_inquiries ADD COLUMN payment_review_note TEXT;
 ALTER TABLE ad_inquiries ADD COLUMN published_ad_id TEXT;
 
 ALTER TABLE ads ADD COLUMN content_type TEXT NOT NULL DEFAULT 'html';
+ALTER TABLE ads ADD COLUMN html_code TEXT;
+
 -- Preserve creatives created before content_type existed. Those rows received the
 -- default 'html' above, but only rows with real HTML should remain HTML creatives.
 UPDATE ads
@@ -18,7 +20,6 @@ SET content_type = CASE
 END
 WHERE content_type = 'html'
   AND (html_code IS NULL OR TRIM(html_code) = '');
-ALTER TABLE ads ADD COLUMN html_code TEXT;
 ALTER TABLE ads ADD COLUMN placement TEXT NOT NULL DEFAULT 'home_banner';
 ALTER TABLE ads ADD COLUMN text_content TEXT;
 ALTER TABLE ads ADD COLUMN asset_key TEXT;
