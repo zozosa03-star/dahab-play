@@ -62,7 +62,8 @@
 <div class="topline"><h2>التحكم السحابي الكامل</h2><button id="cloud-refresh" type="button">إعادة تحميل</button></div>
 <p class="note">هذه إعدادات مركزية محفوظة على خادم دهب بلاي. عدّلها بصيغة JSON صحيحة ثم احفظ؛ لا تضع كلمات مرور أو مفاتيح API هنا. الرئيسية مضبوطة على الإعلانات فقط، ولا تسمح هذه الإعدادات بعرض التطبيقات فيها.</p>
 <h3>محرر ألوان المتجر والإعلانات</h3>
-<p class="note">اختر ألوان الواجهة وألوان النصوص الإعلانية وخلفياتها. تتزامن هذه القيم مع إعدادات JSON قبل الحفظ.</p>
+<p class="note">اختر الألوان الجاهزة أو أدخل كود HEX مباشرة. تظهر المعاينة قبل النشر، ويمكن حفظ عدة ثيمات واستعادتها.</p>
+<label class="field">نمط الواجهة<select id="cloud-theme-mode"><option value="light">فاتح</option><option value="dark">داكن</option></select></label>
 <div class="form-grid" id="cloud-color-controls">
 <label class="field">اللون الأساسي<input type="color" data-cloud-color="primary" value="#073D35"></label>
 <label class="field">اللون الذهبي<input type="color" data-cloud-color="accent" value="#D4AF37"></label>
@@ -351,11 +352,12 @@ checkSession();
 function syncCloudColorInputs(config){
  const a=config.appearance||{},ad=config.advertising||{};
  const values={primary:a.primaryColor||"#073D35",accent:a.accentColor||"#D4AF37",background:a.backgroundColor||"#F5F0E6",surface:a.surfaceColor||"#FFFFFF",text:a.textColor||"#172B27",adText:ad.textColor||"#FFFFFF",adBackground:ad.backgroundColor||"#073D35",adHighlight:ad.highlightColor||"#D4AF37"};
- Object.entries(values).forEach(([key,value])=>{const input=document.querySelector('[data-cloud-color="'+key+'"]');if(input&&/^#[0-9a-f]{6}$/i.test(value))input.value=value});
+ Object.entries(values).forEach(([key,value])=>{const input=document.querySelector('[data-cloud-color="'+key+'"]');if(input&&/^#[0-9a-f]{6}$/i.test(value)){input.value=value;const hex=document.querySelector('[data-cloud-hex="'+key+'"]');if(hex)hex.value=value.toUpperCase()}});
+ const mode=$("#cloud-theme-mode");if(mode)mode.value=a.theme==="dark"?"dark":"light";
 }
 function cloudReadTheme(){
  const val=key=>document.querySelector('[data-cloud-color="'+key+'"]').value;
- return {appearance:{primaryColor:val("primary"),accentColor:val("accent"),backgroundColor:val("background"),surfaceColor:val("surface"),textColor:val("text")},advertising:{textColor:val("adText"),backgroundColor:val("adBackground"),highlightColor:val("adHighlight")}};
+ return {appearance:{primaryColor:val("primary"),accentColor:val("accent"),backgroundColor:val("background"),surfaceColor:val("surface"),textColor:val("text"),theme:$("#cloud-theme-mode")?.value||"light"},advertising:{textColor:val("adText"),backgroundColor:val("adBackground"),highlightColor:val("adHighlight")}};
 }
 function cloudPaintPreview(theme){
  const p=$("#cloud-theme-preview"),a=theme.appearance||{},ad=theme.advertising||{};
@@ -369,7 +371,8 @@ function cloudRenderThemes(config){
 }
 function cloudSetColorInputs(theme){
  const a=theme.appearance||{},ad=theme.advertising||{},values={primary:a.primaryColor,accent:a.accentColor,background:a.backgroundColor,surface:a.surfaceColor,text:a.textColor,adText:ad.textColor,adBackground:ad.backgroundColor,adHighlight:ad.highlightColor};
- Object.entries(values).forEach(([key,value])=>{const el=document.querySelector('[data-cloud-color="'+key+'"]');if(el&&/^#[0-9a-f]{6}$/i.test(value||""))el.value=value});
+ Object.entries(values).forEach(([key,value])=>{const el=document.querySelector('[data-cloud-color="'+key+'"]');if(el&&/^#[0-9a-f]{6}$/i.test(value||"")){el.value=value;const hex=document.querySelector('[data-cloud-hex="'+key+'"]');if(hex)hex.value=value.toUpperCase()}});
+ const mode=$("#cloud-theme-mode");if(mode)mode.value=a.theme==="dark"?"dark":"light";
  cloudPaintPreview(theme);
 }
 function cloudConfigFromEditor(){return JSON.parse($("#cloud-config-json").value)}
@@ -388,11 +391,17 @@ $("#cloud-theme-apply").addEventListener("click",()=>{
 $("#cloud-theme-delete").addEventListener("click",()=>{
  try{const config=cloudConfigFromEditor(),index=Number($("#cloud-theme-list").value);if(!Array.isArray(config.themes)||!config.themes[index])throw Error("اختر ثيماً لحذفه.");config.themes.splice(index,1);$("#cloud-config-json").value=JSON.stringify(config,null,2);cloudRenderThemes(config);$("#cloud-status").textContent="حُذف الثيم من المحرر. اضغط حفظ لتأكيد الحذف."}catch(e){$("#cloud-status").textContent=e.message}
 });
-document.querySelectorAll("[data-cloud-color]").forEach(el=>el.addEventListener("input",()=>cloudPaintPreview(cloudReadTheme())));
+document.querySelectorAll("[data-cloud-color]").forEach(el=>{
+ const key=el.dataset.cloudColor,hex=document.createElement("input");hex.type="text";hex.maxLength=7;hex.inputMode="text";hex.autocomplete="off";hex.setAttribute("aria-label","كود HEX للون "+key);hex.dataset.cloudHex=key;hex.value=el.value.toUpperCase();hex.placeholder="#RRGGBB";hex.style.cssText="margin-top:6px;direction:ltr;text-align:left;font-family:monospace";
+ el.insertAdjacentElement("afterend",hex);
+ el.addEventListener("input",()=>{hex.value=el.value.toUpperCase();cloudPaintPreview(cloudReadTheme())});
+ hex.addEventListener("change",()=>{const value=hex.value.trim();if(!/^#[0-9a-f]{6}$/i.test(value)){hex.setCustomValidity("أدخل كود HEX صحيحاً مثل #073D35");hex.reportValidity();return}hex.setCustomValidity("");el.value=value;cloudPaintPreview(cloudReadTheme())});
+});
+$("#cloud-theme-mode")?.addEventListener("change",()=>cloudPaintPreview(cloudReadTheme()));
 function applyCloudColorInputs(){
  const box=$("#cloud-config-json"),config=JSON.parse(box.value),a=config.appearance||(config.appearance={}),ad=config.advertising||(config.advertising={});
  const val=key=>document.querySelector('[data-cloud-color="'+key+'"]').value;
- a.primaryColor=val("primary");a.accentColor=val("accent");a.backgroundColor=val("background");a.surfaceColor=val("surface");a.textColor=val("text");
+ a.primaryColor=val("primary");a.accentColor=val("accent");a.backgroundColor=val("background");a.surfaceColor=val("surface");a.textColor=val("text");a.theme=$("#cloud-theme-mode").value;
  ad.textColor=val("adText");ad.backgroundColor=val("adBackground");ad.highlightColor=val("adHighlight");
  box.value=JSON.stringify(config,null,2);$("#cloud-status").textContent="تم تحديث الألوان في الإعدادات. اضغط حفظ لنشرها سحابياً.";
 }
