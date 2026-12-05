@@ -1072,3 +1072,10 @@ body:has(.live-ad-bottom:not([hidden])){padding-bottom:60px}
 .live-ad-bottom .live-ad-card video{display:none}
 body:has(.live-ad-bottom:not([hidden])) .bot-open{bottom:76px}
 body:has(.live-ad-bottom:not([hidden])) .assistant{bottom:138px}
+
+/* Cloud-managed palette: all owner color controls have visible storefront targets. */
+:root{--dahab-primary:#073D35;--dahab-ad-text:#FFFFFF;--dahab-ad-background:#073D35;--dahab-ad-highlight:#D4AF37}
+.cats button.active,.top button{background:var(--dahab-primary);color:var(--dahab-text);border-color:var(--gold)}
+.ad{color:var(--dahab-ad-text);background:var(--dahab-ad-background);border-color:var(--dahab-ad-highlight)}
+.ad small,.ad button{color:var(--dahab-ad-highlight)}
+.ad button{border-color:var(--dahab-ad-highlight)}
