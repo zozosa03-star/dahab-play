@@ -20,7 +20,13 @@
     "db:library:local": "wrangler d1 execute dahab-play --local --file=./migrations/0008_user_library.sql",
     "db:library:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0008_user_library.sql",
     "db:rewards:local": "wrangler d1 execute dahab-play --local --file=./migrations/0009_reward_offers_and_levels.sql",
-    "db:rewards:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0009_reward_offers_and_levels.sql"
+    "db:rewards:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0009_reward_offers_and_levels.sql",
+    "db:developer-requests:local": "wrangler d1 execute dahab-play --local --file=./migrations/0011_developer_access_requests.sql",
+    "db:developer-requests:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0011_developer_access_requests.sql",
+    "db:points:local": "wrangler d1 execute dahab-play --local --file=./migrations/0012_owner_app_download_points.sql",
+    "db:points:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0012_owner_app_download_points.sql",
+    "db:advertising:local": "wrangler d1 execute dahab-play --local --file=./migrations/0013_advertising_campaign_workflow.sql",
+    "db:advertising:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0013_advertising_campaign_workflow.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
