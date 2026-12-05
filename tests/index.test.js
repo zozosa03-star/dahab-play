@@ -1387,6 +1387,10 @@ test("user points screen reflects owner-configured app rewards and ledger reason
 test("native account points screen displays transaction history and app download rewards", async () => {
   const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
   assert.match(source, /val history = data\.optJSONArray\("history"\)/);
+  assert.match(source, /val balance = data\.optLong\("balance", 0L\)/);
+  assert.match(source, /val nextLevel = data\.optString\("next_level"\)/);
+  assert.match(source, /المتبقي للوصول إلى/);
+  assert.match(source, /val delta = item\.optLong\("delta", 0L\)/);
   assert.match(source, /app_download_reward" to "مكافأة تنزيل تطبيق مكتمل"/);
   assert.match(source, /سجل آخر الحركات/);
   assert.match(source, /entries\.joinToString\("\\n"\)/);
