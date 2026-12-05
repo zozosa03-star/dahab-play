@@ -1388,6 +1388,19 @@ test("user points screen reflects owner-configured app rewards and ledger reason
   assert.match(script, /data\.next_level_points/);
 });
 
+test("native logout clears the local session even when server logout fails", async () => {
+  const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  const start = source.indexOf("private suspend fun logout(): String?");
+  const end = source.indexOf("private suspend fun fetchDeveloperApps", start);
+  assert.ok(start >= 0 && end > start);
+  const logout = source.slice(start, end);
+  assert.match(logout, /catch \(e: Exception\)/);
+  assert.match(logout, /sessionCookie = ""/);
+  assert.match(logout, /edit\(\)\.remove\("session"\)\.apply\(\)/);
+  assert.match(logout, /authUser = null/);
+  assert.ok(logout.indexOf('sessionCookie = ""') > logout.indexOf("catch (e: Exception)"));
+});
+
 test("native account points screen displays transaction history and app download rewards", async () => {
   const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
   assert.match(source, /val history = data\.optJSONArray\("history"\)/);
