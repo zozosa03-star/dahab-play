@@ -47,6 +47,8 @@ test("web storefront explicitly applies cloud light and dark themes", async () =
   assert.match(adminScript, /heading\.style\.color=primary/);
   assert.match(adminScript, /appSample\.style\.background=surface/);
   assert.match(adminScript, /appSample\.style\.color=text/);
+  assert.match(adminScript, /primary:a\.primaryColor\|\|"#073D35"/);
+  assert.match(adminScript, /adBackground:ad\.backgroundColor\|\|"#073D35"/);
 });
 
 test("owner cloud panel exposes shared category controls and applies them to the config editor", async () => {
