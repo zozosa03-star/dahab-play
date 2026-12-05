@@ -189,7 +189,17 @@ tools.addEventListener("click",async e=>{
  }catch(err){msg(err.message)}finally{b.disabled=false}
 });
 
-async function loadMyAds(){const box=$("#my-ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads/manage");const a=d.ads||[],now=Date.now();const status=x=>{const end=x.ends_at?Date.parse(String(x.ends_at).replace(" ","T")+"Z"):0,start=x.starts_at?Date.parse(String(x.starts_at).replace(" ","T")+"Z"):0;if(end&&end<=now)return "منتهٍ";if(!x.enabled)return "متوقف مؤقتاً";if(start&&start>now)return "مجدول";return "نشط"};box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><div class="meta">'+status(x)+' · '+esc(x.placement||"")+' · '+esc(x.created_at||"")+'</div><div class="meta">البداية: '+esc(x.starts_at||"فوراً")+' · النهاية: '+esc(x.ends_at||"مفتوح")+'</div><div class="actions"><button data-my-ad-edit="'+esc(x.id)+'">تعديل</button><button data-my-ad-toggle="'+esc(x.id)+'" data-enabled="'+(x.enabled?0:1)+'">'+(x.enabled?'إيقاف مؤقت':'إعادة تشغيل')+'</button><button class="danger" data-my-ad-delete="'+esc(x.id)+'">حذف</button></div></article>').join(""):"لا توجد إعلانات بعد. أنشئ أول إعلان من الزر أعلاه."}catch(e){box.textContent=e.message}}
+let ownerAdsOrder=[];
+let ownerAdsOrderDirty=false;
+function renderMyAds(){
+ const box=$("#my-ads-list"),now=Date.now();
+ const status=x=>{const end=x.ends_at?Date.parse(String(x.ends_at).replace(" ","T")+"Z"):0,start=x.starts_at?Date.parse(String(x.starts_at).replace(" ","T")+"Z"):0;if(end&&end<=now)return "منتهٍ";if(!x.enabled)return "متوقف مؤقتاً";if(start&&start>now)return "مجدول";return "نشط"};
+ box.innerHTML=ownerAdsOrder.length?ownerAdsOrder.map((x,i)=>'<article class="item"><strong>'+(i+1)+'. '+esc(x.title)+'</strong><div class="meta">'+status(x)+' · '+esc(x.placement||"")+' · '+esc(x.created_at||"")+'</div><div class="meta">البداية: '+esc(x.starts_at||"فوراً")+' · النهاية: '+esc(x.ends_at||"مفتوح")+'</div><div class="actions"><button data-my-ad-move="up" data-index="'+i+'" '+(i===0?'disabled':'')+' aria-label="تحريك الإعلان للأعلى">↑ للأعلى</button><button data-my-ad-move="down" data-index="'+i+'" '+(i===ownerAdsOrder.length-1?'disabled':'')+' aria-label="تحريك الإعلان للأسفل">↓ للأسفل</button><button data-my-ad-edit="'+esc(x.id)+'">تعديل</button><button data-my-ad-toggle="'+esc(x.id)+'" data-enabled="'+(x.enabled?0:1)+'">'+(x.enabled?'إيقاف مؤقت':'إعادة تشغيل')+'</button><button class="danger" data-my-ad-delete="'+esc(x.id)+'">حذف</button></div></article>').join(""):"لا توجد إعلانات بعد. أنشئ أول إعلان من الزر أعلاه.";
+ const save=$("#save-ad-order");if(save){save.disabled=!ownerAdsOrderDirty||!ownerAdsOrder.length;save.textContent=ownerAdsOrderDirty?"حفظ ترتيب الإعلانات":"الترتيب محفوظ"}
+}
+async function loadMyAds(){const box=$("#my-ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads/manage");ownerAdsOrder=d.ads||[];ownerAdsOrderDirty=false;renderMyAds()}catch(e){box.textContent=e.message}}
+$("#save-ad-order").addEventListener("click",async e=>{const b=e.currentTarget;b.disabled=true;try{const d=await api("/api/owner/ads/manage/reorder",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ids:ownerAdsOrder.map(x=>x.id)})});ownerAdsOrderDirty=false;msg(d.message||"تم حفظ ترتيب الإعلانات.");await loadMyAds()}catch(err){msg(err.message);b.disabled=false}});
+
 $("#new-owner-ad").addEventListener("click",()=>{const f=$("#owner-ad-form");f.reset();f.elements.id.value="";f.hidden=false;$("#owner-ad-preview").hidden=true});
 $("#cancel-owner-ad").addEventListener("click",()=>{$("#owner-ad-form").hidden=true;$("#owner-ad-preview").hidden=true});
 let ownerAdPreviewUrl=null;
@@ -212,8 +222,9 @@ $("#owner-ad-form").addEventListener("submit",async e=>{
  }catch(err){msg(err.message)}finally{b.disabled=false}
 });
 $("#my-ads-list").addEventListener("click",async e=>{
- const edit=e.target.closest("[data-my-ad-edit]"),del=e.target.closest("[data-my-ad-delete]"),toggle=e.target.closest("[data-my-ad-toggle]");
+ const move=e.target.closest("[data-my-ad-move]"),edit=e.target.closest("[data-my-ad-edit]"),del=e.target.closest("[data-my-ad-delete]"),toggle=e.target.closest("[data-my-ad-toggle]");
  try{
+  if(move){const index=Number(move.dataset.index),next=index+(move.dataset.myAdMove==="up"?-1:1);if(!Number.isInteger(index)||next<0||next>=ownerAdsOrder.length)return;[ownerAdsOrder[index],ownerAdsOrder[next]]=[ownerAdsOrder[next],ownerAdsOrder[index]];ownerAdsOrderDirty=true;renderMyAds();return;}
   if(edit){
    const d=await api("/api/owner/ads/manage"),a=(d.ads||[]).find(x=>x.id===edit.dataset.myAdEdit);if(!a)return;
    const f=$("#owner-ad-form");f.hidden=false;f.elements.id.value=a.id;f.elements.title.value=a.title;
@@ -225,7 +236,7 @@ $("#my-ads-list").addEventListener("click",async e=>{
    f.elements.duration_days.value=a.starts_at&&a.ends_at?Math.max(1,Math.ceil((Date.parse(a.ends_at)-Date.parse(a.starts_at))/86400000)):7;
    f.elements.creative.value="";f.elements.enabled.checked=!!a.enabled;$("#owner-ad-preview").hidden=true;return;
   }
-  if(del){if(!confirm("حذف الإعلان نهائياً؟"))return;await api("/api/owner/ads/manage/"+del.dataset.myAdDelete,{method:"DELETE"})}
+  if(del){if(!confirm("حذف الإعلان نهائياً؟"))return;await api("/api/owner/ads/manage/"+del.dataset.myAdDelete,{method:"DELETE"});ownerAdsOrder=ownerAdsOrder.filter(x=>x.id!==del.dataset.myAdDelete);ownerAdsOrderDirty=true;renderMyAds()}
   if(toggle){
    const d=await api("/api/owner/ads/manage"),a=(d.ads||[]).find(x=>x.id===toggle.dataset.myAdToggle);if(!a)return;
    const duration=a.starts_at&&a.ends_at?Math.max(1,Math.ceil((Date.parse(a.ends_at)-Date.parse(a.starts_at))/86400000)):7;
