@@ -1314,6 +1314,7 @@ const advertiseFile = document.querySelector("#advertise-file");
 const advertisePaymentPanel = document.querySelector("#advertise-payment-panel");
 const advertiseInquiryId = document.querySelector("#advertise-inquiry-id");
 const advertisePaymentStatus = document.querySelector("#advertise-payment-status");
+const advertiseShamCashAccount = document.querySelector("#advertise-sham-cash-account");
 const advertisePaymentReference = document.querySelector("#advertise-payment-reference");
 function updateAdvertiseCreativeFields() {
   const codeMode = advertiseType?.value === "banner_code";
@@ -1347,6 +1348,11 @@ async function refreshAdvertiserStatus() {
     const money = amount ? new Intl.NumberFormat("ar-SY").format(amount) + " " + (q.currency || "SYP") : "لم يحدد بعد";
     const payment = ({not_requested:"لم يطلب الدفع بعد",awaiting_payment:"بانتظار الدفع",pending_verification:"إثبات الدفع قيد التحقق",verified:"تم تأكيد الدفع",rejected:"تم رفض إثبات الدفع"})[q.payment_status] || q.payment_status || "غير محددة";
     advertisePaymentStatus.textContent = "حالة الطلب: " + q.status + " • السعر: " + money + " • المدة: " + (q.duration_days || "—") + " يوم • موضع العرض: " + (q.placement || "—") + " • الدفع: " + payment + (q.payment_review_note ? " • ملاحظة: " + q.payment_review_note : "");
+    if (advertiseShamCashAccount) {
+      const showWallet = q.payment_status === "awaiting_payment" && q.sham_cash_account;
+      advertiseShamCashAccount.hidden = !showWallet;
+      advertiseShamCashAccount.textContent = showWallet ? "حوّل قيمة الإعلان إلى محفظة شام كاش: " + q.sham_cash_account + "، ثم أدخل كود العملية أدناه." : "";
+    }
     if (advertisePaymentReference) advertisePaymentReference.disabled = q.payment_status === "pending_verification" || q.payment_status === "verified";
     const submit = document.querySelector("#advertise-payment-submit");
     if (submit) submit.disabled = !["awaiting_payment","rejected"].includes(q.payment_status);
