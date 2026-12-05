@@ -131,7 +131,7 @@ test("owner can configure a cloud app library and import only checksum-verified 
   for (const route of ["/api/owner/library-source", "/api/owner/library-catalog", "/api/owner/library-import"]) assert.ok(worker.includes(route));
   assert.match(worker, /function safePublicHttpsUrl/);
   assert.match(worker, /apk_hash_mismatch/);
-  assert.match(worker, /source_kind,source_label,status\) VALUES \(?,?,?,?,?,?,?,?,?,\?,'custom_library'/);
+  assert.match(worker, /source_kind,source_label,status\) VALUES \([\s\S]*?'custom_library',\?,\s*'approved'\)/);
   assert.match(adminHtml, /id="owner-library-source-form"/);
   assert.match(adminHtml, /id="library-catalog-list"/);
   assert.match(adminJs, /loadOwnerLibraryCatalog/);
@@ -184,7 +184,7 @@ test("owner login page loads its deferred external script and binds the login fo
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
     readFile(new URL("../public/admin.js", import.meta.url), "utf8")
   ]);
-  assert.match(adminHtml, /<script src="\/admin\.js" defer><\/script>/);
+  assert.match(adminHtml, /<script src="\/admin\.js(?:\?[^"]*)?" defer><\/script>/);
   assert.doesNotMatch(adminHtml, /<script>\s*[\s\S]*?<\/script>/);
   assert.match(adminScript, /#login-form["']\)\.addEventListener\(["']submit/);
   assert.match(adminScript, /api\(["']\/api\/auth\/login/);
@@ -820,7 +820,7 @@ test("re-enabling an expired owner ad starts a fresh campaign window", async () 
   const id = "77777777-7777-4777-8777-777777777777";
   const response = await worker.fetch(request("/api/owner/ads/manage", {
     method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
-    body: JSON.stringify({ id, title: "حملة متجددة", content_type: "text", text_content: "إعلان", placement: "home_banner", duration_days: 4, enabled: true })
+    body: JSON.stringify({ id, title: "حملة متجددة", content_type: "text", text_content: "إعلان", target_url: "https://example.com", placement: "home_banner", duration_days: 4, enabled: true })
   }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
   assert.equal(response.status, 201);
   const save = statements.find(item => /INSERT INTO ads/.test(item.sql));
@@ -838,7 +838,7 @@ test("owner self-managed ads require a finite campaign duration", async () => {
   const response = await worker.fetch(request("/api/owner/ads/manage", {
     method: "POST",
     headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
-    body: JSON.stringify({ title: "حملة بلا مدة", content_type: "text", text_content: "نص الإعلان", placement: "home_banner", enabled: true })
+    body: JSON.stringify({ title: "حملة بلا مدة", content_type: "text", text_content: "نص الإعلان", target_url: "https://example.com", placement: "home_banner", enabled: true })
   }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
   assert.equal(response.status, 400);
   const body = await response.json();
@@ -1180,7 +1180,7 @@ test("owner 2113 importer verifies the APK hash before storing and publishing", 
         run: async () => { statements.push({ sql, values: [] }); return { success: true }; },
         bind(...values) {
           return {
-            first: async () => null,
+            first: async () => sql.includes("RETURNING upload_count") ? { upload_count: 1, window_started_at: "2026-12-05 22:00:00", reset_at: "2026-12-05 22:10:00" } : null,
             run: async () => { statements.push({ sql, values }); return { success: true }; }
           };
         }
@@ -1274,7 +1274,7 @@ test("advertising migration adds every owner-managed ad creative column", async 
   assert.match(adsTable[1], /\bhtml_code\b/);
   assert.match(adsTable[1], /\bcontent_type\b/);
   assert.match(adsTable[1], /\bplacement\b/);
-  assert.match(migration, /ALTER TABLE ads ADD COLUMN html_code TEXT;/);
+  assert.match(migration, /ALTER TABLE ads ADD COLUMN content_type TEXT NOT NULL DEFAULT \'html\';/);
   assert.match(workerSource, /INSERT INTO ads \([^)]*html_code/);
   assert.match(workerSource, /SELECT id,title,description,html_code/);
 });
@@ -1333,7 +1333,7 @@ test("native ticker ads keep individual destination links", async () => {
 
 test("owner ad editor exposes the bottom banner placement", async () => {
   const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
-  assert.match(composeSource, /الموضع: home_banner \/ home_slider \/ video \/ gif \/ ticker \/ featured \/ bottom_banner/);
+  assert.match(composeSource, /موضع العرض: home_banner \/ home_slider \/ video \/ gif \/ ticker \/ featured \/ bottom_banner/);
 });
 
 
@@ -1342,7 +1342,7 @@ test("native home slider renders HTML, video, image and GIF creatives", async ()
   assert.match(composeSource, /slide\.contentType == "html"/);
   assert.match(composeSource, /slide\.contentType == "video"/);
   assert.match(composeSource, /slide\.contentType == "image" \|\| slide\.contentType == "gif"/);
-  assert.match(composeSource, /AdHtmlContent\(slide\.htmlCode\)/);
+  assert.match(composeSource, /AdHtmlContent\(slide\.htmlCode, 200\.dp\)/);
 });
 
 
