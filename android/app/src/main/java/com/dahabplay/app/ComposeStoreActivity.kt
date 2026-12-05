@@ -99,6 +99,7 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadOwnerAutomation = { fetchOwnerAutomation() },
                     loadOwner2113Catalog = { fetchOwner2113Catalog() },
                     onImportOwner2113App = { packageName -> importOwner2113App(packageName) },
+                    onUploadOwnerPackage = { uri, name, description, category, version, packageName -> uploadOwnerPackage(uri, name, description, category, version, packageName) },
                     loadOwnerRewardLevels = { fetchOwnerRewardLevels() },
                     loadOwnerAppPointRewards = { fetchOwnerAppPointRewards() },
                     onSaveOwnerAppPointReward = { appId, points, enabled -> saveOwnerAppPointReward(appId, points, enabled) },
@@ -462,6 +463,66 @@ class ComposeStoreActivity : ComponentActivity() {
         apiRequest("api/owner/automation", "POST", JSONObject().put("action", "toggle").put("enabled", enabled)).optString("message", "تم تحديث إعداد السحب التلقائي.")
     } catch (e: Exception) { e.message ?: "تعذر تحديث إعداد السحب التلقائي." }
 
+    private suspend fun uploadOwnerPackage(
+        uri: Uri, name: String, description: String, category: String, version: String, packageName: String
+    ): String? = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            if (name.trim().length < 2 || version.isBlank() || packageName.isBlank()) return@withContext "أدخل اسم التطبيق والإصدار واسم الحزمة."
+            val resolver = contentResolver
+            val header = resolver.openInputStream(uri)?.use { input ->
+                val bytes = ByteArray(4)
+                if (input.read(bytes) != 4) return@withContext "ملف APK غير صالح."
+                bytes
+            } ?: return@withContext "تعذر قراءة ملف APK."
+            if (header[0] != 0x50.toByte() || header[1] != 0x4b.toByte() || header[2] != 0x03.toByte() || header[3] != 0x04.toByte()) {
+                return@withContext "الملف المحدد ليس APK صالحاً."
+            }
+            val boundary = "DahabOwner" + System.currentTimeMillis().toString()
+            connection = (URL(baseUrl + "api/owner/apps").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 30000
+                readTimeout = 120000
+                doOutput = true
+                setChunkedStreamingMode(64 * 1024)
+                setRequestProperty("Cookie", sessionCookie)
+                setRequestProperty("Origin", baseUrl.trimEnd('/'))
+                setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            }
+            connection.outputStream.use { output ->
+                val fields = mapOf("name" to name.trim(), "description" to description.trim(), "category" to category.trim(), "version" to version.trim(), "package_name" to packageName.trim())
+                fields.forEach { (key, value) ->
+                    output.write("--$boundary\\r\\n".toByteArray())
+                    output.write("Content-Disposition: form-data; name=\\"$key\\"\\r\\n\\r\\n".toByteArray())
+                    output.write(value.toByteArray(Charsets.UTF_8))
+                    output.write("\\r\\n".toByteArray())
+                }
+                output.write("--$boundary\\r\\n".toByteArray())
+                output.write("Content-Disposition: form-data; name=\\"apk\\"; filename=\\"owner-upload.apk\\"\\r\\n".toByteArray())
+                output.write("Content-Type: application/vnd.android.package-archive\\r\\n\\r\\n".toByteArray())
+                val input = resolver.openInputStream(uri) ?: return@withContext "تعذر قراءة ملف APK."
+                input.use { stream ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 100L * 1024L * 1024L) return@withContext "حجم ملف APK يتجاوز 100 ميغابايت."
+                        output.write(buffer, 0, count)
+                    }
+                    if (total < 4L) return@withContext "ملف APK فارغ أو غير صالح."
+                }
+                output.write("\\r\\n--$boundary--\\r\\n".toByteArray())
+            }
+            val status = connection.responseCode
+            val stream = if (status >= 400) connection.errorStream else connection.inputStream
+            val result = JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}")
+            if (status >= 400) result.optString("message", "فشل رفع التطبيق.") else result.optString("message", "تم رفع التطبيق ونشره.")
+        } catch (e: Exception) { e.message ?: "تعذر رفع ملف APK." }
+        finally { connection?.disconnect() }
+    }
+
     private suspend fun fetchOwner2113Catalog(): Owner2113Catalog = try {
         val root = apiRequest("api/owner/apps/2113-catalog")
         val array = root.optJSONArray("apps") ?: JSONArray()
@@ -796,6 +857,7 @@ private fun StoreRoot(
     loadOwnerAutomation: suspend () -> OwnerAutomation,
     loadOwner2113Catalog: suspend () -> Owner2113Catalog,
     onImportOwner2113App: suspend (String) -> String?,
+    onUploadOwnerPackage: suspend (Uri, String, String, String, String, String) -> String?,
     loadOwnerRewardLevels: suspend () -> RewardLevels,
     loadOwnerAppPointRewards: suspend () -> List<OwnerAppPointReward>,
     onSaveOwnerAppPointReward: suspend (String, String, Boolean) -> String?,
@@ -857,6 +919,12 @@ private fun StoreRoot(
     var ownerAutomation by remember { mutableStateOf(OwnerAutomation(false, 5, "", "", "", 0, 0, 0, 0)) }
     var owner2113Catalog by remember { mutableStateOf(Owner2113Catalog(emptyList(), 0, 0, 150, "")) }
     var owner2113Message by remember { mutableStateOf<String?>(null) }
+    var ownerUploadName by remember { mutableStateOf("") }
+    var ownerUploadDescription by remember { mutableStateOf("") }
+    var ownerUploadCategory by remember { mutableStateOf("أدوات") }
+    var ownerUploadVersion by remember { mutableStateOf("") }
+    var ownerUploadPackage by remember { mutableStateOf("") }
+    var ownerUploadMessage by remember { mutableStateOf<String?>(null) }
     var rewardLevels by remember { mutableStateOf(RewardLevels("0", "100", "500", "1000")) }
     var rewardLevelsMessage by remember { mutableStateOf<String?>(null) }
     var ownerAppPointRewards by remember { mutableStateOf<List<OwnerAppPointReward>>(emptyList()) }
@@ -1040,6 +1108,7 @@ private fun StoreRoot(
                         add("الأمان")
                         add("الأتمتة")
                         add("كتالوج 2113")
+                        add("رفع تطبيق للمالك")
                         add("مستويات النقاط")
                         add("نقاط التطبيقات")
                         add("طلبات الإعلانات")
@@ -1064,6 +1133,7 @@ private fun StoreRoot(
                                     "الأمان" -> { selected = item; ownerSecurityMessage = null }
                                     "الأتمتة" -> { selected = item; ownerAutomationMessage = null }
                                     "كتالوج 2113" -> { selected = item; owner2113Message = null }
+                                    "رفع تطبيق للمالك" -> { selected = item; ownerUploadMessage = null; selectedApkUri = null }
                                     "مستويات النقاط" -> { selected = item; rewardLevelsMessage = null }
                                     "نقاط التطبيقات" -> { selected = item; ownerAppPointRewardMessage = null }
                                     "طلبات الإعلانات" -> { selected = item; ownerAdRequestError = null }
@@ -1481,6 +1551,33 @@ private fun StoreRoot(
                                     }
                                 }
                                 OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerAppPointRewards = loadOwnerAppPointRewards(); ownerAppPointRewardDrafts = ownerAppPointRewards.associate { it.appId to it.points }; sectionBusy = false } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("تحديث قائمة التطبيقات") }
+                            }
+                        } else if (selected == "رفع تطبيق للمالك") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("رفع APK مباشر من حساب المالك. التطبيق يُنشر بحالة معتمد بعد نجاح التحقق والحفظ السحابي.", color = Ink)
+                                OutlinedTextField(value = ownerUploadName, onValueChange = { ownerUploadName = it.take(80) }, label = { Text("اسم التطبيق") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = ownerUploadDescription, onValueChange = { ownerUploadDescription = it.take(1000) }, label = { Text("وصف التطبيق") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                OutlinedTextField(value = ownerUploadCategory, onValueChange = { ownerUploadCategory = it.take(40) }, label = { Text("القسم") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = ownerUploadVersion, onValueChange = { ownerUploadVersion = it.take(40) }, label = { Text("الإصدار") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = ownerUploadPackage, onValueChange = { ownerUploadPackage = it.take(160) }, label = { Text("اسم الحزمة package.name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedButton(onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedApkUri == null) "اختيار ملف APK" else "تم اختيار ملف APK • تغيير الملف") }
+                                ownerUploadMessage?.let { Text(it, color = if (it.contains("تم")) Emerald else MaterialTheme.colorScheme.error) }
+                                Button(onClick = {
+                                    val uri = selectedApkUri
+                                    if (uri == null) ownerUploadMessage = "اختر ملف APK أولاً."
+                                    else scope.launch {
+                                        sectionBusy = true
+                                        ownerUploadMessage = onUploadOwnerPackage(uri, ownerUploadName, ownerUploadDescription, ownerUploadCategory, ownerUploadVersion, ownerUploadPackage)
+                                        if (ownerUploadMessage?.contains("تم رفع التطبيق") == true) {
+                                            ownerUploadName = ""; ownerUploadDescription = ""; ownerUploadVersion = ""; ownerUploadPackage = ""; selectedApkUri = null
+                                        }
+                                        sectionBusy = false
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("رفع ونشر التطبيق") }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                                Text("الحد الأقصى للملف 100 ميغابايت. الخادم يتحقق من بيانات التطبيق وتوقيع ملف APK الأساسي قبل النشر.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                             }
                         } else if (selected == "كتالوج 2113") {
                             if (user?.role != "owner") {
