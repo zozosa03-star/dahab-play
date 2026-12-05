@@ -81,6 +81,21 @@ test("owner cloud panel exposes shared category controls and applies them to the
   assert.match(androidSource, /optJSONArray\("categories"\)/);
 });
 
+test("owner web dashboard exposes per-app download point controls", async () => {
+  const [adminHtml, adminScript] = await Promise.all([
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8")
+  ]);
+  assert.equal((adminHtml.match(/data-tab="app-points"/g) || []).length, 1);
+  assert.equal((adminHtml.match(/id="view-app-points"/g) || []).length, 1);
+  assert.equal((adminHtml.match(/id="app-point-rewards-list"/g) || []).length, 1);
+  assert.equal((adminHtml.match(/id="app-point-rewards-status"/g) || []).length, 1);
+  assert.match(adminScript, /async function loadOwnerAppPointRewards\(\)/);
+  assert.match(adminScript, /api\("\/api\/owner\/app-point-rewards"\)/);
+  assert.match(adminScript, /data-app-point-reward-form/);
+  assert.match(adminScript, /enabled:form\.elements\.enabled\.checked/);
+});
+
 test("owner cloud panel exposes all five homepage ad module controls", async () => {
   const [adminHtml, adminScript] = await Promise.all([
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
