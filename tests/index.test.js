@@ -73,6 +73,23 @@ test("app details popup, account controls, ads management and prayer alerts have
   assert.match(receiver, /حان الآن وقت صلاة/);
 });
 
+
+test("owner can configure a cloud app library and import only checksum-verified APKs", async () => {
+  const [worker, adminHtml, adminJs] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin.js", import.meta.url), "utf8")
+  ]);
+  for (const route of ["/api/owner/library-source", "/api/owner/library-catalog", "/api/owner/library-import"]) assert.ok(worker.includes(route));
+  assert.match(worker, /function safePublicHttpsUrl/);
+  assert.match(worker, /apk_hash_mismatch/);
+  assert.match(worker, /source_kind,source_label,status\) VALUES \(?,?,?,?,?,?,?,?,?,\?,'custom_library'/);
+  assert.match(adminHtml, /id="owner-library-source-form"/);
+  assert.match(adminHtml, /id="library-catalog-list"/);
+  assert.match(adminJs, /loadOwnerLibraryCatalog/);
+  assert.match(adminJs, /\/api\/owner\/library-import/);
+});
+
 test("Facebook Lite is listed with Meta as developer and an official destination", async () => {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   assert.match(source, /name:"Facebook Lite",category:"تواصل",developer:"Meta"/);
