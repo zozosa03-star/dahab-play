@@ -28,7 +28,9 @@
     "db:advertising:local": "wrangler d1 execute dahab-play --local --file=./migrations/0013_advertising_campaign_workflow.sql",
     "db:advertising:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0013_advertising_campaign_workflow.sql",
     "db:developer-payments:local": "wrangler d1 execute dahab-play --local --file=./migrations/0010_developer_lifetime_payments.sql",
-    "db:developer-payments:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0010_developer_lifetime_payments.sql"
+    "db:developer-payments:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0010_developer_lifetime_payments.sql",
+    "db:cloud:local": "wrangler d1 execute dahab-play --local --file=./migrations/0014_owner_cloud_config.sql",
+    "db:cloud:apply": "wrangler d1 execute dahab-play --remote --file=./migrations/0014_owner_cloud_config.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
