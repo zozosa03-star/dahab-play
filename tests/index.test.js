@@ -59,6 +59,40 @@ test("reward endpoints require an authenticated account or owner", async () => {
   assert.equal(rewards.status, 401);
 });
 
+test("points endpoint filters reward offer dates with valid SQLite datetime calls", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      statements.push(sql);
+      return {
+        bind() {
+          return {
+            first: async () => {
+              if (sql.includes("FROM auth_sessions s JOIN users u")) {
+                return { uid: "user-1", display_name: "Test", role: "user", status: "active" };
+              }
+              if (sql.includes("COALESCE(SUM(delta)")) return { balance: 0 };
+              return null;
+            },
+            all: async () => ({ results: [] })
+          };
+        },
+        first: async () => null,
+        all: async () => ({ results: [] })
+      };
+    }
+  };
+  const response = await worker.fetch(request("/api/points", {
+    headers: { cookie: "dahab_session=points-test-session" }
+  }), { DB });
+  assert.equal(response.status, 200);
+  const offersQuery = statements.find(sql => sql.includes("FROM reward_offers o JOIN apps a"));
+  assert.ok(offersQuery);
+  assert.match(offersQuery, /datetime\\(o\\.starts_at\\)<=CURRENT_TIMESTAMP/);
+  assert.match(offersQuery, /datetime\\(o\\.ends_at\\)>CURRENT_TIMESTAMP/);
+  assert.doesNotMatch(offersQuery, /o\\.datetime/);
+});
+
 test("owner controls per-app download points and audits the change", async () => {
   const statements = [];
   const DB = {
