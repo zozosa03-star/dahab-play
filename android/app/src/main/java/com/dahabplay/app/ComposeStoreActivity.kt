@@ -229,7 +229,7 @@ class ComposeStoreActivity : ComponentActivity() {
                 inkColorState.value = parseCloudColor(appearance.optString("textColor", null), Color(0xFF17231F))
             }
             config.optJSONObject("navigation")?.let { navigation ->
-                val values = navigation.optJSONArray("categories") ?: navigation.optJSONArray("sections")
+                val values = navigation.optJSONArray("categories") ?: JSONArray().apply { listOf("تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة").forEach(::put) }
                 if (values != null) {
                     val labels = mapOf(
                         "home" to "رئيسية", "apps" to "تطبيقات", "games" to "ألعاب",
