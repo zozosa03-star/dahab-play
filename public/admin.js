@@ -263,11 +263,12 @@ function cloudReadTheme(){
 }
 function cloudPaintPreview(theme){
  const p=$("#cloud-theme-preview"),a=theme.appearance||{},ad=theme.advertising||{};
- const primary=a.primaryColor||"#073D35",accent=a.accentColor||"#D4AF37",background=a.backgroundColor||"#F5F0E6";
+ const primary=a.primaryColor||"#073D35",accent=a.accentColor||"#D4AF37",background=a.backgroundColor||"#F5F0E6",surface=a.surfaceColor||"#FFFFFF",text=a.textColor||"#172B27";
  p.dataset.theme=a.theme==="dark"?"dark":"light";
- p.style.background=background;p.style.color=a.textColor||"#172B27";p.style.borderColor=accent;
+ p.style.background=background;p.style.color=text;p.style.borderColor=accent;
  p.style.colorScheme=p.dataset.theme;
  const heading=p.querySelector("strong");if(heading)heading.style.color=primary;
+ const appSample=p.querySelector(":scope > p");if(appSample){appSample.style.background=surface;appSample.style.color=text;appSample.style.border="1px solid "+accent;appSample.style.borderRadius="8px";appSample.style.padding="10px"}
  const sample=p.querySelector("div");sample.style.background=ad.backgroundColor||primary;sample.style.color=ad.textColor||"#FFFFFF";sample.style.borderColor=ad.highlightColor||accent;
  const sampleTitle=sample.querySelector("b");if(sampleTitle)sampleTitle.style.color=ad.highlightColor||accent;
  const sampleText=sample.querySelector("p");if(sampleText)sampleText.style.color=ad.highlightColor||accent;
