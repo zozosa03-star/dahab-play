@@ -298,9 +298,16 @@ async function loadHomeFeaturedApps() {
   if (note) note.textContent = "مصادر رسمية وتطبيقات موثقة";
   grid.innerHTML = '<article class="empty">جارٍ تحميل التطبيقات الموثقة…</article>';
   try {
-    const response = await fetch("/api/apps", { credentials: "same-origin" });
-    if (!response.ok) throw new Error("catalog_unavailable");
-    const data = await response.json();
+    // Keep the home screen populated from the verified built-in directory
+    // when the optional D1 catalog is unavailable.
+    let data = { apps: [] };
+    try {
+      const response = await fetch("/api/apps", { credentials: "same-origin" });
+      if (response.ok) data = await response.json();
+      else console.warn("Dahab Play featured catalog unavailable; using built-in entries.");
+    } catch (catalogError) {
+      console.warn("Dahab Play featured catalog request failed; using built-in entries.", catalogError);
+    }
     const aliases = {
       "تواصل اجتماعي":"تواصل","اجتماعي":"تواصل","مراسلة":"تواصل","اتصالات":"تواصل",
       "وسائط وفيديو":"ترفيه","وسائط":"ترفيه","فيديو":"ترفيه","أدوات وإنترنت":"أدوات",
