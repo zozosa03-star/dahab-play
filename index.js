@@ -386,7 +386,8 @@ async function ensureAppSourceColumns(env) {
     ["source_kind", "TEXT"],
     ["source_label", "TEXT"],
     ["license", "TEXT"],
-    ["icon_checked_at", "TEXT"]
+    ["icon_checked_at", "TEXT"],
+    ["points_reward", "INTEGER NOT NULL DEFAULT 2"]
   ]) {
     if (columns.has(name)) continue;
     try {
@@ -889,7 +890,7 @@ async function downloadApprovedApp(appId, request, env) {
   let app;
   try {
     app = await env.DB.prepare(
-      "SELECT id,name,object_key FROM apps WHERE id=? AND status='approved' LIMIT 1"
+      "SELECT id,name,object_key,COALESCE(points_reward,2) AS points_reward FROM apps WHERE id=? AND status='approved' LIMIT 1"
     ).bind(appId).first();
   } catch {
     return json({ error: "database_error" }, 500);
@@ -912,8 +913,8 @@ async function downloadApprovedApp(appId, request, env) {
           if (user?.uid) {
             try {
               await env.DB.prepare(
-                "INSERT INTO points_ledger (id,uid,delta,reason,reference_id) VALUES (?,?,2,'successful_app_download',?)"
-              ).bind(crypto.randomUUID(), user.uid, appId).run();
+                "INSERT INTO points_ledger (id,uid,delta,reason,reference_id) VALUES (?,?,?,?,?)"
+              ).bind(crypto.randomUUID(), user.uid, Number(app.points_reward ?? 2), "successful_app_download", appId).run();
             } catch {}
           }
           controller.close();
@@ -1773,11 +1774,24 @@ export default {
         const status = cleanText(url.searchParams.get("status"), 24) || "pending_review";
         if (!["all", "pending_review", "approved", "rejected", "suspended"].includes(status)) return json({ error: "invalid_status" }, 400);
         try {
-          const { results } = await env.DB.prepare("SELECT id,name,description,category,version,package_name,developer_uid,status,created_at,downloads FROM apps WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 200").bind(status, status).all();
+          const { results } = await env.DB.prepare("SELECT id,name,description,category,version,package_name,developer_uid,status,created_at,downloads,COALESCE(points_reward,2) AS points_reward FROM apps WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 200").bind(status, status).all();
           return json({ apps: results || [] });
         } catch { return json({ error: "database_error" }, 500); }
       }
 
+      const appPointsMatch = url.pathname.match(new RegExp("^/api/owner/apps/([0-9a-f-]{36})/points$", "i"));
+      if (appPointsMatch && request.method === "POST") {
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const points = Number(body?.points);
+        if (!Number.isSafeInteger(points) || points < 0 || points > 100000) return json({ error: "invalid_points", message: "حدد نقاطاً صحيحة بين 0 و100000." }, 400);
+        try {
+          const result = await env.DB.prepare("UPDATE apps SET points_reward=? WHERE id=?").bind(points, appPointsMatch[1]).run();
+          if (!Number(result.meta?.changes || 0)) return json({ error: "app_not_found" }, 404);
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, "owner_app_points_updated", "app", appPointsMatch[1], JSON.stringify({ points })).run();
+          return json({ ok: true, points, message: "تم حفظ نقاط هذا التطبيق." });
+        } catch { return json({ error: "points_update_failed", message: "تعذر حفظ النقاط. تحقق من تحديث قاعدة البيانات." }, 503); }
+      }
       if (url.pathname === "/api/owner/apps" && request.method === "POST") {
         const declaredLength = Number(request.headers.get("content-length") || 0);
         if (declaredLength > MAX_APK_BYTES + 1024 * 1024) return json({ error: "file_too_large", message: "الحد الأقصى 100 ميغابايت." }, 413);
