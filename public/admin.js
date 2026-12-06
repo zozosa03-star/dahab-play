@@ -262,7 +262,7 @@ $("#automation-run").addEventListener("click",async e=>{
  try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"run"})});msg(d.summary||d.message||"انتهت العملية.");await loadAutomation();await loadOverview();await loadApps()}
  catch(err){msg(err.message);await loadAutomation()}finally{b.disabled=false}
 });
-document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="developers")await loadDevelopers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="cloud")await loadCloudConfig();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="app-points")await loadOwnerAppPointRewards();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
+document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="developers")await loadDevelopers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="cloud")await loadCloudConfig();if(b.dataset.tab==="sql-console")await loadSqlConsoleHistory();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="app-points")await loadOwnerAppPointRewards();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
 tools.addEventListener("click",async e=>{
  const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");
  try{
@@ -450,6 +450,31 @@ function applyCloudColorInputs(){
  box.value=JSON.stringify(config,null,2);$("#cloud-status").textContent="تم تحديث الألوان في الإعدادات. اضغط حفظ لنشرها سحابياً.";
 }
 $("#cloud-colors-apply").addEventListener("click",()=>{try{applyCloudColorInputs()}catch(e){$("#cloud-status").textContent="تعذر تحديث الألوان: "+e.message}});
+async function runSqlConsole(){
+ const query=$("#sql-console-query").value.trim(),status=$("#sql-console-status"),output=$("#sql-console-results"),button=$("#sql-console-run");
+ let params;
+ try{params=JSON.parse($("#sql-console-params").value||"[]");if(!Array.isArray(params))throw Error("يجب أن تكون المعاملات JSON array.")}catch(e){status.textContent="صيغة المعاملات غير صحيحة: "+e.message;return}
+ const destructive=/^\s*(DROP\b|DELETE\b|UPDATE\b)/i.test(query)||/^\s*ALTER\s+TABLE\b/i.test(query)&&/\bDROP\s+COLUMN\b/i.test(query);
+ const confirmed=destructive?confirm("تنبيه: هذا الاستعلام قد يحذف بيانات أو يغيّر بنية قاعدة D1. تأكد من الاستعلام قبل المتابعة. هل تريد التنفيذ؟"):false;
+ if(destructive&&!confirmed){status.textContent="أُلغي التنفيذ؛ لم يتم إرسال الاستعلام.";return}
+ button.disabled=true;status.textContent="جارٍ تنفيذ الاستعلام على D1...";output.textContent="";
+ try{
+  const d=await api("/api/owner/sql-console",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sql:query,params,confirm_destructive:confirmed})});
+  output.textContent=JSON.stringify(d.rows?.length?d.rows:{changes:d.changes,row_count:d.row_count},null,2);
+  status.textContent=d.message+" عدد الصفوف: "+(d.row_count??d.changes??0);
+  await loadSqlConsoleHistory();
+ }catch(e){status.textContent=e.message;output.textContent="لم تكتمل العملية."}
+ finally{button.disabled=false}
+}
+async function loadSqlConsoleHistory(){
+ const box=$("#sql-console-history");if(!box)return;box.textContent="جارٍ تحميل السجل...";
+ try{const d=await api("/api/owner/sql-console/history");const rows=d.history||[];box.innerHTML=rows.length?rows.map(x=>'<article class="item"><strong>'+esc(x.created_at||"")+'</strong><div class="meta">'+esc(x.details_json||"")+'</div></article>').join(""):"لا توجد استعلامات مسجلة بعد."}
+ catch(e){box.textContent=e.message}
+}
+$("#sql-console-run").addEventListener("click",runSqlConsole);
+$("#sql-console-schema").addEventListener("click",()=>{$("#sql-console-query").value="SELECT name, type, sql FROM sqlite_master WHERE type IN ('table','index','view') ORDER BY type,name;";$("#sql-console-params").value="[]";runSqlConsole()});
+$("#sql-history-refresh").addEventListener("click",loadSqlConsoleHistory);
+
 async function loadCloudConfig(){
  const box=$("#cloud-config-json"),label=$("#cloud-status");
  label.textContent="جارٍ تحميل الإعدادات السحابية...";
