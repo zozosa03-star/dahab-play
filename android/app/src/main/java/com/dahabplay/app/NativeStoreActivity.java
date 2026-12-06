@@ -107,7 +107,9 @@ public class NativeStoreActivity extends Activity {
                     adAccentColor = nextAdAccent;
                     getWindow().setStatusBarColor(black);
                     getWindow().setNavigationBarColor(black);
+                    String savedQuery = search == null ? "" : search.getText().toString();
                     buildShell();
+                    search.setText(savedQuery);
                     categoryScroll.setVisibility(("apps".equals(current) || "games".equals(current) || "books".equals(current)) ? View.VISIBLE : View.GONE);
                     renderCategories();
                     renderCatalog();
