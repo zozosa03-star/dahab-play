@@ -99,7 +99,7 @@ input[type=checkbox],input[type=radio]{accent-color:#d4af37}
 <section class="view panel" id="view-sql-console" hidden>
 <div class="topline"><h2>محرر قاعدة بيانات D1</h2><button id="sql-history-refresh" type="button">تحديث السجل</button></div>
 <p class="note">متصل بقاعدة D1 المرتبطة بدهب بلاي عبر Worker. الوصول للمالك فقط، وكل استعلام ناجح يُسجّل في سجل الحماية. ابدأ بـ SELECT لمعاينة البيانات. أوامر DROP وDELETE وUPDATE تتطلب تأكيداً إضافياً.</p>
-<label class="field">استعلام SQL<textarea id="sql-console-query" rows="9" spellcheck="false" dir="ltr" style="font-family:ui-monospace,monospace;text-align:left" placeholder="SELECT name, type FROM sqlite_master WHERE type IN ('table','index') ORDER BY type,name;"></textarea></label>
+<label class="field">استعلام SQL<textarea id="sql-console-query" rows="9" spellcheck="false" dir="ltr" style="font-family:ui-monospace,monospace;text-align:left" placeholder="SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' ORDER BY type, name;"></textarea></label>
 <label class="field">المعاملات (JSON array اختياري)<input id="sql-console-params" dir="ltr" value="[]" spellcheck="false" style="font-family:ui-monospace,monospace;text-align:left"></label>
 <div class="actions"><button class="primary" id="sql-console-run" type="button">تنفيذ الاستعلام</button><button id="sql-console-schema" type="button">عرض جداول القاعدة</button></div>
 <p id="sql-console-status" class="status" role="status" aria-live="polite"></p>
