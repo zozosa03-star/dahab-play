@@ -177,13 +177,13 @@ test("official app directory includes the additional verified publisher destinat
 test("expanded app directory uses unique official Google Play destinations", async () => {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   const start = source.indexOf("const officialCompanyApps = [");
-  const end = source.indexOf("\\n];", start);
+  const end = source.indexOf("\n];", start);
   assert.ok(start >= 0 && end > start, "built-in app directory must exist");
   const catalog = source.slice(start, end);
   for (const name of ["Microsoft Outlook", "OneDrive", "LinkedIn", "Pinterest", "Reddit", "Dropbox", "Trello", "Todoist", "Slack", "Netflix", "Twitch", "SoundCloud", "Temple Run 2", "Angry Birds 2", "Plants vs. Zombies 2", "8 Ball Pool", "Gardenscapes", "Homescapes", "Fruit Ninja", "Jetpack Joyride", "Hay Day", "Township", "Royal Match", "Toon Blast", "Minion Rush"]) {
     assert.ok(catalog.includes('name:"' + name + '"'), "missing catalog entry: " + name);
   }
-  const storeUrls = [...catalog.matchAll(/source_url:"(https:\\/\\/play\\.google\\.com\\/store\\/apps\\/details\\?id=[^"]+)"/g)].map(match => match[1]);
+  const storeUrls = catalog.split('source_url:"').slice(1).map(part => part.split('"')[0]).filter(url => url.startsWith("https://play.google.com/store/apps/details?id="));
   assert.ok(storeUrls.length >= 25, "expanded apps and games must link to Google Play listings");
   assert.equal(new Set(storeUrls).size, storeUrls.length, "Google Play destinations must be unique");
 });
