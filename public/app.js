@@ -1496,7 +1496,8 @@ async function loadPoints() {
     const reasonLabels = {
       app_download_reward: "مكافأة تنزيل تطبيق مكتمل",
       successful_app_download: "تنزيل تطبيق مكتمل",
-      reward_offer: "مكافأة استبدال عرض"
+      reward_offer: "مكافأة استبدال عرض",
+      ad_view_reward: "مكافأة مشاهدة إعلان مكتملة"
     };
     const rows = Array.isArray(data.history) ? data.history : [];
     if (history) history.innerHTML = rows.length ? rows.map(row =>
