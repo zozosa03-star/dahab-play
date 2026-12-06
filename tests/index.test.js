@@ -1745,12 +1745,12 @@ test("Google Play catalog cards resolve original store icons through a package-v
   const end = app.indexOf("\n];", start);
   assert.ok(start >= 0 && end > start);
   const catalog = app.slice(start, end);
-  const iconRoutes = catalog.match(/icon_url:"\\/api\\/playstore\\/icon\\?id=[A-Za-z0-9._]+"/g) || [];
+  const iconRoutes = catalog.match(/icon_url:"\/api\/playstore\/icon\?id=[A-Za-z0-9._]+"/g) || [];
   assert.ok(iconRoutes.length >= 190, "Google Play entries should use original store icon URLs");
-  assert.match(app, /\\/api\\/playstore\\/icon\\?id=\[A-Za-z0-9._\]\+/);
-  assert.match(worker, /url\\.pathname === "\\/api\\/playstore\\/icon"/);
-  assert.match(worker, /play\\.google\\.com\\/store\\/apps\\/details\\?id=/);
-  assert.match(worker, /property=\[\\"'\]og:image/);
-  assert.match(worker, /imageUrl\\.hostname !== "play-lh\\.googleusercontent\\.com"/);
+  assert.match(app, /\/api\/playstore\/icon\?id=\[A-Za-z0-9._\]\+/);
+  assert.match(worker, /url\.pathname === "\/api\/playstore\/icon"/);
+  assert.match(worker, /play\.google\.com\/store\/apps\/details\?id=/);
+  assert.match(worker, /property=\["']og:image/);
+  assert.match(worker, /imageUrl\.hostname !== "play-lh\.googleusercontent\.com"/);
   assert.match(worker, /cacheTtl: 21600/);
 });
