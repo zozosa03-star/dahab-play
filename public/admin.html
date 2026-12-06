@@ -71,11 +71,11 @@
 <form id="store-theme-form">
 <div class="form-grid">
 <label class="field">نمط المتجر<select name="theme"><option value="dark">أسود وذهبي</option><option value="light">فاتح</option></select></label>
-<label class="field">اللون الرئيسي<input name="primary" type="color" value="#E7B84F"></label>
-<label class="field">لون الخلفية<input name="background" type="color" value="#10100F"></label>
-<label class="field">لون البطاقات والأقسام<input name="surface" type="color" value="#1B1A17"></label>
-<label class="field">لون النص<input name="text" type="color" value="#F8F5ED"></label>
-<label class="field">لون الأزرار والإبراز<input name="accent" type="color" value="#D5A43D"></label>
+<label class="field">اللون الرئيسي<input name="primary" type="color" value="#E7B84F"><input name="primary_hex" type="text" value="#E7B84F" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود اللون الرئيسي HEX" placeholder="#E7B84F"></label>
+<label class="field">لون الخلفية<input name="background" type="color" value="#10100F"><input name="background_hex" type="text" value="#10100F" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود لون الخلفية HEX" placeholder="#10100F"></label>
+<label class="field">لون البطاقات والأقسام<input name="surface" type="color" value="#1B1A17"><input name="surface_hex" type="text" value="#1B1A17" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود لون البطاقات HEX" placeholder="#1B1A17"></label>
+<label class="field">لون النص<input name="text" type="color" value="#F8F5ED"><input name="text_hex" type="text" value="#F8F5ED" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود لون النص HEX" placeholder="#F8F5ED"></label>
+<label class="field">لون الأزرار والإبراز<input name="accent" type="color" value="#D5A43D"><input name="accent_hex" type="text" value="#D5A43D" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود لون الإبراز HEX" placeholder="#D5A43D"></label>
 </div>
 <div class="actions"><button class="primary" type="submit" id="store-theme-save">حفظ وتطبيق على المتجر</button><button type="button" id="store-theme-defaults">استعادة الأسود والذهبي</button></div>
 </form>
@@ -91,25 +91,53 @@ const loginPanel=$("#login-panel"),tools=$("#owner-tools"),statusEl=$("#status")
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذّر تنفيذ الطلب");return d}
 function msg(s){statusEl.textContent=s}
 const defaultStoreTheme={theme:"dark",primary:"#E7B84F",background:"#10100F",surface:"#1B1A17",text:"#F8F5ED",accent:"#D5A43D"};
+const storeThemeColorKeys=["primary","background","surface","text","accent"];
+function renderStoreThemePreview(){
+ const f=$("#store-theme-form"),preview=$("#store-theme-preview");if(!f||!preview)return;
+ const value=key=>f.elements[key]?.value||defaultStoreTheme[key];
+ const colors={primary:value("primary"),background:value("background"),surface:value("surface"),text:value("text"),accent:value("accent")};
+ preview.style.background=colors.background;preview.style.color=colors.text;preview.style.border="1px solid "+colors.primary;
+ const title=preview.querySelector("strong"),card=preview.querySelector(".actions span:last-child"),button=preview.querySelector(".actions span:first-child");
+ if(title)title.style.color=colors.primary;
+ if(card){card.style.background=colors.surface;card.style.color=colors.text;card.style.borderColor=colors.primary}
+ if(button){button.style.background=colors.accent;button.style.color=colors.background}
+}
+function syncStoreThemeField(key,source){
+ const f=$("#store-theme-form");if(!f)return;
+ const color=f.elements[key],hex=f.elements[key+"_hex"];
+ if(source==="hex"){
+  const value=hex.value.trim();
+  if(/^#[0-9a-f]{6}$/i.test(value)){color.value=value;hex.setCustomValidity("");}
+  else {hex.setCustomValidity("أدخل كود HEX صحيحاً مثل #E7B84F.");return;}
+ }else{hex.value=color.value.toUpperCase();hex.setCustomValidity("")}
+ renderStoreThemePreview();
+}
+for(const key of storeThemeColorKeys){
+ $("#store-theme-form")?.elements[key]?.addEventListener("input",()=>syncStoreThemeField(key,"color"));
+ $("#store-theme-form")?.elements[key+"_hex"]?.addEventListener("input",()=>syncStoreThemeField(key,"hex"));
+}
+$("#store-theme-form")?.elements.theme?.addEventListener("change",renderStoreThemePreview);
 async function loadStoreTheme(){
  const form=$("#store-theme-form");if(!form)return;
  const status=$("#store-theme-status");status.textContent="جارٍ تحميل الإعدادات السحابية...";
  try{
   const d=await api("/api/owner/store-settings");
   const v={...defaultStoreTheme,...(d.settings||{})};
-  for(const key of Object.keys(defaultStoreTheme)){if(form.elements[key])form.elements[key].value=v[key]}
+  for(const key of Object.keys(defaultStoreTheme)){if(form.elements[key])form.elements[key].value=v[key];if(form.elements[key+"_hex"])form.elements[key+"_hex"].value=v[key]}
+  renderStoreThemePreview();
   status.textContent="تم تحميل إعدادات المالك السحابية.";
  }catch(e){status.textContent=e.message}
 }
 $("#store-theme-form")?.addEventListener("submit",async e=>{
  e.preventDefault();const f=e.currentTarget,b=$("#store-theme-save"),status=$("#store-theme-status");
  const settings={};for(const key of Object.keys(defaultStoreTheme))settings[key]=f.elements[key].value;
+ for(const key of storeThemeColorKeys){if(!/^#[0-9a-f]{6}$/i.test(f.elements[key+"_hex"].value.trim())){f.elements[key+"_hex"].setCustomValidity("أدخل كود HEX صحيحاً مثل #E7B84F.");f.elements[key+"_hex"].reportValidity();return;}settings[key]=f.elements[key+"_hex"].value.trim().toUpperCase()}
  b.disabled=true;status.textContent="جارٍ حفظ الألوان في قاعدة البيانات السحابية...";
  try{const d=await api("/api/owner/store-settings",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({settings})});status.textContent=d.message||"تم الحفظ.";msg(d.message||"تم تحديث تصميم المتجر.");}
  catch(err){status.textContent=err.message}
  finally{b.disabled=false}
 });
-$("#store-theme-defaults")?.addEventListener("click",()=>{const f=$("#store-theme-form");for(const key of Object.keys(defaultStoreTheme))f.elements[key].value=defaultStoreTheme[key];$("#store-theme-status").textContent="تمت استعادة القيم الافتراضية في النموذج؛ اضغط حفظ لتطبيقها."});
+$("#store-theme-defaults")?.addEventListener("click",()=>{const f=$("#store-theme-form");for(const key of Object.keys(defaultStoreTheme)){f.elements[key].value=defaultStoreTheme[key];if(f.elements[key+"_hex"])f.elements[key+"_hex"].value=defaultStoreTheme[key]}renderStoreThemePreview();$("#store-theme-status").textContent="تمت استعادة القيم الافتراضية في النموذج؛ اضغط حفظ لتطبيقها."});
 async function checkSession(){
  let d;
  try { d=await api("/api/auth/session"); }
