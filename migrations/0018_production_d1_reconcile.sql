@@ -262,6 +262,21 @@ CREATE TABLE IF NOT EXISTS owner_app_upload_windows (
   FOREIGN KEY(owner_uid) REFERENCES users(uid) ON DELETE CASCADE
 );
 
+-- Restore the default storefront categories and help entries used by a fresh install.
+INSERT OR IGNORE INTO categories (id,name,slug,icon,sort_order) VALUES
+ ('games','ألعاب','games','🎮',1),
+ ('social','تواصل','social','💬',2),
+ ('tools','أدوات','tools','🧰',3),
+ ('education','تعليم','education','📚',4),
+ ('entertainment','ترفيه','entertainment','🎬',5),
+ ('other','أخرى','other','📱',99);
+
+INSERT OR IGNORE INTO bot_faq (id,question,answer,keywords) VALUES
+ ('welcome','ما هو دهب بلاي؟','دهب بلاي متجر عربي لاكتشاف التطبيقات والألعاب وتحميلها بعد مراجعتها.','دهب بلاي المتجر'),
+ ('publish','كيف أنشر تطبيقي؟','أنشئ حساب مطوّر، ثم أرسل بيانات التطبيق وملفّه للمراجعة. لن يظهر التطبيق للناس قبل الموافقة عليه.','نشر ارفع أضيف تطبيق مطور'),
+ ('safety','هل التطبيقات آمنة؟','تُراجع التطبيقات قبل النشر، لكن لا تثبّت أي ملف إلا إذا كان مصدره موثوقاً وراجع الأذونات المطلوبة.','أمان حماية فيروس موثوق'),
+ ('ads','كيف تعمل الإعلانات؟','قد تظهر مساحات إعلانية يديرها مالك المتجر. لا نطلب منك الضغط على الإعلانات لزيادة الأرباح.','إعلانات ربح إعلان');
+
 -- Supporting indexes. Partial UNIQUE points-ledger indexes are deliberately excluded:
 -- first check production for duplicate reward references before enabling those constraints.
 CREATE INDEX IF NOT EXISTS idx_reviews_app ON app_reviews(app_id);
