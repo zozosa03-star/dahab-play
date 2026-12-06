@@ -1677,7 +1677,9 @@ advertiseForm?.addEventListener("submit", async event => {
     });
   }
   function safeUrl(value){
-    try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin||(u.protocol==="http:"&&u.hostname==="app.syriatel.sy"))?u.href:"";}catch{return "";}
+    const raw=String(value??"").trim();
+    if(!raw||["لا يوجد","none","null","undefined"].includes(raw.toLowerCase()))return "";
+    try{const u=new URL(raw,location.origin);return (u.protocol==="https:"||u.origin===location.origin||(u.protocol==="http:"&&u.hostname==="app.syriatel.sy"))?u.href:"";}catch{return "";}
   }
   async function load(){
     if(rewardInProgress)return;
@@ -1892,8 +1894,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   };
   if (!Object.values(hosts).some(Boolean)) return;
   function safeAdUrl(value) {
+    const raw = String(value ?? "").trim();
+    if (!raw || ["لا يوجد", "none", "null", "undefined"].includes(raw.toLowerCase())) return "";
     try {
-      const url = new URL(String(value || ""), location.origin);
+      const url = new URL(raw, location.origin);
       if (url.protocol === "https:" || url.origin === location.origin) return url.href;
     } catch {}
     return "";
