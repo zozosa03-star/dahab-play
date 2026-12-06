@@ -1499,11 +1499,64 @@ export default {
       } catch { return json({ ads: [] }); }
     }
 
+    if (url.pathname === "/api/store-settings" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_unavailable", message: "إعدادات المتجر السحابية غير متاحة." }, 503, { "cache-control": "no-store" });
+      try {
+        const row = await env.DB.prepare("SELECT settings_json,updated_at FROM owner_store_settings WHERE id=1").first();
+        const settings = row?.settings_json ? JSON.parse(row.settings_json) : {};
+        return json({ settings, updated_at: row?.updated_at || null }, 200, { "cache-control": "no-store" });
+      } catch (error) {
+        console.error("Store settings read failed:", String(error?.message || error).slice(0, 180));
+        return json({ error: "store_settings_unavailable", message: "تعذر تحميل إعدادات المتجر السحابية. تحقق من تطبيق تحديث قاعدة البيانات 0009." }, 503, { "cache-control": "no-store" });
+      }
+    }
+
     if (url.pathname.startsWith("/api/owner/")) {
       const uid = await requireOwner(request, env);
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/store-settings" && (request.method === "GET" || request.method === "PUT")) {
+        const defaults = { theme: "dark", primary: "#E7B84F", background: "#10100F", surface: "#1B1A17", text: "#F8F5ED", accent: "#D5A43D" };
+        if (request.method === "GET") {
+          try {
+            const row = await env.DB.prepare("SELECT settings_json,updated_at FROM owner_store_settings WHERE id=1").first();
+            let settings = defaults;
+            if (row?.settings_json) settings = { ...defaults, ...JSON.parse(row.settings_json) };
+            return json({ settings, updated_at: row?.updated_at || null }, 200, { "cache-control": "no-store" });
+          } catch (error) {
+            console.error("Owner store settings read failed:", String(error?.message || error).slice(0, 180));
+            return json({ error: "store_settings_unavailable", message: "تعذر تحميل إعدادات المتجر. طبّق تحديث قاعدة البيانات 0009." }, 503);
+          }
+        }
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const input = body?.settings;
+        if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "invalid_settings" }, 400);
+        const settings = { ...defaults };
+        if (input.theme !== undefined) {
+          if (!["dark", "light"].includes(input.theme)) return json({ error: "invalid_theme", message: "نمط المتجر غير صالح." }, 400);
+          settings.theme = input.theme;
+        }
+        for (const key of ["primary", "background", "surface", "text", "accent"]) {
+          if (input[key] !== undefined) {
+            const value = String(input[key]);
+            if (!/^#[0-9a-fA-F]{6}$/.test(value)) return json({ error: "invalid_color", message: "كل لون يجب أن يكون بصيغة HEX مثل #E7B84F." }, 400);
+            settings[key] = value.toUpperCase();
+          }
+        }
+        try {
+          await env.DB.prepare("INSERT INTO owner_store_settings (id,settings_json,updated_by,updated_at) VALUES (1,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET settings_json=excluded.settings_json,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP")
+            .bind(JSON.stringify(settings), uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), uid, "owner_store_theme_updated", "store_settings", "1", JSON.stringify({ theme: settings.theme })).run();
+          return json({ ok: true, settings, message: "تم حفظ ألوان وتصميم المتجر سحابياً." }, 200, { "cache-control": "no-store" });
+        } catch (error) {
+          console.error("Owner store settings save failed:", String(error?.message || error).slice(0, 180));
+          return json({ error: "store_settings_save_failed", message: "تعذر حفظ إعدادات المتجر. تحقق من تطبيق تحديث قاعدة البيانات 0009." }, 503);
+        }
+      }
 
       if (url.pathname === "/api/owner/automation" && request.method === "GET") {
         try {
