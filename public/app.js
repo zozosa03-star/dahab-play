@@ -1653,6 +1653,29 @@ advertiseForm?.addEventListener("submit", async event => {
   if(!root)return;
   let rotationTimer=null;
   let rewardInProgress=false;
+  function waitForVisibleSeconds(seconds,onTick){
+    return new Promise(resolve=>{
+      const duration=seconds*1000;
+      let elapsed=0;
+      let last=performance.now();
+      let lastRemaining=seconds;
+      const onVisibilityChange=()=>{last=performance.now();};
+      const timer=window.setInterval(()=>{
+        const now=performance.now();
+        if(!document.hidden)elapsed+=Math.max(0,now-last);
+        last=now;
+        const remaining=Math.max(0,Math.ceil((duration-elapsed)/1000));
+        if(remaining!==lastRemaining){lastRemaining=remaining;onTick(remaining);}
+        if(elapsed>=duration){
+          window.clearInterval(timer);
+          document.removeEventListener("visibilitychange",onVisibilityChange);
+          resolve();
+        }
+      },100);
+      document.addEventListener("visibilitychange",onVisibilityChange);
+      onTick(seconds);
+    });
+  }
   function safeUrl(value){
     try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin||(u.protocol==="http:"&&u.hostname==="app.syriatel.sy"))?u.href:"";}catch{return "";}
   }
@@ -1725,12 +1748,9 @@ advertiseForm?.addEventListener("submit", async event => {
                 status.textContent = started.message || "";
                 return;
               }
-              let remaining = 10;
-              while (remaining > 0) {
-                await new Promise(resolve => window.setTimeout(resolve, 1000));
-                if (!document.hidden) remaining--;
+              await waitForVisibleSeconds(10, remaining => {
                 status.textContent = "باقي " + remaining + " ثوانٍ لإكمال المشاهدة";
-              }
+              });
               const completeResponse = await fetch("/api/ads/reward/complete", {
                 method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" },
                 body: JSON.stringify({ session_id: started.session_id })
