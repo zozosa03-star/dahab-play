@@ -2688,11 +2688,6 @@ private fun StoreRoot(
                     )
                 }
                 if (selected != "رئيسية") {
-                    item {
-                        Text("تصفح $selected", color = HeadingColor, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    }
-                }
-                if (selected != "رئيسية") {
                     if (loadingApps) {
                         item { CircularProgressIndicator(color = Gold, modifier = Modifier.size(28.dp)) }
                     } else if (apps.isEmpty()) {
