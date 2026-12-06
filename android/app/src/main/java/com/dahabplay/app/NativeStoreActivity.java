@@ -8,6 +8,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.Html;
+import android.text.Spanned;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -35,10 +37,12 @@ public class NativeStoreActivity extends Activity {
     private static final String BASE = "https://dahab-play.zozosa03.workers.dev";
     private final ExecutorService io = Executors.newFixedThreadPool(3);
     private LinearLayout root, content, nav, categoryBar;
+    private HorizontalScrollView categoryScroll;
     private EditText search;
     private String current = "home";
     private JSONArray catalog = new JSONArray();
     private JSONArray categories = new JSONArray();
+    private JSONArray ads = new JSONArray();
     private String selectedCategory = "";
     private boolean detailsOpen = false;
 
@@ -52,6 +56,7 @@ public class NativeStoreActivity extends Activity {
         getWindow().setNavigationBarColor(black);
         buildShell();
         loadCategories();
+        loadAds();
         loadCatalog("");
     }
 
@@ -100,7 +105,7 @@ public class NativeStoreActivity extends Activity {
         root.addView(search, sp);
         search.setOnEditorActionListener((v, action, event) -> { loadCatalog(search.getText().toString().trim()); return true; });
 
-        HorizontalScrollView categoryScroll = new HorizontalScrollView(this);
+        categoryScroll = new HorizontalScrollView(this);
         categoryScroll.setHorizontalScrollBarEnabled(false);
         categoryBar = new LinearLayout(this);
         categoryBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -118,7 +123,7 @@ public class NativeStoreActivity extends Activity {
         nav = new LinearLayout(this);
         nav.setPadding(6, 8, 6, 8);
         nav.setBackgroundColor(0xff171719);
-        String[][] items = {{"الرئيسية","home"},{"التطبيقات","apps"},{"الألعاب","games"},{"حسابي","account"}};
+        String[][] items = {{"الرئيسية","home"},{"التطبيقات","apps"},{"الألعاب","games"},{"الكتب","books"},{"حسابي","account"}};
         for (String[] item : items) {
             TextView tab = label(item[0], 13, gold, true);
             tab.setGravity(Gravity.CENTER);
@@ -127,6 +132,7 @@ public class NativeStoreActivity extends Activity {
             tab.setOnClickListener(v -> {
                 current = item[1];
                 selectedCategory = "";
+                categoryScroll.setVisibility(("apps".equals(current) || "games".equals(current) || "books".equals(current)) ? View.VISIBLE : View.GONE);
                 if ("account".equals(current)) {
                     startActivity(new Intent(this, MainActivity.class));
                 } else {
@@ -215,9 +221,60 @@ public class NativeStoreActivity extends Activity {
         });
     }
 
+    private void loadAds() {
+        io.execute(() -> {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(BASE + "/api/ads").openConnection();
+                c.setConnectTimeout(9000);
+                c.setReadTimeout(12000);
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = r.readLine()) != null) body.append(line);
+                }
+                JSONArray result = new JSONObject(body.toString()).optJSONArray("ads");
+                ads = result == null ? new JSONArray() : result;
+                runOnUiThread(() -> { if ("home".equals(current) && !detailsOpen) renderCatalog(); });
+            } catch (Exception ignored) {
+                // Promotions are optional; catalog browsing must remain available.
+            } finally { if (c != null) c.disconnect(); }
+        });
+    }
+
+    private void renderHomePromotions() {
+        for (int i = 0; i < ads.length(); i++) {
+            JSONObject ad = ads.optJSONObject(i);
+            if (ad == null) continue;
+            String placement = ad.optString("placement", "");
+            if (!"home_banner".equals(placement) && !"text_ticker".equals(placement)) continue;
+            String title = ad.optString("title", "").trim();
+            String html = ad.optString("html_code", "");
+            Spanned formatted = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT);
+            String message = formatted.toString().trim();
+            if (title.isEmpty() && message.isEmpty()) continue;
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(16, 13, 16, 13);
+            card.setBackground(shape(0xff292319, 17));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.setMargins(0, 8, 0, 8);
+            content.addView(card, params);
+            card.addView(label("✦ " + (title.isEmpty() ? "إعلان دهب بلاي" : title), 15, gold, true));
+            if (!message.isEmpty()) {
+                TextView body = label(message, 13, 0xfff0e8d7, false);
+                body.setMaxLines(3);
+                body.setPadding(0, 6, 0, 0);
+                card.addView(body);
+            }
+        }
+    }
+
     private void renderCatalog() {
         content.removeAllViews();
-        String heading = "home".equals(current) ? "مختارات دهب بلاي" : ("games".equals(current) ? "الألعاب" : "التطبيقات");
+        if ("home".equals(current)) renderHomePromotions();
+        String heading = "home".equals(current) ? "مختارات دهب بلاي" : ("games".equals(current) ? "الألعاب" : ("books".equals(current) ? "الكتب" : "التطبيقات"));
         content.addView(label(heading, 22, gold, true));
         TextView sub = label("محتوى المتجر المتصل مباشرةً بكتالوج دهب بلاي", 12, 0xffbdbdbd, false);
         content.addView(sub);
@@ -226,9 +283,12 @@ public class NativeStoreActivity extends Activity {
             JSONObject app = catalog.optJSONObject(i);
             if (app == null) continue;
             String category = app.optString("category", "");
-            boolean game = category.contains("ألعاب") || category.toLowerCase(Locale.ROOT).contains("game");
+            String lowerCategory = category.toLowerCase(Locale.ROOT);
+            boolean game = category.contains("ألعاب") || lowerCategory.contains("game");
+            boolean book = category.contains("كتب") || lowerCategory.contains("book");
             if ("games".equals(current) && !game) continue;
-            if ("apps".equals(current) && game) continue;
+            if ("books".equals(current) && !book) continue;
+            if ("apps".equals(current) && (game || book)) continue;
             if ("home".equals(current) && shown >= 12) break;
             addAppCard(app);
             shown++;
