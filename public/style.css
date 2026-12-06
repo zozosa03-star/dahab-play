@@ -1239,3 +1239,10 @@ footer a{color:#e7c46c}
 .view-button{background:#102f2a;border-color:#315c50;color:#f8f5ed}
 .store-sidebar .cats button{background:#102f2a;color:#f8f5ed}
 @media(max-width:760px){.store-sidebar{background:#0b302b;border-color:#315c50}}
+
+
+/* Rewarded ad viewing */
+.live-ad-reward-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin-top:9px}
+.live-ad-reward-button{border:1px solid #d6ad55;border-radius:999px;background:linear-gradient(135deg,#d6ad55,#f2d78e);color:#18251f;font-weight:800;padding:9px 15px;cursor:pointer;font:inherit;font-size:.88rem}
+.live-ad-reward-button:disabled{opacity:.72;cursor:wait}
+.live-ad-reward-status{color:inherit;opacity:.82;min-height:1.2em}
