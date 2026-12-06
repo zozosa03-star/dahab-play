@@ -1,13 +1,14 @@
 package com.dahabplay.app;
 
 /** Curated, preconfigured adhan streams. The recordings are CC0 public-domain
- * dedications hosted by Wikimedia Commons; playback streams them directly and
- * never asks the user to select or copy an audio file from device storage.
+ * dedications hosted by Wikimedia Commons: "Beautiful adhan" by Adam-synagda
+ * (CC0, 2022) and "Adhan.ogg" by Aishatu98 (CC0, 2026). Playback streams them
+ * directly and never asks the user to select or copy an audio file from storage.
  */
 final class AdhanAudioCatalog {
     static final String DEFAULT_ID = "beautiful";
     private static final String[] IDS = {"beautiful", "classic"};
-    private static final String[] LABELS = {"أذان هادئ · ٢:٣٤", "أذان قصير · ٠:٤٢"};
+    private static final String[] LABELS = {"أذان كامل · ٢:٣٤", "صوت أذان قصير · ٠:٤٢"};
 
     private AdhanAudioCatalog() {}
 
