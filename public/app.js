@@ -1424,6 +1424,17 @@ advertiseForm?.addEventListener("submit", async event => {
     if(!fragment.childNodes.length)return;
     root.replaceChildren(fragment);root.hidden=false;
     root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
+    const destination=safeUrl(String(ad.target_url||""));
+    if(destination){
+      root.dataset.adDestination=destination;
+      root.style.cursor="pointer";
+      root.setAttribute("role","link");
+      root.setAttribute("tabindex","0");
+      root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي")+" — فتح الرابط");
+      const openDestination=()=>{window.location.assign(destination);};
+      root.addEventListener("click",event=>{if(event.target.closest("a,button,video,audio,input,select,textarea"))return;openDestination();});
+      root.addEventListener("keydown",event=>{if((event.key==="Enter"||event.key===" ")&&event.target===root){event.preventDefault();openDestination();}});
+    }
     root.querySelectorAll("video").forEach(video=>{
       const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
       const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
