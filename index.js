@@ -1882,7 +1882,7 @@ export default {
           return json({ error: "confirmation_required", message: "هذا الاستعلام قد يحذف أو يغيّر بيانات أو بنية. أكّد التنفيذ صراحةً." }, 409);
         }
         try {
-          const isRead = /^(SELECT\\b|EXPLAIN\\b)/.test(normalized);
+          const isRead = /^(SELECT\b|EXPLAIN\b)/.test(normalized);
           // Log the attempt first; if audit logging is unavailable, do not run the SQL.
           try {
             await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
