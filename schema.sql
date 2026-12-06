@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS ads (
   advertiser_inquiry_id TEXT,
   updated_by TEXT,
   file_type TEXT
+  ,sort_order INTEGER NOT NULL DEFAULT 1000000
 );
 
 -- Owner-managed fixed fees. Amounts are stored in minor currency units.
@@ -455,3 +456,14 @@ CREATE TABLE IF NOT EXISTS owner_app_upload_windows (
   upload_count INTEGER NOT NULL DEFAULT 0 CHECK(upload_count BETWEEN 0 AND 10),
   FOREIGN KEY(owner_uid) REFERENCES users(uid) ON DELETE CASCADE
 );
+
+-- Owner-managed cloud configuration (migration 0014).
+CREATE TABLE IF NOT EXISTS owner_cloud_config (
+  config_key TEXT PRIMARY KEY,
+  config_json TEXT NOT NULL,
+  updated_by TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(updated_by) REFERENCES users(uid)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ads_manual_order ON ads(sort_order, created_at);
