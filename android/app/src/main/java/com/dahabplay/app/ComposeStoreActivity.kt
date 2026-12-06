@@ -1008,11 +1008,28 @@ class ComposeStoreActivity : ComponentActivity() {
     }
 
     private fun enqueueVerifiedDownload(path: String, packageName: String) {
+        fun notify(message: String) {
+            android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+        }
         try {
-            if (!path.matches(Regex("^/api/apps/[0-9a-fA-F-]{36}/download$"))) return
+            if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+$"))) {
+                notify("اسم حزمة التطبيق غير صالح؛ لم يبدأ التنزيل.")
+                return
+            }
+            if (!path.matches(Regex("^/api/apps/[0-9a-fA-F-]{36}/download$"))) {
+                notify("رابط التنزيل غير صالح؛ لم يبدأ التنزيل.")
+                return
+            }
             val uri = Uri.parse(baseUrl + path)
-            if (uri.scheme != "https" || uri.host != "dahab-play.zozosa03.workers.dev") return
-            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
+            if (uri.scheme != "https" || uri.host != "dahab-play.zozosa03.workers.dev") {
+                notify("مصدر التنزيل غير موثوق؛ تم إيقاف العملية.")
+                return
+            }
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+            if (manager == null) {
+                notify("خدمة التنزيل غير متاحة على هذا الجهاز.")
+                return
+            }
             val request = DownloadManager.Request(uri)
                 .setTitle("تنزيل من دهب بلاي")
                 .setDescription("ملف تطبيق من مصدر المتجر")
@@ -1024,9 +1041,10 @@ class ComposeStoreActivity : ComponentActivity() {
             // Preserve the signed-in user session so completed downloads can earn configured points.
             if (sessionCookie.isNotBlank()) request.addRequestHeader("Cookie", sessionCookie)
             val downloadId = manager.enqueue(request)
-            if (packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) pendingInstallDownloads[downloadId] = packageName
+            pendingInstallDownloads[downloadId] = packageName
+            notify("بدأ تنزيل التطبيق. تابع التقدم من إشعارات الجهاز؛ سيُفحص الملف قبل فتح مثبت أندرويد.")
         } catch (_: Exception) {
-            // The native store screen remains available as a fallback for download errors.
+            notify("تعذر بدء التنزيل. تحقق من اتصال الإنترنت وحاول مجدداً.")
         }
     }
 
