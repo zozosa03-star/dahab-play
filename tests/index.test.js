@@ -1746,7 +1746,7 @@ test("Google Play catalog cards resolve original store icons through a package-v
   assert.ok(start >= 0 && end > start);
   const catalog = app.slice(start, end);
   const iconRoutes = catalog.match(/icon_url:"\/api\/playstore\/icon\?id=[A-Za-z0-9._]+"/g) || [];
-  assert.ok(iconRoutes.length >= 190, "Google Play entries should use original store icon URLs");
+  assert.ok(iconRoutes.length >= 245, "Google Play entries should use original store icon URLs");
   assert.match(app, /\/api\/playstore\/icon\?id=\[A-Za-z0-9._\]\+/);
   assert.match(app, /app\.icon_url && \(\/\^https:/);
   assert.match(app, /else if \(app\.icon_url && \(\/\^https:/);
