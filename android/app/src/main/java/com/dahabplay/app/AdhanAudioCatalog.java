@@ -1,14 +1,13 @@
 package com.dahabplay.app;
 
-/** Curated, preconfigured adhan streams. The recordings are CC0 public-domain
- * dedications hosted by Wikimedia Commons: "Beautiful adhan" by Adam-synagda
- * (CC0, 2022) and "Adhan.ogg" by Aishatu98 (CC0, 2026). Playback streams them
- * directly and never asks the user to select or copy an audio file from storage.
+/** Wikimedia Commons CC0 adhan recordings. The uploader is not necessarily
+ * the reciter; keep the picker labels neutral and expose source credits.
+ * These are network streams in this prototype, not offline bundled assets.
  */
 final class AdhanAudioCatalog {
     static final String DEFAULT_ID = "beautiful";
     private static final String[] IDS = {"beautiful", "classic"};
-    private static final String[] LABELS = {"أذان كامل · ٢:٣٤", "صوت أذان قصير · ٠:٤٢"};
+    private static final String[] LABELS = {"تسجيل أذان كامل · ٢:٣٤", "تسجيل أذان قصير · ٠:٤٢"};
 
     private AdhanAudioCatalog() {}
 
@@ -18,6 +17,17 @@ final class AdhanAudioCatalog {
     static String label(String id) {
         for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(id)) return LABELS[i];
         return LABELS[0];
+    }
+
+    static String credit(String id) {
+        if ("classic".equals(id)) {
+            return "المصدر: Wikimedia Commons · الرافع: Aishatu98 · CC0 1.0\n"
+                + "https://commons.wikimedia.org/wiki/File:Adhan.ogg\n"
+                + "اسم الرافع ليس بالضرورة اسم المؤذّن.";
+        }
+        return "المصدر: Wikimedia Commons · الرافع: Adam-synagda · CC0 1.0\n"
+            + "https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg\n"
+            + "اسم الرافع ليس بالضرورة اسم المؤذّن.";
     }
 
     static String url(String id) {
