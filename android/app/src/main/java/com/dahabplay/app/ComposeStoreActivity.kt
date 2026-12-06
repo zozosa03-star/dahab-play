@@ -1564,17 +1564,33 @@ private fun StoreRoot(
                     val app = openedApp!!
                     item {
                         TextButton(onClick = { openedApp = null }) { Text("رجوع إلى التطبيقات") }
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                            if (app.iconUrl.isNotBlank()) {
-                                AsyncImage(model = app.iconUrl, contentDescription = app.name, modifier = Modifier.size(112.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                            } else {
-                                Box(Modifier.size(112.dp).background(Emerald, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-                                    Text(app.name.take(1), color = Gold, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(26.dp),
+                            colors = CardDefaults.cardColors(containerColor = StoreSurface),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .38f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth().padding(20.dp)
+                            ) {
+                                if (app.iconUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = app.iconUrl,
+                                        contentDescription = app.name,
+                                        modifier = Modifier.size(112.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, Gold.copy(alpha = .5f), RoundedCornerShape(26.dp)),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(Modifier.size(112.dp).background(Emerald, RoundedCornerShape(26.dp)).border(1.dp, Gold.copy(alpha = .5f), RoundedCornerShape(26.dp)), contentAlignment = Alignment.Center) {
+                                        Text(app.name.take(1), color = Gold, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
-                            }
-                            Text(app.name, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                            Text(app.description.ifBlank { "لا يوجد وصف متاح لهذا التطبيق حالياً." }, color = Ink, fontSize = 14.sp)
-                            Text("التصنيف: ${app.category}  •  الإصدار: ${app.version}  •  التنزيلات: ${app.downloads}", color = Ink.copy(alpha = .62f), fontSize = 12.sp)
+                                Text(app.name, color = Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                                Text(app.description.ifBlank { "لا يوجد وصف متاح لهذا التطبيق حالياً." }, color = Ink, fontSize = 14.sp)
+                                Text("التصنيف: ${app.category}  •  الإصدار: ${app.version}  •  التنزيلات: ${app.downloads}", color = Ink.copy(alpha = .62f), fontSize = 12.sp)
                             val installed = app.packageName.isNotBlank() && runCatching { context.packageManager.getLaunchIntentForPackage(app.packageName) != null }.getOrDefault(false)
                             if (installed) {
                                 Button(onClick = { onOpenInstalledApp(app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("فتح التطبيق") }
@@ -1587,6 +1603,7 @@ private fun StoreRoot(
                                 Text("هذا أحد التطبيقات المستثناة من التثبيت الداخلي.", color = Ink.copy(alpha = .6f), fontSize = 12.sp)
                             } else {
                                 Text("ملف التثبيت الداخلي الموثوق غير متاح لهذا التطبيق حالياً؛ لن نوجّهك إلى متجر خارجي.", color = Ink.copy(alpha = .6f))
+                            }
                             }
                         }
                     }
