@@ -243,6 +243,18 @@ class ComposeStoreActivity : ComponentActivity() {
         lifecycleScope.launch { authUser = fetchSession() }
     }
 
+    private fun isPrivateStoreApk(file: File): Boolean {
+        return try {
+            val storeDirectory = File(filesDir, "store-apks").canonicalFile
+            val candidate = file.canonicalFile
+            candidate.isFile &&
+                candidate.name.endsWith(".apk", ignoreCase = true) &&
+                candidate.parentFile == storeDirectory
+        } catch (_: IOException) {
+            false
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         recoverCompletedInstallDownloads()
@@ -253,7 +265,7 @@ class ComposeStoreActivity : ComponentActivity() {
         val pending = pendingInstallFile ?: pendingPath?.let { File(it) }
         if (pending != null && (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
             pendingInstallFile = null
-            if (pending.exists() && pending.isFile) {
+            if (isPrivateStoreApk(pending)) {
                 launchVerifiedInstaller(pending)
             } else {
                 preferences.edit().remove("pending_install_file").apply()
@@ -330,6 +342,9 @@ class ComposeStoreActivity : ComponentActivity() {
 
     private fun launchVerifiedInstaller(file: File) {
         try {
+            if (!isPrivateStoreApk(file)) {
+                throw IOException("ملف التثبيت خارج مجلد دهب بلاي الآمن")
+            }
             val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
             val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
                 data = uri
