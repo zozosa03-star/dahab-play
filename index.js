@@ -1530,7 +1530,7 @@ export default {
 
     if (url.pathname === "/api/playstore/icon" && request.method === "GET") {
       const packageName = cleanText(url.searchParams.get("id"), 180);
-      if (!/^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$/.test(packageName)) {
+      if (!/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName)) {
         return new Response(null, { status: 400, headers: { "cache-control": "no-store" } });
       }
       try {
@@ -1543,9 +1543,9 @@ export default {
         );
         if (!upstream.ok) return new Response(null, { status: 404, headers: { "cache-control": "public, max-age=900" } });
         const html = await upstream.text();
-        const metaTags = html.match(/<meta\\b[^>]*>/gi) || [];
-        const imageTag = metaTags.find(tag => /\\bproperty=["']og:image["']/i.test(tag));
-        const imageValue = imageTag?.match(/\\bcontent=["']([^"']+)["']/i)?.[1]?.replace(/&amp;/g, "&");
+        const metaTags = html.match(/<meta\b[^>]*>/gi) || [];
+        const imageTag = metaTags.find(tag => /\bproperty=["']og:image["']/i.test(tag));
+        const imageValue = imageTag?.match(/\bcontent=["']([^"']+)["']/i)?.[1]?.replace(/&amp;/g, "&");
         let imageUrl;
         try { imageUrl = new URL(imageValue || ""); } catch { imageUrl = null; }
         if (!imageUrl || imageUrl.protocol !== "https:" || imageUrl.hostname !== "play-lh.googleusercontent.com") {
