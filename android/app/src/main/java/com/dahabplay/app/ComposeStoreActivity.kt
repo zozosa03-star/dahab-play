@@ -1794,6 +1794,7 @@ private fun StoreRoot(
                                 Text(fixedAd.textContent.ifBlank { fixedAd.title }, color = adTextColorState.value, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
+                        if (user != null && fixedAd.id.isNotBlank()) AdRewardButton(fixedAd, onStartAdReward, onCompleteAdReward)
                     }
                     NavigationBar(containerColor = Emerald, contentColor = Ivory, tonalElevation = 0.dp) {
                         val destinations = listOf(
