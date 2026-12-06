@@ -472,7 +472,7 @@ test("fresh local database uses the canonical base schema plus visitor analytics
   assert.match(cloudMigration, /CREATE TABLE IF NOT EXISTS owner_cloud_config/);
   assert.match(migration, /ALTER TABLE ads ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 1000000/);
   assert.match(JSON.parse(packageJson).scripts["db:local"], /schema\.sql.*0006_visitor_analytics\.sql/);
-  assert.doesNotMatch(JSON.parse(packageJson).scripts["db:local"], /0015_owner_ad_ordering/);
+  assert.match(JSON.parse(packageJson).scripts["db:local"], /0015_owner_ad_ordering/);
   assert.doesNotMatch(JSON.parse(packageJson).scripts["db:local"], /0012_owner_app_download_points|0013_advertising_campaign_workflow|0014_owner_cloud_config/);
 });
 test("owner panel exposes controls to move and persist ad ordering", async () => {
