@@ -281,18 +281,77 @@ public class NativeStoreActivity extends Activity {
     }
 
     private void showDetails(JSONObject app) {
-        String name = app.optString("name", "التطبيق");
-        String description = app.optString("description", "");
-        String source = app.optString("source_url", "");
-        String download = app.optString("download_url", "");
-        new AlertDialog.Builder(this)
-            .setTitle(name)
-            .setMessage(description + "\n\nالمطوّر: " + app.optString("developer", "غير محدد") +
-                "\nالتصنيف: " + app.optString("category", "عام"))
-            .setNegativeButton("إغلاق", null)
-            .setPositiveButton("فتح المصدر الرسمي", (d, w) -> openUrl(source))
-            .setNeutralButton(download.isEmpty() ? "المصدر الرسمي" : "تنزيل", (d, w) -> openUrl(download.isEmpty() ? source : (download.startsWith("https://") ? download : BASE + download)))
-            .show();
+        final String name = app.optString("name", "التطبيق");
+        final String description = app.optString("description", "لا يوجد وصف متاح حالياً.");
+        final String source = app.optString("source_url", "");
+        final String download = app.optString("download_url", "");
+        final String iconUrl = app.optString("icon_url", "");
+
+        content.removeAllViews();
+        addAction("‹ رجوع إلى المتجر", () -> loadCatalog(search.getText().toString().trim()));
+
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setPadding(18, 22, 18, 22);
+        hero.setBackground(shape(panel, 20));
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.setMargins(0, 12, 0, 14);
+        content.addView(hero, hp);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageDrawable(shape(gold, 18));
+        hero.addView(icon, new LinearLayout.LayoutParams(88, 88));
+        if (iconUrl.startsWith("https://")) loadIcon(icon, iconUrl);
+        TextView title = label(name, 21, Color.WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, 12, 0, 4);
+        hero.addView(title);
+        TextView category = label(app.optString("category", "عام"), 13, gold, true);
+        category.setGravity(Gravity.CENTER);
+        hero.addView(category);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setGravity(Gravity.CENTER);
+        actions.setPadding(0, 12, 0, 4);
+        hero.addView(actions);
+        if (!download.isEmpty()) {
+            TextView install = label("تنزيل التطبيق", 15, black, true);
+            install.setGravity(Gravity.CENTER);
+            install.setPadding(22, 12, 22, 12);
+            install.setBackground(shape(gold, 24));
+            actions.addView(install);
+            install.setOnClickListener(v -> openUrl(download.startsWith("https://") ? download : BASE + download));
+        } else {
+            TextView unavailable = label("التنزيل غير متاح حالياً", 13, 0xffffcc80, true);
+            unavailable.setGravity(Gravity.CENTER);
+            actions.addView(unavailable);
+        }
+
+        addDetailSection("نبذة عن التطبيق", description);
+        String rating = app.isNull("rating") ? "لا يوجد تقييم بعد" : "★ " + app.optString("rating", "");
+        addDetailSection("التقييم والتنزيلات", rating + "  •  " + app.optInt("downloads", 0) + " تنزيل");
+        addDetailSection("معلومات التطبيق",
+            "المطوّر: " + app.optString("developer", "غير محدد") +
+            "\nالإصدار: " + app.optString("version", "غير محدد") +
+            "\nاسم الحزمة: " + app.optString("package_name", "غير متاح") +
+            "\nنوع الترخيص: " + app.optString("license", "غير محدد"));
+        if (!source.isEmpty()) addAction("زيارة صفحة المصدر الرسمية", () -> openUrl(source));
+    }
+
+    private void addDetailSection(String heading, String value) {
+        LinearLayout section = new LinearLayout(this);
+        section.setOrientation(LinearLayout.VERTICAL);
+        section.setPadding(14, 12, 14, 12);
+        section.setBackground(shape(panel, 16));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, 7, 0, 7);
+        content.addView(section, params);
+        section.addView(label(heading, 16, gold, true));
+        TextView body = label(value, 13, 0xffe2e2e2, false);
+        body.setPadding(0, 8, 0, 0);
+        body.setMaxLines(12);
+        section.addView(body);
     }
 
     private void addAction(String text, Runnable action) {
@@ -309,6 +368,14 @@ public class NativeStoreActivity extends Activity {
         }
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url.startsWith("/") ? BASE + url : url))); }
         catch (Exception e) { Toast.makeText(this, "تعذر فتح الرابط.", Toast.LENGTH_SHORT).show(); }
+    }
+
+    @Override public void onBackPressed() {
+        if (!"home".equals(current) || content.getChildCount() > 0) {
+            loadCatalog(search.getText().toString().trim());
+        } else {
+            super.onBackPressed();
+        }
     }
 
     @Override protected void onDestroy() {
