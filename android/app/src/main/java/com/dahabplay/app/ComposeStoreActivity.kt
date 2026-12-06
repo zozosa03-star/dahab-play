@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -2458,21 +2459,44 @@ private fun StoreRoot(
                         item { Text(if (selected == "رئيسية") "ما لقينا نتائج لهالبحث." else "ما في تطبيقات منشورة بهالقسم حالياً.", color = Ink.copy(alpha = .65f)) }
                     } else {
                         items(apps.chunked(4), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { app ->
-                                Column(
-                                    modifier = Modifier.weight(1f).clickable { openedApp = app }.padding(vertical = 5.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (app.iconUrl.isNotBlank()) {
-                                        AsyncImage(model = app.iconUrl, contentDescription = app.name, modifier = Modifier.size(64.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                    } else {
-                                        Box(Modifier.size(64.dp).background(Emerald, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                                            Text(app.name.take(1), color = Gold, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Box(modifier = Modifier.weight(1f)) {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth().clickable { openedApp = app },
+                                        shape = RoundedCornerShape(20.dp),
+                                        colors = CardDefaults.cardColors(containerColor = StoreSurface),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .28f)),
+                                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 11.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            if (app.iconUrl.isNotBlank()) {
+                                                AsyncImage(
+                                                    model = app.iconUrl,
+                                                    contentDescription = app.name,
+                                                    modifier = Modifier.size(62.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, Gold.copy(alpha = .35f), RoundedCornerShape(18.dp)),
+                                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                                )
+                                            } else {
+                                                Box(Modifier.size(62.dp).background(Emerald, RoundedCornerShape(18.dp)).border(1.dp, Gold.copy(alpha = .45f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                                                    Text(app.name.take(1), color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                            Text(
+                                                app.name,
+                                                color = Ink,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 2,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                minLines = 2
+                                            )
                                         }
                                     }
-                                    Text(app.name, color = Ink, fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             }
                             repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
