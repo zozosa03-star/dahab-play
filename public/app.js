@@ -584,7 +584,10 @@ async function openAppDetails(app) {
         : '<a class="download-btn install-btn" data-internal-apk-download href="' + escapeHtml(app.download_url) + '" target="_self"><span class="install-button-icon" aria-hidden="true">↓</span><span>تنزيل APK</span></a>') +
       '</div><div class="detail-download-progress" id="app-detail-progress" hidden aria-live="polite"><div class="progress-ring" role="img" aria-label="تقدم التنزيل"><span class="progress-value">0%</span></div><div class="detail-progress-copy"><strong class="progress-status">جاهز للتنزيل</strong><small class="progress-size">0.00 MB / —</small></div></div><p id="app-detail-download-status" class="link-note" aria-live="polite">سيُعرض التقدم والحجم، وبعد اكتمال التنزيل سيظهر زر تثبيت Android.</p>';
   } else if (externalSource) {
-    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">فتح المصدر للتثبيت</a></div><p class="link-note">هذا الزر يفتح صفحة المطوّر الرسمية ولا يثبت التطبيق تلقائياً؛ أكمل التنزيل من الموقع إذا كان متاحاً.</p>';
+    const externalInstallNote = app.source_kind === "official_store"
+      ? "هذا الزر يفتح صفحة التطبيق في متجر Google Play الرسمي؛ اضغط تثبيت داخل المتجر لإكمال العملية."
+      : "هذا الزر يفتح صفحة المطوّر الرسمية ولا يثبت التطبيق تلقائياً؛ أكمل التنزيل من الموقع إذا كان متاحاً.";
+    actionMarkup = '<div class="detail-actions"><a class="download-btn install-btn external-source-btn" href="' + escapeHtml(externalSource) + '" target="_blank" rel="noopener noreferrer">فتح المصدر للتثبيت</a></div><p class="link-note">' + escapeHtml(externalInstallNote) + '</p>';
   } else {
     actionMarkup = '<div class="detail-actions"><button type="button" class="download-btn install-btn install-unavailable" disabled>التثبيت غير متاح حالياً</button></div><p class="link-note">مصدر التنزيل قيد التحقق، ولن نعرض رابطاً غير موثوق.</p>';
   }
