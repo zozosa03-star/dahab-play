@@ -149,17 +149,41 @@ class ComposeStoreActivity : ComponentActivity() {
         val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
         lifecycleScope.launch(Dispatchers.IO) {
             pendingIds.forEach { id ->
-                val status = runCatching {
+                val downloadState = runCatching {
                     manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
                         if (!cursor.moveToFirst()) null
-                        else cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        else {
+                            val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                            val reason = if (status == DownloadManager.STATUS_FAILED) {
+                                cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                            } else 0
+                            status to reason
+                        }
                     }
                 }.getOrNull()
-                when (status) {
+                when (downloadState?.first) {
                     DownloadManager.STATUS_SUCCESSFUL -> handleCompletedInstallDownload(id)
                     DownloadManager.STATUS_FAILED -> {
                         preferences.edit().remove("pending_install_$id").apply()
                         runCatching { manager.remove(id) }
+                        val message = when (downloadState.second) {
+                            DownloadManager.ERROR_INSUFFICIENT_SPACE -> "مساحة التخزين غير كافية لتنزيل التطبيق."
+                            DownloadManager.ERROR_DEVICE_NOT_FOUND -> "تعذر العثور على وحدة التخزين."
+                            DownloadManager.ERROR_FILE_ERROR -> "حدث خطأ أثناء حفظ ملف التطبيق."
+                            DownloadManager.ERROR_CANNOT_RESUME -> "تعذر استكمال التنزيل؛ أعد المحاولة."
+                            DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "مصدر التنزيل أعاد توجيهات كثيرة؛ أُوقف التنزيل."
+                            DownloadManager.ERROR_UNHANDLED_HTTP_CODE,
+                            DownloadManager.ERROR_HTTP_DATA_ERROR -> "تعذر جلب ملف التطبيق من الخادم."
+                            DownloadManager.ERROR_BLOCKED -> "النظام منع تنزيل ملف التطبيق."
+                            else -> "فشل تنزيل التطبيق؛ تحقق من الاتصال والمساحة ثم أعد المحاولة."
+                        }
+                        withContext(Dispatchers.Main) {
+                            android.widget.Toast.makeText(
+                                this@ComposeStoreActivity,
+                                message,
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }
             }
