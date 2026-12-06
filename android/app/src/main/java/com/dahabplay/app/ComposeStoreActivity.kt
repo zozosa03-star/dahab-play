@@ -11,6 +11,12 @@ import android.content.IntentFilter
 import android.content.BroadcastReceiver
 import android.net.Uri
 import android.os.Environment
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
 import androidx.compose.foundation.lazy.items
 import coil.ImageLoader
 import coil.decode.GifDecoder
@@ -86,18 +92,23 @@ class ComposeStoreActivity : ComponentActivity() {
     private var cloudStoreSections by mutableStateOf(storeSections)
     private var cloudHomeModules by mutableStateOf(setOf("text", "image_slider", "video", "gif", "bottom_banner"))
     private val pendingInstallDownloads = mutableMapOf<Long, String>()
+    private var pendingInstallFile: File? = null
     private val installDownloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
             val packageName = pendingInstallDownloads.remove(id) ?: return
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
-            val uri = manager.getUriForDownloadedFile(id) ?: return
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            lifecycleScope.launch {
+                val verifiedFile = withContext(Dispatchers.IO) {
+                    runCatching { copyAndVerifyDownloadedApk(manager, id, packageName) }.getOrNull()
+                }
+                if (verifiedFile == null) {
+                    android.widget.Toast.makeText(this@ComposeStoreActivity, "ملف التنزيل غير مكتمل أو لا يطابق التطبيق؛ أُوقف التثبيت.", android.widget.Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                installVerifiedApk(verifiedFile)
             }
-            runCatching { startActivity(installIntent) }
         }
     }
 
@@ -186,6 +197,73 @@ class ComposeStoreActivity : ComponentActivity() {
         super.onResume()
         cloudRefreshVersion += 1
         lifecycleScope.launch { refreshCloudAppearance() }
+        val pending = pendingInstallFile
+        if (pending != null && (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
+            pendingInstallFile = null
+            launchVerifiedInstaller(pending)
+        }
+    }
+
+    private fun copyAndVerifyDownloadedApk(manager: DownloadManager, downloadId: Long, expectedPackageName: String): File {
+        if (!expectedPackageName.matches(Regex("^[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+$"))) {
+            throw IOException("اسم حزمة التطبيق غير صالح")
+        }
+        val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
+        val successful = cursor?.use {
+            it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
+        } ?: false
+        if (!successful) throw IOException("لم يكتمل تنزيل التطبيق")
+        val directory = File(filesDir, "store-apks")
+        if (!directory.exists() && !directory.mkdirs()) throw IOException("تعذر تجهيز مجلد التثبيت")
+        val target = File(directory, "download-$downloadId.apk")
+        try {
+            manager.openDownloadedFile(downloadId).use { descriptor ->
+                FileInputStream(descriptor.fileDescriptor).use { input ->
+                    FileOutputStream(target).use { output ->
+                        val buffer = ByteArray(65536)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > 100L * 1024L * 1024L) throw IOException("حجم ملف التطبيق يتجاوز الحد المسموح")
+                            output.write(buffer, 0, count)
+                        }
+                        if (total <= 0) throw IOException("ملف التطبيق فارغ")
+                        output.fd.sync()
+                    }
+                }
+            }
+            val archive = packageManager.getPackageArchiveInfo(target.absolutePath, 0)
+            if (archive?.packageName != expectedPackageName) throw IOException("اسم الحزمة داخل الملف لا يطابق التطبيق المطلوب")
+            return target
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
+    }
+
+    private fun installVerifiedApk(file: File) {
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            pendingInstallFile = file
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            android.widget.Toast.makeText(this, "فعّل السماح بالتثبيت من دهب بلاي، وسيُستكمل التثبيت عند عودتك.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        launchVerifiedInstaller(file)
+    }
+
+    private fun launchVerifiedInstaller(file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                data = uri
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "تعذر فتح مثبت أندرويد لهذا الملف.", android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private suspend fun apiRequest(path: String, method: String = "GET", payload: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
