@@ -1534,7 +1534,7 @@ export default {
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
 
       if (url.pathname === "/api/owner/store-theme-presets") {
-        const defaults = { theme: "dark", primary: "#E7B84F", background: "#10100F", surface: "#1B1A17", text: "#F8F5ED", accent: "#D5A43D" };
+        const defaults = { theme: "dark", primary: "#E7B84F", background: "#10100F", surface: "#1B1A17", text: "#F8F5ED", accent: "#D5A43D", adText: "#F8F5ED", adBackground: "#292319", adAccent: "#E7B84F" };
         if (request.method === "GET") {
           try {
             const result = await env.DB.prepare("SELECT id,name,settings_json,updated_at FROM owner_store_theme_presets ORDER BY updated_at DESC LIMIT 20").all();
@@ -1556,7 +1556,7 @@ export default {
             if (!["dark", "light"].includes(input.theme)) return json({ error: "invalid_theme" }, 400);
             settings.theme = input.theme;
           }
-          for (const key of ["primary", "background", "surface", "text", "accent"]) {
+          for (const key of ["primary", "background", "surface", "text", "accent", "adText", "adBackground", "adAccent"]) {
             if (input[key] !== undefined) {
               const value = String(input[key]);
               if (!/^#[0-9a-fA-F]{6}$/.test(value)) return json({ error: "invalid_color", message: "كل لون يجب أن يكون بصيغة HEX مثل #E7B84F." }, 400);
@@ -1599,7 +1599,7 @@ export default {
       }
 
       if (url.pathname === "/api/owner/store-settings" && (request.method === "GET" || request.method === "PUT")) {
-        const defaults = { theme: "dark", primary: "#E7B84F", background: "#10100F", surface: "#1B1A17", text: "#F8F5ED", accent: "#D5A43D" };
+        const defaults = { theme: "dark", primary: "#E7B84F", background: "#10100F", surface: "#1B1A17", text: "#F8F5ED", accent: "#D5A43D", adText: "#F8F5ED", adBackground: "#292319", adAccent: "#E7B84F" };
         if (request.method === "GET") {
           try {
             const row = await env.DB.prepare("SELECT settings_json,updated_at FROM owner_store_settings WHERE id=1").first();
@@ -1620,7 +1620,7 @@ export default {
           if (!["dark", "light"].includes(input.theme)) return json({ error: "invalid_theme", message: "نمط المتجر غير صالح." }, 400);
           settings.theme = input.theme;
         }
-        for (const key of ["primary", "background", "surface", "text", "accent"]) {
+        for (const key of ["primary", "background", "surface", "text", "accent", "adText", "adBackground", "adAccent"]) {
           if (input[key] !== undefined) {
             const value = String(input[key]);
             if (!/^#[0-9a-fA-F]{6}$/.test(value)) return json({ error: "invalid_color", message: "كل لون يجب أن يكون بصيغة HEX مثل #E7B84F." }, 400);
