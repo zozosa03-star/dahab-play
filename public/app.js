@@ -1698,6 +1698,51 @@ advertiseForm?.addEventListener("submit", async event => {
           if(target){const link=document.createElement("a");link.href=target;link.rel="noopener noreferrer sponsored";link.append(content);fragment.append(link);}else fragment.append(content);
           root.replaceChildren(fragment);
         }
+        if (ad.id && /^[0-9a-f-]{36}$/i.test(ad.id)) {
+          const reward = document.createElement("button");
+          reward.type = "button";
+          reward.className = "live-ad-reward-button";
+          reward.textContent = "شاهد الإعلان 10 ثوانٍ واكسب نقطتين";
+          const status = document.createElement("small");
+          status.className = "live-ad-reward-status";
+          status.setAttribute("aria-live", "polite");
+          reward.addEventListener("click", async () => {
+            if (reward.disabled) return;
+            reward.disabled = true;
+            status.textContent = "جارٍ بدء احتساب المشاهدة…";
+            try {
+              const startResponse = await fetch("/api/ads/reward/start", {
+                method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" },
+                body: JSON.stringify({ ad_id: ad.id })
+              });
+              const started = await startResponse.json();
+              if (!startResponse.ok) throw new Error(started.message || "سجّل الدخول أولاً لتجميع النقاط.");
+              if (started.already_rewarded) {
+                reward.textContent = "حصلت على نقاط هذا الإعلان اليوم";
+                status.textContent = started.message || "";
+                return;
+              }
+              let remaining = 10;
+              while (remaining > 0) {
+                await new Promise(resolve => window.setTimeout(resolve, 1000));
+                if (!document.hidden) remaining--;
+                status.textContent = "باقي " + remaining + " ثوانٍ لإكمال المشاهدة";
+              }
+              const completeResponse = await fetch("/api/ads/reward/complete", {
+                method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" },
+                body: JSON.stringify({ session_id: started.session_id })
+              });
+              const completed = await completeResponse.json();
+              if (!completeResponse.ok) throw new Error(completed.message || "تعذر تسجيل النقاط.");
+              reward.textContent = "تم كسب نقطتين ✓";
+              status.textContent = "رصيدك الحالي: " + completed.balance + " نقطة";
+            } catch (error) {
+              status.textContent = error?.message || "تعذر احتساب المشاهدة.";
+              reward.disabled = false;
+            }
+          });
+          root.append(reward, status);
+        }
         root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
       };
       let current=0;render(ads[current]);
