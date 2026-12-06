@@ -1747,7 +1747,16 @@ test("Google Play catalog cards resolve original store icons through a package-v
   const catalog = app.slice(start, end);
   const iconRoutes = catalog.match(/icon_url:"\/api\/playstore\/icon\?id=[A-Za-z0-9._]+"/g) || [];
   assert.ok(iconRoutes.length >= 245, "Google Play entries should use original store icon URLs");
-  assert.match(app, /\/api\/playstore\/icon\?id=\[A-Za-z0-9._\]\+/);
+  assert.ok(app.includes('^\\\\/api\\\\/playstore\\\\/icon\\\\?id=[A-Za-z0-9._]+
+  assert.match(app, /app\.icon_url && \(\/\^https:/);
+  assert.match(app, /else if \(app\.icon_url && \(\/\^https:/);
+  assert.match(worker, /url\.pathname === "\/api\/playstore\/icon"/);
+  assert.match(worker, /play\.google\.com\/store\/apps\/details\?id=/);
+  assert.match(worker, /property=\["']og:image/);
+  assert.match(worker, /imageUrl\.hostname !== "play-lh\.googleusercontent\.com"/);
+  assert.match(worker, /cacheTtl: 21600/);
+});
+), "catalog icon URLs must be package-validated by the app renderer");
   assert.match(app, /app\.icon_url && \(\/\^https:/);
   assert.match(app, /else if \(app\.icon_url && \(\/\^https:/);
   assert.match(worker, /url\.pathname === "\/api\/playstore\/icon"/);
