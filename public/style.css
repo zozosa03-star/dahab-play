@@ -1100,3 +1100,6 @@ html[data-cloud-theme="ready"] .hero{
 .ad-slot-slider>*{flex:0 0 min(88%,520px);scroll-snap-align:center}
 .ad-slot-video,.ad-slot-gif{max-width:900px}
 .ad-slot-bottom{position:sticky;bottom:0;z-index:20;max-width:100%;border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.25)}
+
+.ad-slot-bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;width:min(100%,980px);margin:0 auto;max-height:22vh;overflow:auto}
+body:has(#ad-slot-bottom-banner:not([hidden])){padding-bottom:120px}
