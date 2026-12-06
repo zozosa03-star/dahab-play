@@ -11,7 +11,6 @@ import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.IBinder;
 
-
 public class AdhanPlaybackService extends Service {
     private static final String CHANNEL_ID = "dahab_adhan_playback";
     private MediaPlayer player;
@@ -26,16 +25,17 @@ public class AdhanPlaybackService extends Service {
             ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
         builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("الأذان · دهب بلاي")
-            .setContentText("حان وقت الصلاة")
+            .setContentText("تشغيل صوت الأذان المختار")
             .setOngoing(true);
         if (content != null) builder.setContentIntent(content);
         startForeground(7001, builder.build());
 
-        String soundId = intent == null ? getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE)
-            .getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID)
+        String soundId = intent == null
+            ? getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE)
+                .getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID)
             : intent.getStringExtra("sound_id");
         if (!AdhanAudioCatalog.isValid(soundId)) soundId = AdhanAudioCatalog.DEFAULT_ID;
-        String streamUrl = AdhanAudioCatalog.url(soundId);
+
         releasePlayer();
         try {
             player = new MediaPlayer();
@@ -47,26 +47,8 @@ public class AdhanPlaybackService extends Service {
             player.setOnPreparedListener(mp -> mp.start());
             player.setOnCompletionListener(mp -> stopSelf());
             player.setOnErrorListener((mp, what, extra) -> { stopSelf(); return true; });
-            player.setDataSource(streamUrl);
+            player.setDataSource(AdhanAudioCatalog.url(soundId));
             player.prepareAsync();
-        } catch (Exception error) {
-            stopSelf();
-        }
-        return START_NOT_STICKY;
-        }
-        releasePlayer();
-        try {
-            player = new MediaPlayer();
-            player.setAudioAttributes(new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build());
-            player.setWakeMode(getApplicationContext(), android.os.PowerManager.PARTIAL_WAKE_LOCK);
-            player.setDataSource(audio.getAbsolutePath());
-            player.setOnCompletionListener(mp -> stopSelf());
-            player.setOnErrorListener((mp, what, extra) -> { stopSelf(); return true; });
-            player.prepare();
-            player.start();
         } catch (Exception error) {
             stopSelf();
         }
@@ -79,7 +61,7 @@ public class AdhanPlaybackService extends Service {
             if (manager != null && manager.getNotificationChannel(CHANNEL_ID) == null) {
                 NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
                     "تشغيل الأذان", NotificationManager.IMPORTANCE_LOW);
-                channel.setDescription("تشغيل ملف الأذان الذي اختاره المستخدم");
+                channel.setDescription("تشغيل صوت الأذان المحدد من قائمة دهب بلاي");
                 manager.createNotificationChannel(channel);
             }
         }
