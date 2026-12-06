@@ -23,8 +23,9 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
 
         boolean adhanEnabled = context.getSharedPreferences(PrayerScheduler.PREFS, Context.MODE_PRIVATE)
             .getBoolean("adhan_enabled", false);
-        java.io.File audio = new java.io.File(context.getFilesDir(), "adhan_audio");
-        boolean playAdhan = adhanEnabled && audio.isFile() && audio.length() > 0;
+        String soundId = context.getSharedPreferences(PrayerScheduler.PREFS, Context.MODE_PRIVATE)
+            .getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID);
+        boolean playAdhan = adhanEnabled && AdhanAudioCatalog.isValid(soundId);
         String channelId = playAdhan ? SILENT_CHANNEL_ID : CHANNEL_ID;
         createChannel(context, playAdhan);
         Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
@@ -45,6 +46,7 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
 
         if (playAdhan) {
             Intent playback = new Intent(context, AdhanPlaybackService.class);
+            playback.putExtra("sound_id", soundId);
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(playback);
             else context.startService(playback);
         }
