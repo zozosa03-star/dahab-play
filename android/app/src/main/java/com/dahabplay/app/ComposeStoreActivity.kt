@@ -1679,8 +1679,13 @@ private fun StoreRoot(
             modifier = Modifier.fillMaxSize().border(2.dp, Gold, RoundedCornerShape(18.dp)),
             containerColor = Ivory,
             topBar = {
-                CenterAlignedTopAppBar(
-                    title = { Text("دهب بلاي", color = Gold, fontWeight = FontWeight.Bold) },
+                TopAppBar(
+                    title = {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("دهب بلاي", color = Gold, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text("اكتشف تطبيقاتك وألعابك المفضلة", color = Ivory.copy(alpha = .78f), fontSize = 10.sp)
+                        }
+                    },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
                             Icon(Icons.Default.Menu, contentDescription = "القائمة", tint = Gold)
@@ -1692,7 +1697,7 @@ private fun StoreRoot(
                             Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = Gold)
                         }
                     },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Emerald)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Emerald)
                 )
             },
             bottomBar = {
