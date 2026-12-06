@@ -2265,6 +2265,29 @@ private fun StoreRoot(
                             if (selected == "إعدادات") {
                                 Text("الحساب الحالي: ${user?.displayName ?: "زائر"}", color = Ink)
                                 Text("نوع الحساب: ${user?.role ?: "زائر"}", color = Ink)
+                                var personalDarkTheme by remember { mutableStateOf(context.getSharedPreferences("dahab_native", Context.MODE_PRIVATE).getBoolean("personal_dark_theme", cloudDarkThemeState.value)) }
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = StoreSurface),
+                                    modifier = Modifier.fillMaxWidth().border(2.dp, Gold, RoundedCornerShape(14.dp))
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("مظهر التطبيق", color = Gold, fontWeight = FontWeight.Bold)
+                                        Text("إطار ذهبي ثابت، واختر لون الشاشة الذي يريحك.", color = Ink)
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(if (personalDarkTheme) "الوضع الأسود" else "الوضع الأبيض", color = Ink, fontWeight = FontWeight.Bold)
+                                                Text("يمكنك تغييره بأي وقت من إعدادات حسابك.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+                                            }
+                                            Switch(checked = personalDarkTheme, onCheckedChange = { enabled ->
+                                                personalDarkTheme = enabled
+                                                context.getSharedPreferences("dahab_native", Context.MODE_PRIVATE).edit().putBoolean("personal_dark_theme", enabled).apply()
+                                                cloudDarkThemeState.value = enabled
+                                                surfaceColorState.value = if (enabled) Color(0xFF171717) else Color.White
+                                                inkColorState.value = if (enabled) Color(0xFFF5F5F5) else Color(0xFF17231F)
+                                            })
+                                        }
+                                    }
+                                }
                                 Text("إعدادات مواقيت الصلاة والتنبيهات والأذان تُدار من إعدادات Android الأصلية.", color = Ink.copy(alpha = .7f))
                                 OutlinedButton(onClick = onOpenPrayer, modifier = Modifier.fillMaxWidth()) { Text("مواقيت الصلاة والأذان والتنبيهات") }
                                 if (user != null) Button(onClick = { scope.launch { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" } }) { Text("تسجيل الخروج") }
