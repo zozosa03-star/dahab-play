@@ -37,10 +37,7 @@ workflows:
             exit 1
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          if ! "$SDKMANAGER" --install "platforms;android-37-ext2" "build-tools;37.0.0"; then
-            echo "Android 37 extension package unavailable; falling back to the standard Android 37 platform."
-            "$SDKMANAGER" --install "platforms;android-37" "build-tools;37.0.0"
-          fi
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/android/local.properties"
       - name: Install Gradle 9.6.0
         script: |
