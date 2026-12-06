@@ -2596,8 +2596,12 @@ export default {
           if ((contentType === "image" || contentType === "gif") && !creativeFile.type.startsWith("image/")) return json({ error: "wrong_file_type", message: "هذا الإعلان يحتاج ملف صورة أو GIF." }, 400);
           if (contentType === "video" && !creativeFile.type.startsWith("video/")) return json({ error: "wrong_file_type", message: "إعلان الفيديو يحتاج MP4 أو WebM." }, 400);
         }
-        if (!targetUrl) return json({ error: "target_url_required", message: "أدخل رابط الوجهة لكل إعلان قبل حفظه." }, 400);
-        try { if (new URL(targetUrl).protocol !== "https:") throw new Error("bad"); } catch { return json({ error: "invalid_target_url" }, 400); }
+        if (targetUrl) {
+          try {
+            const destination = new URL(targetUrl);
+            if (destination.protocol !== "https:" || !destination.hostname || destination.username || destination.password || (destination.port && destination.port !== "443")) throw new Error("bad");
+          } catch { return json({ error: "invalid_target_url", message: "رابط الوجهة الاختياري يجب أن يكون HTTPS صالحاً." }, 400); }
+        }
         if (contentType === "html" && (html.length < 20 || html.length > 60000)) return json({ error: "invalid_html", message: "أدخل كود HTML صالحاً بين 20 و60000 حرف." }, 400);
         if (contentType === "text" && textContent.length < 2) return json({ error: "invalid_text" }, 400);
         if (!Number.isInteger(duration) || duration < 1 || duration > 365) return json({ error: "invalid_duration" }, 400);
