@@ -23,7 +23,7 @@
 <div id="stats" class="stats"></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <nav class="tabs" aria-label="أقسام الإدارة">
-<button class="active" data-tab="apps">التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button>
+<button class="active" data-tab="apps">التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button><button data-tab="store-theme">ألوان وتصميم المتجر</button>
 </nav>
 <section class="view panel" id="view-apps"><div class="topline"><h2>إدارة التطبيقات</h2><select id="app-filter" style="max-width:220px"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المنشورة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option><option value="all">كل التطبيقات</option></select></div><div id="apps-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-upload" hidden>
@@ -65,6 +65,23 @@
 <h3>جلسات الدخول النشطة</h3><div id="security-sessions">جارٍ التحميل...</div>
 <hr><h3>سجل نشاط الإدارة</h3><div id="security-events">جارٍ التحميل...</div>
 </section>
+<section class="view panel" id="view-store-theme" hidden>
+<h2>ألوان وتصميم دهب بلاي السحابية</h2>
+<p class="note">غيّر ألوان المتجر من هنا. تُحفظ الإعدادات في قاعدة البيانات السحابية وتُطبّق على الموقع ونسخة أندرويد عند فتحهما، دون الحاجة لإعادة بناء APK.</p>
+<form id="store-theme-form">
+<div class="form-grid">
+<label class="field">نمط المتجر<select name="theme"><option value="dark">أسود وذهبي</option><option value="light">فاتح</option></select></label>
+<label class="field">اللون الرئيسي<input name="primary" type="color" value="#E7B84F"></label>
+<label class="field">لون الخلفية<input name="background" type="color" value="#10100F"></label>
+<label class="field">لون البطاقات والأقسام<input name="surface" type="color" value="#1B1A17"></label>
+<label class="field">لون النص<input name="text" type="color" value="#F8F5ED"></label>
+<label class="field">لون الأزرار والإبراز<input name="accent" type="color" value="#D5A43D"></label>
+</div>
+<div class="actions"><button class="primary" type="submit" id="store-theme-save">حفظ وتطبيق على المتجر</button><button type="button" id="store-theme-defaults">استعادة الأسود والذهبي</button></div>
+</form>
+<div id="store-theme-preview" class="item" aria-live="polite"><strong>معاينة ألوان دهب بلاي</strong><div class="actions"><span style="display:inline-block;padding:10px 18px;border-radius:10px;background:#E7B84F;color:#10100F">زر تجريبي</span><span style="display:inline-block;padding:10px 18px;border-radius:10px;background:#1B1A17;color:#F8F5ED;border:1px solid #E7B84F">بطاقة تجريبية</span></div></div>
+<p id="store-theme-status" class="status" role="status" aria-live="polite"></p>
+</section>
 <section class="view panel" id="view-messages" hidden><div class="topline"><h2>رسائل المستخدمين والبلاغات</h2><button id="refresh-messages">تحديث الرسائل</button></div><div id="messages-list">جارٍ التحميل...</div></section>
 </section>
 </main>
@@ -73,6 +90,26 @@ const $=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"']/g,c=>
 const loginPanel=$("#login-panel"),tools=$("#owner-tools"),statusEl=$("#status");
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذّر تنفيذ الطلب");return d}
 function msg(s){statusEl.textContent=s}
+const defaultStoreTheme={theme:"dark",primary:"#E7B84F",background:"#10100F",surface:"#1B1A17",text:"#F8F5ED",accent:"#D5A43D"};
+async function loadStoreTheme(){
+ const form=$("#store-theme-form");if(!form)return;
+ const status=$("#store-theme-status");status.textContent="جارٍ تحميل الإعدادات السحابية...";
+ try{
+  const d=await api("/api/owner/store-settings");
+  const v={...defaultStoreTheme,...(d.settings||{})};
+  for(const key of Object.keys(defaultStoreTheme)){if(form.elements[key])form.elements[key].value=v[key]}
+  status.textContent="تم تحميل إعدادات المالك السحابية.";
+ }catch(e){status.textContent=e.message}
+}
+$("#store-theme-form")?.addEventListener("submit",async e=>{
+ e.preventDefault();const f=e.currentTarget,b=$("#store-theme-save"),status=$("#store-theme-status");
+ const settings={};for(const key of Object.keys(defaultStoreTheme))settings[key]=f.elements[key].value;
+ b.disabled=true;status.textContent="جارٍ حفظ الألوان في قاعدة البيانات السحابية...";
+ try{const d=await api("/api/owner/store-settings",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({settings})});status.textContent=d.message||"تم الحفظ.";msg(d.message||"تم تحديث تصميم المتجر.");}
+ catch(err){status.textContent=err.message}
+ finally{b.disabled=false}
+});
+$("#store-theme-defaults")?.addEventListener("click",()=>{const f=$("#store-theme-form");for(const key of Object.keys(defaultStoreTheme))f.elements[key].value=defaultStoreTheme[key];$("#store-theme-status").textContent="تمت استعادة القيم الافتراضية في النموذج؛ اضغط حفظ لتطبيقها."});
 async function checkSession(){
  let d;
  try { d=await api("/api/auth/session"); }
@@ -83,7 +120,7 @@ async function checkSession(){
  }
  if(d.user?.role!=="owner"){loginPanel.hidden=false;tools.hidden=true;return}
  loginPanel.hidden=true;tools.hidden=false;
- await loadOverview();await loadApps();await loadTrustedCatalog();await loadAutomation();
+ await loadStoreTheme();await loadOverview();await loadApps();await loadTrustedCatalog();await loadAutomation();
 }
 $("#login-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const b=Object.fromEntries(new FormData(form));const submit=form.querySelector('button[type="submit"]');submit.disabled=true;$("#login-status").textContent="جارٍ التحقق...";try{const d=await api("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(d.user?.role!=="owner")throw Error("هذا الحساب ليس حساب مالك.");form.reset();$("#login-status").textContent="تم تسجيل الدخول؛ جارٍ فتح لوحة الإدارة...";await checkSession()}catch(err){$("#login-status").textContent=err.message}finally{submit.disabled=false}});
 $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{location.reload()}});
@@ -220,7 +257,7 @@ $("#automation-run").addEventListener("click",async e=>{
  try{const d=await api("/api/owner/automation",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"run"})});msg(d.summary||d.message||"انتهت العملية.");await loadAutomation();await loadOverview();await loadApps()}
  catch(err){msg(err.message);await loadAutomation()}finally{b.disabled=false}
 });
-document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
+document.querySelector(".tabs").addEventListener("click",async e=>{const b=e.target.closest("[data-tab]");if(!b)return;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+b.dataset.tab);if(b.dataset.tab==="updates")await loadUpdates();if(b.dataset.tab==="ads")await loadAds();if(b.dataset.tab==="my-ads")await loadMyAds();if(b.dataset.tab==="users")await loadUsers();if(b.dataset.tab==="messages")await loadMessages();if(b.dataset.tab==="security")await loadSecurity();if(b.dataset.tab==="store-theme")await loadStoreTheme();if(b.dataset.tab==="automation")await loadAutomation();if(b.dataset.tab==="automation-runs")await loadAutomationRuns();if(b.dataset.tab==="apps")await loadApps();if(b.dataset.tab==="upload")await loadOwnerUpdateTargets()});
 tools.addEventListener("click",async e=>{const b=e.target.closest("button[data-kind]");if(!b)return;b.disabled=true;msg("جارٍ تنفيذ العملية...");try{const path=b.dataset.kind==="app-review"?"/api/owner/apps/"+b.dataset.id+"/review":b.dataset.kind==="app-status"?"/api/owner/apps/"+b.dataset.id+"/status":b.dataset.kind==="update-review"?"/api/owner/updates/"+b.dataset.id+"/review":b.dataset.kind==="ad-review"?"/api/owner/ads/"+b.dataset.id+"/review":"/api/owner/users/"+b.dataset.id+"/status";const d=await api(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({status:b.dataset.status})});msg(d.message||"تم.");await loadOverview();await loadApps();if(b.dataset.kind==="update-review")await loadUpdates();if(b.dataset.kind==="ad-review")await loadAds();if(b.dataset.kind==="user-status")await loadUsers()}catch(err){msg(err.message);b.disabled=false}});
 
 async function loadMyAds(){const box=$("#my-ads-list");box.textContent="جارٍ التحميل...";try{const d=await api("/api/owner/ads/manage");const a=d.ads||[];box.innerHTML=a.length?a.map(x=>'<article class="item"><strong>'+esc(x.title)+'</strong><div class="meta">'+(x.enabled?'منشور':'مسودة')+' · '+esc(x.created_at)+'</div><div class="actions"><button data-my-ad-edit="'+esc(x.id)+'">تعديل</button><button data-my-ad-toggle="'+esc(x.id)+'" data-enabled="'+(x.enabled?0:1)+'">'+(x.enabled?'إيقاف':'نشر')+'</button><button class="danger" data-my-ad-delete="'+esc(x.id)+'">حذف</button></div></article>').join(""):"لا توجد إعلانات بعد. أنشئ أول إعلان من الزر أعلاه."}catch(e){box.textContent=e.message}}
