@@ -1012,12 +1012,19 @@ class ComposeStoreActivity : ComponentActivity() {
     private fun openOfficialSource(rawUrl: String) {
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
         val host = uri?.host?.lowercase()
-        val trustedDomains = setOf(
-            "facebook.com", "whatsapp.com", "instagram.com",
-            "pubgmobile.com", "supercell.com", "ff.garena.com", "garena.com"
+        // Exact hosts only: do not trust arbitrary subdomains or the whole garena.com domain.
+        val trustedHosts = setOf(
+            "facebook.com", "www.facebook.com",
+            "messenger.com", "www.messenger.com",
+            "whatsapp.com", "www.whatsapp.com",
+            "instagram.com", "www.instagram.com",
+            "pubgmobile.com", "www.pubgmobile.com",
+            "supercell.com", "www.supercell.com",
+            "ff.garena.com"
         )
-        val trusted = uri?.scheme == "https" && !host.isNullOrBlank() &&
-            trustedDomains.any { host == it || host.endsWith(".$it") }
+        val trusted = uri?.scheme.equals("https", ignoreCase = true) &&
+            !host.isNullOrBlank() && host in trustedHosts &&
+            uri.userInfo == null && (uri.port == -1 || uri.port == 443)
         if (!trusted) {
             android.widget.Toast.makeText(this, "رابط المصدر الرسمي غير موثوق؛ تم إيقاف فتحه.", android.widget.Toast.LENGTH_LONG).show()
             return
