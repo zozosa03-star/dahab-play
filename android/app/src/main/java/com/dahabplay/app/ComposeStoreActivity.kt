@@ -149,18 +149,31 @@ class ComposeStoreActivity : ComponentActivity() {
         val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
         lifecycleScope.launch(Dispatchers.IO) {
             pendingIds.forEach { id ->
-                val downloadState = runCatching {
-                    manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
-                        if (!cursor.moveToFirst()) null
+                var queryCompleted = false
+                val downloadState = try {
+                    val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+                        ?: return@forEach
+                    cursor.use {
+                        queryCompleted = true
+                        if (!it.moveToFirst()) null
                         else {
-                            val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                            val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                             val reason = if (status == DownloadManager.STATUS_FAILED) {
-                                cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                                it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
                             } else 0
                             status to reason
                         }
                     }
-                }.getOrNull()
+                } catch (_: Exception) {
+                    null
+                }
+                // A successful query with no row means the DownloadManager record is gone.
+                // Keep the preference when the query itself was unavailable or failed.
+                if (queryCompleted && downloadState == null) {
+                    pendingInstallDownloads.remove(id)
+                    preferences.edit().remove("pending_install_$id").apply()
+                    return@forEach
+                }
                 when (downloadState?.first) {
                     DownloadManager.STATUS_SUCCESSFUL -> handleCompletedInstallDownload(id)
                     DownloadManager.STATUS_FAILED -> {
