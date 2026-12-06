@@ -187,10 +187,12 @@ test("expanded app directory uses unique official Google Play destinations", asy
   assert.ok(storeUrls.length >= 55, "expanded apps and games must link to Google Play listings");
   assert.equal(new Set(storeUrls).size, storeUrls.length, "Google Play destinations must be unique");
   const entries = catalog.split('{name:"').slice(1).map(part => ({name:part.split('"')[0],category:(part.split('",category:"')[1] || "").split('"')[0]}));
-  assert.ok(entries.length >= 124, "built-in catalog should retain the expanded set of real apps and games");
+  assert.ok(entries.length >= 250, "built-in catalog should include at least 150 apps and 100 games");
   assert.equal(new Set(entries.map(entry => entry.name)).size, entries.length, "catalog names must be unique");
-  assert.ok(entries.filter(entry => entry.category === "ألعاب").length >= 61, "game directory should include the expanded titles");
-  assert.ok(entries.filter(entry => entry.category !== "ألعاب").length >= 63, "useful app directory should include the expanded entries");
+  assert.ok(entries.filter(entry => entry.category === "ألعاب").length >= 100, "game directory should include at least 100 games");
+  assert.ok(entries.filter(entry => entry.category !== "ألعاب").length >= 150, "useful app directory should include at least 150 apps");
+  const packageIds = storeUrls.map(url => new URL(url).searchParams.get("id"));
+  assert.equal(new Set(packageIds).size, packageIds.length, "Google Play package IDs must be unique");
 });
 
 test("Google Play catalog entries explain the store handoff instead of claiming direct APK install", async () => {
