@@ -1866,6 +1866,65 @@ export default {
       }
     }
 
+    // Reward a deliberate ad view only after the viewer has stayed for at least 10 seconds.
+    // The server owns the timer and the ledger write; clients cannot choose the reward amount.
+    if (url.pathname === "/api/ads/reward/start" && request.method === "POST") {
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول لتجميع نقاط مشاهدة الإعلانات." }, 401);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const adId = cleanText(body?.ad_id, 64);
+      if (!/^[0-9a-f-]{36}$/i.test(adId)) return json({ error: "invalid_ad_id" }, 400);
+      try {
+        const ad = await env.DB.prepare("SELECT id FROM ads WHERE id=? AND enabled=1 AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP) LIMIT 1").bind(adId).first();
+        if (!ad) return json({ error: "ad_unavailable", message: "هذا الإعلان لم يعد متاحاً." }, 404);
+        const proposedId = crypto.randomUUID();
+        await env.DB.prepare("INSERT OR IGNORE INTO ad_view_sessions (id,uid,ad_id,view_day) VALUES (?,?,?,date('now'))").bind(proposedId,user.uid,adId).run();
+        const session = await env.DB.prepare("SELECT id,started_at,completed_at,points_awarded FROM ad_view_sessions WHERE uid=? AND ad_id=? AND view_day=date('now') LIMIT 1").bind(user.uid,adId).first();
+        if (!session) return json({ error: "reward_session_failed", message: "تعذر بدء احتساب المشاهدة." }, 503);
+        if (session.completed_at) return json({ ok: true, already_rewarded: true, points: Number(session.points_awarded || 2), message: "حصلت على نقاط هذا الإعلان اليوم مسبقاً." });
+        return json({ ok: true, session_id: session.id, minimum_watch_seconds: 10, points: 2, message: "شاهد الإعلان لمدة 10 ثوانٍ لتحصل على نقطتين." }, 200, { "cache-control": "no-store" });
+      } catch (error) {
+        console.error("Ad reward start failed:", String(error?.message || error).slice(0,200));
+        return json({ error: "reward_session_failed", message: "تعذر بدء احتساب المشاهدة. تحقق من تطبيق تحديث قاعدة البيانات 0016." }, 503);
+      }
+    }
+
+    if (url.pathname === "/api/ads/reward/complete" && request.method === "POST") {
+      if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+      if (!env.DB) return json({ error: "database_unavailable" }, 503);
+      const user = await currentUser(request, env);
+      if (!user) return json({ error: "unauthorized", message: "سجّل الدخول أولاً." }, 401);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const sessionId = cleanText(body?.session_id, 64);
+      if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return json({ error: "invalid_session_id" }, 400);
+      try {
+        const session = await env.DB.prepare("SELECT id,completed_at,points_awarded,started_at FROM ad_view_sessions WHERE id=? AND uid=? LIMIT 1").bind(sessionId,user.uid).first();
+        if (!session) return json({ error: "reward_session_not_found" }, 404);
+        if (!session.completed_at) {
+          const result = await env.DB.batch([
+            env.DB.prepare("UPDATE ad_view_sessions SET completed_at=CURRENT_TIMESTAMP,points_awarded=2 WHERE id=? AND uid=? AND completed_at IS NULL AND datetime(started_at)<=datetime('now','-10 seconds')").bind(sessionId,user.uid),
+            env.DB.prepare("INSERT OR IGNORE INTO points_ledger (id,uid,delta,reason,reference_id) SELECT ?,uid,2,'ad_view_reward',id FROM ad_view_sessions WHERE id=? AND uid=? AND completed_at IS NOT NULL AND points_awarded=2").bind(crypto.randomUUID(),sessionId,user.uid)
+          ]);
+          const changed = Number(result?.[0]?.meta?.changes || 0);
+          if (!changed) return json({ error: "watch_time_incomplete", message: "لازم تكمل مشاهدة الإعلان لمدة 10 ثوانٍ قبل استلام النقاط." }, 425);
+        } else {
+          await env.DB.prepare("INSERT OR IGNORE INTO points_ledger (id,uid,delta,reason,reference_id) SELECT ?,uid,2,'ad_view_reward',id FROM ad_view_sessions WHERE id=? AND uid=? AND completed_at IS NOT NULL AND points_awarded=2").bind(crypto.randomUUID(),sessionId,user.uid).run();
+        }
+        const [balance, award] = await Promise.all([
+          env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS balance FROM points_ledger WHERE uid=?").bind(user.uid).first(),
+          env.DB.prepare("SELECT delta FROM points_ledger WHERE uid=? AND reason='ad_view_reward' AND reference_id=? LIMIT 1").bind(user.uid,sessionId).first()
+        ]);
+        return json({ ok: true, points: Number(award?.delta || 0), balance: Number(balance?.balance || 0), message: "تمت إضافة نقطتين إلى رصيدك." }, 200, { "cache-control": "no-store" });
+      } catch (error) {
+        console.error("Ad reward completion failed:", String(error?.message || error).slice(0,200));
+        return json({ error: "reward_completion_failed", message: "تعذر تسجيل النقاط. حاول مجدداً." }, 503);
+      }
+    }
+
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       const placement = cleanText(url.searchParams.get("placement"), 40);
