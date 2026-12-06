@@ -1240,6 +1240,39 @@ test("account library saves, lists, and removes only approved apps for the signe
 });
 
 
+test("owner can delete a published app and its cloud APK", async () => {
+  const appId = "123e4567-e89b-12d3-a456-426614174000";
+  const statements = [];
+  let deletedObject = null;
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          first: async () => /SELECT id,object_key,name FROM apps/.test(sql)
+            ? { id: appId, object_key: "apps/test.apk", name: "Test App" }
+            : null,
+          run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; }
+        };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/apps/" + appId, {
+    method: "DELETE",
+    headers: { authorization: "Bearer owner-token", origin: "https://dahab-play.test" }
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB,
+    APP_FILES: { delete: async key => { deletedObject = key; } }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(statements.map(item => item.sql.match(/DELETE FROM ([a-z_]+)/)?.[1]), [
+    "user_library", "app_updates", "apps"
+  ]);
+  assert.ok(statements.every(item => item.values[0] === appId));
+  assert.equal(deletedObject, "apps/test.apk");
+});
+
 test("owner 2113 importer rejects unauthenticated requests", async () => {
   const response = await worker.fetch(request("/api/owner/apps/import-2113", {
     method: "POST", headers: { "content-type": "application/json" },
