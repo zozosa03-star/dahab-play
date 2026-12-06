@@ -255,7 +255,8 @@ class ComposeStoreActivity : ComponentActivity() {
                 android.content.pm.PackageManager.GET_SIGNATURES
             }
             val archive = packageManager.getPackageArchiveInfo(target.absolutePath, archiveFlags)
-            if (archive?.packageName != expectedPackageName) throw IOException("اسم الحزمة داخل الملف لا يطابق التطبيق المطلوب")
+                ?: throw IOException("ملف APK غير صالح أو غير قابل للقراءة")
+            if (archive.packageName != expectedPackageName) throw IOException("اسم الحزمة داخل الملف لا يطابق التطبيق المطلوب")
             val hasSigningCertificate = if (Build.VERSION.SDK_INT >= 28) {
                 archive.signingInfo?.apkContentsSigners?.isNotEmpty() == true
             } else {
