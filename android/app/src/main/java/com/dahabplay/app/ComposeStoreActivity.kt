@@ -2677,15 +2677,45 @@ private fun StoreRoot(
                         }
                         val slide = sliderAds.getOrNull(activeSlide)
                         if (slide != null) {
-                            Card(colors = CardDefaults.cardColors(containerColor = adBackgroundColorState.value), modifier = Modifier.fillMaxWidth().clickable {
-                                if (slide.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(slide.targetUrl))) }
-                            }) {
-                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(slide.title, color = adHighlightColorState.value, fontWeight = FontWeight.Bold)
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = adBackgroundColorState.value),
+                                shape = RoundedCornerShape(20.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, adHighlightColorState.value.copy(alpha = .55f)),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    if (slide.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(slide.targetUrl))) }
+                                }
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(slide.title, color = adHighlightColorState.value, fontWeight = FontWeight.Bold)
+                                        Text("إعلان", color = adTextColorState.value.copy(alpha = .72f), fontSize = 10.sp)
+                                    }
                                     if (slide.contentType == "html" && slide.htmlCode.isNotBlank()) AdHtmlContent(slide.htmlCode, 200.dp)
                                     if (slide.contentType == "video" && slide.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(slide.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(200.dp), update = { video -> if (!video.isPlaying) video.start() })
-                                    if ((slide.contentType == "image" || slide.contentType == "gif") && slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(200.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
+                                    if ((slide.contentType == "image" || slide.contentType == "gif") && slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(14.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                                     if (slide.textContent.isNotBlank()) Text(slide.textContent, color = adTextColorState.value)
+                                    if (sliderAds.size > 1) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            repeat(sliderAds.size) { index ->
+                                                Box(
+                                                    Modifier.padding(horizontal = 3.dp)
+                                                        .size(if (index == activeSlide) 9.dp else 6.dp)
+                                                        .background(
+                                                            if (index == activeSlide) adHighlightColorState.value else adTextColorState.value.copy(alpha = .42f),
+                                                            RoundedCornerShape(50)
+                                                        )
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
