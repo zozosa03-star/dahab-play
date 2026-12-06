@@ -1029,7 +1029,8 @@ class ComposeStoreActivity : ComponentActivity() {
                 val reasonLabels = mapOf(
                     "app_download_reward" to "مكافأة تنزيل تطبيق مكتمل",
                     "successful_app_download" to "تنزيل تطبيق مكتمل",
-                    "reward_offer" to "مكافأة استبدال عرض"
+                    "reward_offer" to "مكافأة استبدال عرض",
+                    "ad_view_reward" to "مكافأة مشاهدة إعلان مكتملة"
                 )
                 val entries = (0 until minOf(history.length(), 20)).mapNotNull { index ->
                     val item = history.optJSONObject(index) ?: return@mapNotNull null
