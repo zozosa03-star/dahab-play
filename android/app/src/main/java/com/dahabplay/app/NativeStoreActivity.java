@@ -52,15 +52,73 @@ public class NativeStoreActivity extends Activity {
     private int gold = Color.rgb(218, 175, 75);
     private int black = Color.rgb(12, 12, 14);
     private int panel = Color.rgb(27, 27, 30);
+    private int textColor = Color.rgb(248, 245, 237);
+    private int adTextColor = Color.rgb(248, 245, 237);
+    private int adBackgroundColor = Color.rgb(41, 35, 25);
+    private int adAccentColor = Color.rgb(231, 184, 79);
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(black);
         getWindow().setNavigationBarColor(black);
         buildShell();
+        loadCloudTheme();
         loadCategories();
         loadAds();
         loadCatalog("");
+    }
+
+    private int readThemeColor(JSONObject settings, String key, int fallback) {
+        String value = settings.optString(key, "");
+        try { return value.matches("#[0-9a-fA-F]{6}") ? Color.parseColor(value) : fallback; }
+        catch (Exception ignored) { return fallback; }
+    }
+
+    private void loadCloudTheme() {
+        io.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(BASE + "/api/store-settings").openConnection();
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(10000);
+                connection.setRequestMethod("GET");
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) body.append(line);
+                }
+                JSONObject settings = new JSONObject(body.toString()).optJSONObject("settings");
+                if (settings == null) return;
+                int nextGold = readThemeColor(settings, "primary", gold);
+                int nextBlack = readThemeColor(settings, "background", black);
+                int nextPanel = readThemeColor(settings, "surface", panel);
+                int nextText = readThemeColor(settings, "text", textColor);
+                int nextAdText = readThemeColor(settings, "adText", adTextColor);
+                int nextAdBackground = readThemeColor(settings, "adBackground", adBackgroundColor);
+                int nextAdAccent = readThemeColor(settings, "adAccent", adAccentColor);
+                runOnUiThread(() -> {
+                    if (isFinishing() || detailsOpen || "account".equals(current)) return;
+                    gold = nextGold;
+                    black = nextBlack;
+                    panel = nextPanel;
+                    textColor = nextText;
+                    adTextColor = nextAdText;
+                    adBackgroundColor = nextAdBackground;
+                    adAccentColor = nextAdAccent;
+                    getWindow().setStatusBarColor(black);
+                    getWindow().setNavigationBarColor(black);
+                    buildShell();
+                    categoryScroll.setVisibility(("apps".equals(current) || "games".equals(current) || "books".equals(current)) ? View.VISIBLE : View.GONE);
+                    renderCategories();
+                    renderCatalog();
+                    renderBottomBanner();
+                });
+            } catch (Exception ignored) {
+                // Keep the built-in palette if cloud settings are unavailable.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
     }
 
     private GradientDrawable shape(int color, int radius) {
@@ -98,7 +156,7 @@ public class NativeStoreActivity extends Activity {
 
         search = new EditText(this);
         search.setSingleLine(true);
-        search.setTextColor(Color.WHITE);
+        search.setTextColor(textColor);
         search.setHintTextColor(0xffaaaaaa);
         search.setHint("ابحث عن تطبيق أو لعبة");
         search.setPadding(16, 8, 16, 8);
@@ -132,7 +190,7 @@ public class NativeStoreActivity extends Activity {
 
         nav = new LinearLayout(this);
         nav.setPadding(6, 8, 6, 8);
-        nav.setBackgroundColor(0xff171719);
+        nav.setBackgroundColor(panel);
         String[][] items = {{"الرئيسية","home"},{"التطبيقات","apps"},{"الألعاب","games"},{"الكتب","books"},{"حسابي","account"}};
         for (String[] item : items) {
             TextView tab = label(item[0], 13, gold, true);
@@ -187,10 +245,10 @@ public class NativeStoreActivity extends Activity {
     }
 
     private void addCategoryChip(String name, String slug) {
-        TextView chip = label(name, 13, Color.WHITE, true);
+        TextView chip = label(name, 13, textColor, true);
         chip.setGravity(Gravity.CENTER);
         chip.setPadding(16, 9, 16, 9);
-        chip.setBackground(shape(slug.equals(selectedCategory) ? 0xff806020 : panel, 24));
+        chip.setBackground(shape(slug.equals(selectedCategory) ? gold : panel, 24));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
         params.setMargins(4, 0, 4, 0);
         categoryBar.addView(chip, params);
@@ -224,7 +282,7 @@ public class NativeStoreActivity extends Activity {
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     content.removeAllViews();
-                    content.addView(label("تعذر الاتصال بالمتجر. تحقق من الإنترنت وحاول مجدداً.", 15, Color.WHITE, false));
+                    content.addView(label("تعذر الاتصال بالمتجر. تحقق من الإنترنت وحاول مجدداً.", 15, textColor, false));
                     addAction("إعادة المحاولة", () -> loadCatalog(search.getText().toString().trim()));
                 });
             } finally { if (c != null) c.disconnect(); }
@@ -301,12 +359,12 @@ public class NativeStoreActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(8, 8, 8, 8);
-        card.setBackground(shape(0xff292319, 17));
+        card.setBackground(shape(adBackgroundColor, 17));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.setMargins(0, 7, 0, 7);
         content.addView(card, params);
         String title = ad.optString("title", fallbackTitle).trim();
-        if (!title.isEmpty()) card.addView(label("✦ " + title, 14, gold, true));
+        if (!title.isEmpty()) card.addView(label("✦ " + title, 14, adAccentColor, true));
         card.addView(createAdView(ad, height));
     }
 
@@ -328,7 +386,7 @@ public class NativeStoreActivity extends Activity {
         }
         bottomAdSlot.setVisibility(View.VISIBLE);
         String title = ad.optString("title", "").trim();
-        if (!title.isEmpty()) bottomAdSlot.addView(label(title, 12, gold, true));
+        if (!title.isEmpty()) bottomAdSlot.addView(label(title, 12, adAccentColor, true));
         bottomAdSlot.addView(createAdView(ad, 72));
     }
 
@@ -373,7 +431,7 @@ public class NativeStoreActivity extends Activity {
             addAppCard(app);
             shown++;
         }
-        if (shown == 0) content.addView(label("ما في عناصر منشورة بهالقسم حالياً.", 15, Color.WHITE, false));
+        if (shown == 0) content.addView(label("ما في عناصر منشورة بهالقسم حالياً.", 15, textColor, false));
     }
 
     private void addAppCard(JSONObject app) {
@@ -397,7 +455,7 @@ public class NativeStoreActivity extends Activity {
         details.setOrientation(LinearLayout.VERTICAL);
         details.setPadding(12, 0, 8, 0);
         card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
-        details.addView(label(name, 16, Color.WHITE, true));
+        details.addView(label(name, 16, textColor, true));
         TextView desc = label(description, 12, 0xffc7c7c7, false);
         desc.setMaxLines(2);
         details.addView(desc);
@@ -454,7 +512,7 @@ public class NativeStoreActivity extends Activity {
         icon.setImageDrawable(shape(gold, 18));
         hero.addView(icon, new LinearLayout.LayoutParams(88, 88));
         if (iconUrl.startsWith("https://") || iconUrl.startsWith("/")) loadIcon(icon, iconUrl);
-        TextView title = label(name, 21, Color.WHITE, true);
+        TextView title = label(name, 21, textColor, true);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, 12, 0, 4);
         hero.addView(title);
@@ -499,7 +557,7 @@ public class NativeStoreActivity extends Activity {
         params.setMargins(0, 7, 0, 7);
         content.addView(section, params);
         section.addView(label(heading, 16, gold, true));
-        TextView body = label(value, 13, 0xffe2e2e2, false);
+        TextView body = label(value, 13, textColor, false);
         body.setPadding(0, 8, 0, 0);
         body.setMaxLines(12);
         section.addView(body);
