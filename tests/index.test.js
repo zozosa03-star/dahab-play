@@ -1254,6 +1254,14 @@ test("owner can delete a published app and its cloud APK", async () => {
           run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; }
         };
       } };
+    },
+    batch: async batch => {
+      for (const statement of batch) {
+        const sql = statement.sql || statement.query || "";
+        const values = statement.values || [];
+        statements.push({ sql, values });
+      }
+      return [];
     }
   };
   const response = await worker.fetch(request("/api/owner/apps/" + appId, {
@@ -1267,7 +1275,8 @@ test("owner can delete a published app and its cloud APK", async () => {
   });
   assert.equal(response.status, 200);
   assert.deepEqual(statements.map(item => item.sql.match(/DELETE FROM ([a-z_]+)/)?.[1]), [
-    "user_library", "app_updates", "apps"
+    "reward_redemptions", "reward_offers", "app_point_claims",
+    "app_point_rewards", "app_reviews", "user_library", "app_updates", "apps"
   ]);
   assert.ok(statements.every(item => item.values[0] === appId));
   assert.equal(deletedObject, "apps/test.apk");
