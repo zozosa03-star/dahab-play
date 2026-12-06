@@ -2544,15 +2544,6 @@ private fun StoreRoot(
                             }
                         }
                     }
-                } else {
-                    item {
-                        AdSlot("قسم $selected", "يجري نقل وظائف هذا القسم إلى واجهات Compose")
-                    }
-                    item {
-                        OutlinedButton(onClick = onOpenLegacy, modifier = Modifier.fillMaxWidth()) {
-                            Text("فتح وظائف المتجر الحالية")
-                        }
-                    }
                 }
                 }
             }
