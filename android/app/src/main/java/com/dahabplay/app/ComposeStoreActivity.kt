@@ -200,7 +200,7 @@ class ComposeStoreActivity : ComponentActivity() {
                     onUninstallInstalledApp = { packageName -> requestUninstall(packageName) },
                     onOpenLegacy = { startActivity(android.content.Intent(this, NativeStoreActivity::class.java)) },
                     onOpenPrayer = { startActivity(Intent(this, NativePrayerActivity::class.java)) },
-                    onOpenOfficialSource = { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+                    onOpenOfficialSource = { url -> openOfficialSource(url) }
                 )
             }
         }
@@ -993,6 +993,25 @@ class ComposeStoreActivity : ComponentActivity() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(installDownloadReceiver) }
         super.onDestroy()
+    }
+
+    private fun openOfficialSource(rawUrl: String) {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+        val host = uri?.host?.lowercase()
+        val trustedDomains = setOf(
+            "facebook.com", "whatsapp.com", "instagram.com",
+            "pubgmobile.com", "supercell.com", "ff.garena.com", "garena.com"
+        )
+        val trusted = uri?.scheme == "https" && !host.isNullOrBlank() &&
+            trustedDomains.any { host == it || host.endsWith(".$it") }
+        if (!trusted) {
+            android.widget.Toast.makeText(this, "رابط المصدر الرسمي غير موثوق؛ تم إيقاف فتحه.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+            .onFailure {
+                android.widget.Toast.makeText(this, "تعذر فتح رابط المصدر الرسمي.", android.widget.Toast.LENGTH_LONG).show()
+            }
     }
 
     private fun openInstalledApp(packageName: String) {
