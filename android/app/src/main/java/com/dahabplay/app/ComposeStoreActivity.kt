@@ -330,9 +330,17 @@ class ComposeStoreActivity : ComponentActivity() {
         if (!expectedPackageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) {
             throw IOException("اسم حزمة التطبيق غير صالح")
         }
+        var expectedBytes = -1L
         val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
         val successful = cursor?.use {
-            it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
+            if (!it.moveToFirst()) {
+                false
+            } else {
+                val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                val sizeColumn = it.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                if (sizeColumn >= 0) expectedBytes = it.getLong(sizeColumn)
+                status == DownloadManager.STATUS_SUCCESSFUL
+            }
         } ?: false
         if (!successful) throw IOException("لم يكتمل تنزيل التطبيق")
         val directory = File(filesDir, "store-apks")
@@ -352,6 +360,9 @@ class ComposeStoreActivity : ComponentActivity() {
                             output.write(buffer, 0, count)
                         }
                         if (total <= 0) throw IOException("ملف التطبيق فارغ")
+                        if (expectedBytes > 0L && total != expectedBytes) {
+                            throw IOException("حجم الملف المحفوظ لا يطابق الحجم المعلن؛ أُوقف التثبيت")
+                        }
                         output.fd.sync()
                     }
                 }
