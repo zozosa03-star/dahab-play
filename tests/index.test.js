@@ -1787,3 +1787,23 @@ test("native Android store bundles all 150 apps and 100 games with the approved 
   assert.match(nativeStore, /app\.packageName in officialDirectDownloadPackages/);
   assert.match(nativeStore, /onOpenOfficialSource\(app\.sourceUrl\)/);
 });
+
+
+test("web storefront loads the same complete 150-app and 100-game official catalog as Android", async () => {
+  const [webCatalogText, androidCatalogText, appJs] = await Promise.all([
+    readFile(new URL("../public/official-app-catalog.json", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/assets/official-app-catalog.json", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8")
+  ]);
+  const webCatalog = JSON.parse(webCatalogText);
+  const androidCatalog = JSON.parse(androidCatalogText);
+  assert.deepEqual(webCatalog, androidCatalog);
+  assert.equal(webCatalog.length, 250);
+  assert.equal(webCatalog.filter(app => app.category === "ألعاب").length, 100);
+  assert.equal(webCatalog.filter(app => app.category !== "ألعاب").length, 150);
+  assert.equal(new Set(webCatalog.map(app => app.name)).size, 250);
+  assert.equal(new Set(webCatalog.map(app => app.package_name)).size, 250);
+  assert.match(appJs, /loadExtendedOfficialCatalog/);
+  assert.match(appJs, /official-app-catalog\.json/);
+  assert.match(appJs, /const builtInCatalog = \[\.\.\.officialCompanyApps/);
+});
