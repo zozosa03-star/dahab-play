@@ -30,6 +30,7 @@ import java.net.URLEncoder
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1246,6 +1247,19 @@ private fun StoreRoot(
     var adActionError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    BackHandler(enabled = openedApp != null || selected != "رئيسية" || drawerState.isOpen) {
+        when {
+            drawerState.isOpen -> scope.launch { drawerState.close() }
+            openedApp != null -> openedApp = null
+            selected != "رئيسية" -> {
+                selected = "رئيسية"
+                searchText = ""
+                appliedQuery = ""
+            }
+        }
+    }
+
     val animatedAdImageLoader = remember(context) {
         ImageLoader.Builder(context).components {
             if (Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) else add(GifDecoder.Factory())
