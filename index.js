@@ -2365,6 +2365,27 @@ export default {
         } catch { return json({ error: "database_error" }, 500); }
       }
 
+      const ownerAppDeleteMatch = url.pathname.match(/^\/api\/owner\/apps\/([0-9a-f-]{36})$/i);
+      if (ownerAppDeleteMatch && request.method === "DELETE") {
+        const appId = ownerAppDeleteMatch[1];
+        const storage = getAppFiles(env);
+        try {
+          const app = await env.DB.prepare("SELECT id,object_key,name FROM apps WHERE id=?").bind(appId).first();
+          if (!app) return json({ error: "app_not_found", message: "التطبيق غير موجود أو سبق حذفه." }, 404);
+          await env.DB.prepare("DELETE FROM user_library WHERE app_id=?").bind(appId).run();
+          await env.DB.prepare("DELETE FROM app_updates WHERE app_id=?").bind(appId).run();
+          await env.DB.prepare("DELETE FROM apps WHERE id=?").bind(appId).run();
+          if (app.object_key && storage?.delete) {
+            try { await storage.delete(app.object_key); }
+            catch (error) { console.error("Deleted app storage cleanup failed:", String(error?.message || error).slice(0,160)); }
+          }
+          return json({ ok: true, message: "تم حذف التطبيق من المتجر." });
+        } catch (error) {
+          console.error("Owner app deletion failed:", String(error?.message || error).slice(0,200));
+          return json({ error: "app_delete_failed", message: "تعذر حذف التطبيق. لم يتم تأكيد نجاح العملية." }, 500);
+        }
+      }
+
       if (url.pathname === "/api/owner/apps" && request.method === "POST") {
         const declaredLength = Number(request.headers.get("content-length") || 0);
         if (declaredLength > MAX_APK_BYTES + 1024 * 1024) return json({ error: "file_too_large", message: "الحد الأقصى 100 ميغابايت." }, 413);
