@@ -104,9 +104,16 @@ async function loadApps() {
   const params = new URLSearchParams();
   if (query) params.set("q", query);
   try {
-    const response = await fetch("/api/apps?" + params.toString(), { credentials: "same-origin" });
-    if (!response.ok) throw new Error("catalog_unavailable");
-    const data = await response.json();
+    // Keep the built-in, publisher-linked directory usable when D1 is unavailable
+    // or its optional catalog columns have not been migrated yet.
+    let data = { apps: [] };
+    try {
+      const response = await fetch("/api/apps?" + params.toString(), { credentials: "same-origin" });
+      if (response.ok) data = await response.json();
+      else console.warn("Dahab Play D1 catalog unavailable; showing the built-in directory.");
+    } catch (catalogError) {
+      console.warn("Dahab Play D1 catalog request failed; showing the built-in directory.", catalogError);
+    }
     const aliases = {
       "تواصل اجتماعي":"تواصل","اجتماعي":"تواصل","مراسلة":"تواصل","اتصالات":"تواصل",
       "وسائط وفيديو":"ترفيه","وسائط":"ترفيه","فيديو":"ترفيه","صوتيات":"ترفيه",
