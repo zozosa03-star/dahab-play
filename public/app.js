@@ -1661,7 +1661,7 @@ advertiseForm?.addEventListener("submit", async event => {
     try{
       const response=await fetch("/api/ads?placement=home_banner",{credentials:"same-origin",headers:{accept:"application/json"}});
       if(!response.ok)return;
-      const data=await response.json();const ads=Array.isArray(data.ads)?data.ads:[];
+      const data=await response.json();if(rewardInProgress)return;const ads=Array.isArray(data.ads)?data.ads:[];
       if(rotationTimer){window.clearInterval(rotationTimer);rotationTimer=null}
       if(!ads.length){root.replaceChildren(document.createTextNode("مساحة الإعلان الرئيسية"));return;}
       const render=ad=>{
