@@ -948,7 +948,10 @@ async function loadCloudStoreTheme() {
       "--store-bg": settings.background,
       "--store-surface": settings.surface,
       "--store-text": settings.text,
-      "--store-accent": settings.accent
+      "--store-accent": settings.accent,
+      "--store-ad-text": settings.adText,
+      "--store-ad-bg": settings.adBackground,
+      "--store-ad-accent": settings.adAccent
     };
     for (const [name, value] of Object.entries(colors)) {
       if (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)) root.style.setProperty(name, value);
