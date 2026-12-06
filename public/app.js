@@ -541,7 +541,7 @@ async function loadHomeFeaturedApps() {
         source_url:app.source_url || "", source_kind:app.source_kind || "",
         source_label:app.source_label || "", source_reason:app.source_reason || "", license:app.license || ""
       }));
-      const icon = app.icon_markup || (app.icon_url && /^https:\/\//i.test(app.icon_url)
+      const icon = app.icon_markup || (app.icon_url && (/^https:\/\//i.test(app.icon_url) || /^\/api\/playstore\/icon\?id=[A-Za-z0-9._]+$/.test(app.icon_url))
         ? '<img src="' + escapeHtml(app.icon_url) + '" alt="" loading="lazy">'
         : '<span class="icon-pending" aria-hidden="true">' + escapeHtml((app.name || "ت").charAt(0)) + '</span>');
       return '<article class="app app-open-card" role="button" tabindex="0" data-open-app="' + payload +
@@ -716,7 +716,7 @@ async function openAppDetails(app) {
   const icon = document.querySelector("#app-detail-icon");
   icon.replaceChildren();
   if (app.icon_markup) icon.innerHTML = app.icon_markup;
-  else if (app.icon_url && /^https:\/\//i.test(app.icon_url)) {
+  else if (app.icon_url && (/^https:\/\//i.test(app.icon_url) || /^\/api\/playstore\/icon\?id=[A-Za-z0-9._]+$/.test(app.icon_url))) {
     const img = document.createElement("img"); img.src = app.icon_url; img.alt = "";
     img.addEventListener("error", () => { icon.textContent = (app.name || "ت").trim().charAt(0) || "ت"; }, { once: true });
     icon.append(img);
