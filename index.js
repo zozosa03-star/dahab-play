@@ -2408,7 +2408,7 @@ export default {
             ok: true,
             storage_cleanup_pending: storageCleanupPending,
             message: storageCleanupPending
-              ? "تم حذف التطبيق من المتجر، لكن تعذّر تأكيد حذف ملفه من التخزين السحابي."
+              ? "تم حذف التطبيق من المتجر، لكن تعذّر تأكيد حذف جميع ملفاته من التخزين السحابي."
               : "تم حذف التطبيق من المتجر."
           });
         } catch (error) {
