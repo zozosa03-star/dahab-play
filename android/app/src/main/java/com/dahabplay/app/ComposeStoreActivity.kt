@@ -1295,6 +1295,27 @@ private fun DahabTheme(content: @Composable () -> Unit) {
 
 private data class AdCard(val title: String, val description: String, val contentType: String, val placement: String, val textContent: String, val htmlCode: String, val imageUrl: String, val targetUrl: String)
 private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean, val contentType: String, val placement: String, val textContent: String, val assetUrl: String, val targetUrl: String, val durationDays: Int, val sortOrder: Int)
+
+private fun safeAdDestination(targetUrl: String): Uri? {
+    val value = targetUrl.trim()
+    if (value.isBlank()) return null
+    val uri = runCatching { Uri.parse(value) }.getOrNull() ?: return null
+    val scheme = uri.scheme ?: return null
+    val host = uri.host
+    if (!scheme.equals("https", ignoreCase = true) ||
+        host.isNullOrBlank() ||
+        uri.encodedUserInfo != null ||
+        (uri.port != -1 && uri.port != 443)
+    ) return null
+    return uri
+}
+
+private fun openAdDestination(context: android.content.Context, targetUrl: String) {
+    val uri = safeAdDestination(targetUrl) ?: return
+    runCatching {
+        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+    }
+}
 private data class OwnerPendingApp(val id: String, val name: String, val description: String, val version: String, val category: String)
 private data class OwnerPendingUpdate(val id: String, val appId: String, val appName: String, val version: String, val currentVersion: String)
 private data class SupportMessage(val id: String, val senderName: String, val senderEmail: String, val kind: String, val subject: String, val message: String, val status: String, val replyText: String, val createdAt: String)
@@ -1706,7 +1727,7 @@ private fun StoreRoot(
                     if (fixedAd != null) {
                         Box(
                             modifier = Modifier.fillMaxWidth().height(60.dp).background(adBackgroundColorState.value).border(1.dp, adHighlightColorState.value).clickable {
-                                if (fixedAd.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(fixedAd.targetUrl))) }
+                                openAdDestination(context, fixedAd.targetUrl)
                             },
                             contentAlignment = Alignment.Center
                         ) {
@@ -2682,7 +2703,7 @@ private fun StoreRoot(
                                 shape = RoundedCornerShape(20.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, adHighlightColorState.value.copy(alpha = .55f)),
                                 modifier = Modifier.fillMaxWidth().clickable {
-                                    if (slide.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(slide.targetUrl))) }
+                                    openAdDestination(context, slide.targetUrl)
                                 }
                             ) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2745,8 +2766,8 @@ private fun StoreRoot(
                         ) {
                             tickerAds.forEachIndexed { index, ad ->
                                 if (index > 0) Text("✦", color = adHighlightColorState.value, fontSize = 12.sp)
-                                val linkModifier = if (ad.targetUrl.startsWith("https://")) Modifier.clickable {
-                                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
+                                val linkModifier = if (safeAdDestination(ad.targetUrl) != null) Modifier.clickable {
+                                    openAdDestination(context, ad.targetUrl)
                                 } else Modifier
                                 Text(
                                     ad.textContent.ifBlank { ad.title },
@@ -2858,7 +2879,7 @@ private fun StoreRoot(
                                     shape = RoundedCornerShape(18.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, adHighlightColorState.value.copy(alpha = .42f)),
                                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
-                                        if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
+                                        openAdDestination(context, ad.targetUrl)
                                     }
                                 ) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
