@@ -2012,7 +2012,11 @@ test("ad reward endpoints enforce origin, database availability, and signed-in s
 });
 
 test("home banner does not replace an ad while its reward timer is running", async () => {
-  const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  const [app, home] = await Promise.all([
+    readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/index.html", import.meta.url), "utf8")
+  ]);
+  assert.match(home, /\/app\.js\?v=20261206-ad-rewards-4/);
   const banner = app.slice(app.indexOf("function initCloudBannerAd"), app.indexOf("// Tap the banner video"));
   assert.match(banner, /let rewardInProgress=false/);
   assert.match(banner, /async function load\(\)\s*\{\s*if\(rewardInProgress\)return/);
