@@ -189,6 +189,9 @@ test("expanded app directory uses unique official Google Play destinations", asy
   const entries = catalog.split('{name:"').slice(1).map(part => ({name:part.split('"')[0],category:(part.split('",category:"')[1] || "").split('"')[0]}));
   assert.ok(entries.length >= 250, "built-in catalog should include at least 150 apps and 100 games");
   assert.equal(new Set(entries.map(entry => entry.name)).size, entries.length, "catalog names must be unique");
+  const packageIdsInCatalog = catalog.match(/package_name:"[A-Za-z0-9._]+"/g) || [];
+  assert.ok(packageIdsInCatalog.length >= 250, "every built-in app and game must have a package ID");
+  assert.equal(new Set(packageIdsInCatalog).size, packageIdsInCatalog.length, "built-in package IDs must be unique");
   assert.ok(entries.filter(entry => entry.category === "ألعاب").length >= 100, "game directory should include at least 100 games");
   assert.ok(entries.filter(entry => entry.category !== "ألعاب").length >= 150, "useful app directory should include at least 150 apps");
   const packageIds = storeUrls.map(url => new URL(url).searchParams.get("id"));
@@ -1756,4 +1759,14 @@ test("Google Play catalog cards resolve original store icons through a package-v
   assert.match(worker, /property=\["']og:image/);
   assert.match(worker, /imageUrl\.hostname !== "play-lh\.googleusercontent\.com"/);
   assert.match(worker, /cacheTtl: 21600/);
+});
+
+
+test("native Android APK installation verifies the downloaded package before prompting install", async () => {
+  const nativeStore = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(nativeStore, /copyAndVerifyDownloadedApk/);
+  assert.match(nativeStore, /getPackageArchiveInfo\(target\.absolutePath, 0\)/);
+  assert.match(nativeStore, /archive\?\.packageName != expectedPackageName/);
+  assert.match(nativeStore, /Intent\.ACTION_INSTALL_PACKAGE/);
+  assert.match(nativeStore, /FileProvider\.getUriForFile/);
 });
