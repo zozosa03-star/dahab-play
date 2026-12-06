@@ -52,6 +52,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -1307,6 +1310,21 @@ private fun AdRewardButton(
     onComplete: suspend (String) -> JSONObject
 ) {
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isAppForeground by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> isAppForeground = true
+                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_PAUSE -> isAppForeground = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var busy by remember(ad.id) { mutableStateOf(false) }
     var message by remember(ad.id) { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1323,9 +1341,16 @@ private fun AdRewardButton(
                         } else {
                             val sessionId = started.optString("session_id")
                             if (sessionId.isBlank()) throw IllegalStateException("تعذر بدء احتساب المشاهدة.")
-                            for (remaining in 10 downTo 1) {
-                                message = "شاهد الإعلان… بقي $remaining ثوانٍ"
-                                delay(1000)
+                            var remaining = 10
+                            while (remaining > 0) {
+                                if (isAppForeground) {
+                                    message = "شاهد الإعلان… بقي $remaining ثوانٍ"
+                                    delay(1000)
+                                    if (isAppForeground) remaining--
+                                } else {
+                                    message = "توقف احتساب المشاهدة حتى ترجع للتطبيق"
+                                    delay(500)
+                                }
                             }
                             val completed = onComplete(sessionId)
                             message = "تم كسب ${completed.optInt("points", 2)} نقطة • رصيدك ${completed.optInt("balance")} نقطة"
