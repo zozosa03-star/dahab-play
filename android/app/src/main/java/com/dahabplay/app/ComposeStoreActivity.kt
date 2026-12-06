@@ -186,7 +186,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     onDownload = { path, packageName -> enqueueVerifiedDownload(path, packageName) },
                     onOpenInstalledApp = { packageName -> openInstalledApp(packageName) },
                     onUninstallInstalledApp = { packageName -> requestUninstall(packageName) },
-                    onOpenLegacy = { startActivity(android.content.Intent(this, NativeStoreActivity::class.java)) }
+                    onOpenLegacy = { startActivity(android.content.Intent(this, NativeStoreActivity::class.java)) },
+                    onOpenOfficialSource = { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
                 )
             }
         }
@@ -888,7 +889,7 @@ class ComposeStoreActivity : ComponentActivity() {
     } catch (e: Exception) { e.message ?: "تعذر تحميل بيانات الحساب." }
 
     private suspend fun fetchCatalog(category: String, query: String): List<StoreApp> = withContext(Dispatchers.IO) {
-        try {
+        val remoteApps = try {
             val categoryParam = URLEncoder.encode(category, "UTF-8")
             val queryParam = URLEncoder.encode(query, "UTF-8")
             val connection = (URL(baseUrl + "api/apps?category=" + categoryParam + "&q=" + queryParam).openConnection() as HttpURLConnection).apply {
@@ -912,7 +913,8 @@ class ComposeStoreActivity : ComponentActivity() {
                             downloads = item.optInt("downloads", 0),
                             downloadPath = if (item.isNull("download_url")) "" else item.optString("download_url", ""),
                             iconUrl = if (item.isNull("icon_url")) "" else item.optString("icon_url", ""),
-                            packageName = item.optString("package_name", "")
+                            packageName = item.optString("package_name", ""),
+                            sourceUrl = item.optString("source_url", "")
                         ))
                     }
                 }
@@ -922,6 +924,36 @@ class ComposeStoreActivity : ComponentActivity() {
         } catch (_: Exception) {
             emptyList()
         }
+        val bundledApps = runCatching {
+            val array = JSONArray(assets.open("official-app-catalog.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val itemCategory = item.optString("category", "")
+                    val itemName = item.optString("name", "")
+                    val packageName = item.optString("package_name", "")
+                    if (itemName.isBlank() || packageName.isBlank()) continue
+                    if (category.isNotBlank() && category != "الكل" && itemCategory != category) continue
+                    if (query.isNotBlank() && !listOf(itemName, item.optString("developer", ""), item.optString("description", ""), packageName).any { it.contains(query, ignoreCase = true) }) continue
+                    add(StoreApp(
+                        id = "builtin:$packageName",
+                        name = itemName,
+                        description = item.optString("description", ""),
+                        category = itemCategory,
+                        version = item.optString("version", ""),
+                        downloads = item.optInt("downloads", 0),
+                        downloadPath = "",
+                        iconUrl = item.optString("icon_url", ""),
+                        packageName = packageName,
+                        sourceUrl = item.optString("source_url", "")
+                    ))
+                }
+            }
+        }.getOrDefault(emptyList())
+        val merged = LinkedHashMap<String, StoreApp>()
+        bundledApps.forEach { merged[it.packageName] = it }
+        remoteApps.forEach { merged[if (it.packageName.isNotBlank()) it.packageName else it.id] = it }
+        merged.values.toList()
     }
 
     override fun onDestroy() {
@@ -1477,8 +1509,11 @@ private fun StoreRoot(
                             } else if (app.downloadPath.isNotBlank()) {
                                 Button(onClick = { onDownload(app.downloadPath, app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("تنزيل وتثبيت") }
                                 Text("بعد اكتمال التنزيل ستظهر شاشة تثبيت Android لتأكيد التثبيت.", color = Ink.copy(alpha = .6f), fontSize = 12.sp)
+                            } else if (app.packageName in officialDirectDownloadPackages && app.sourceUrl.isNotBlank()) {
+                                Button(onClick = { onOpenOfficialSource(app.sourceUrl) }, modifier = Modifier.fillMaxWidth()) { Text("فتح رابط التنزيل الرسمي") }
+                                Text("هذا أحد التطبيقات المستثناة من التثبيت الداخلي.", color = Ink.copy(alpha = .6f), fontSize = 12.sp)
                             } else {
-                                Text("رابط التنزيل غير متاح حالياً.", color = Ink.copy(alpha = .6f))
+                                Text("ملف التثبيت الداخلي الموثوق غير متاح لهذا التطبيق حالياً؛ لن نوجّهك إلى متجر خارجي.", color = Ink.copy(alpha = .6f))
                             }
                         }
                     }
