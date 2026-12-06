@@ -1243,7 +1243,7 @@ test("account library saves, lists, and removes only approved apps for the signe
 test("owner can delete a published app and its cloud APK", async () => {
   const appId = "123e4567-e89b-12d3-a456-426614174000";
   const statements = [];
-  let deletedObject = null;
+  const deletedObjects = [];
   const DB = {
     prepare(sql) {
       return { bind(...values) {
@@ -1253,10 +1253,11 @@ test("owner can delete a published app and its cloud APK", async () => {
           first: async () => /SELECT id,object_key,name FROM apps/.test(sql)
             ? { id: appId, object_key: "apps/test.apk", name: "Test App" }
             : null,
-          all: async () => /sqlite_master/.test(sql) ? { results: [
-            "reward_redemptions", "reward_offers", "app_point_claims",
-            "app_point_rewards", "user_library", "app_updates"
-          ].map(name => ({ name })) } : { results: [] },
+          all: async () => /sqlite_master/.test(sql)
+            ? { results: ["reward_redemptions", "reward_offers", "app_point_claims", "app_point_rewards", "user_library", "app_updates"].map(name => ({ name })) }
+            : /SELECT object_key FROM app_updates/.test(sql)
+              ? { results: [{ object_key: "updates/test-v2.apk" }] }
+              : { results: [] },
           run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; }
         };
       } };
@@ -1277,7 +1278,7 @@ test("owner can delete a published app and its cloud APK", async () => {
     AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
     OWNER_UID: "owner-1",
     DB,
-    APP_FILES: { delete: async key => { deletedObject = key; } }
+    APP_FILES: { delete: async key => { deletedObjects.push(key); } }
   });
   assert.equal(response.status, 200);
   const result = await response.json();
@@ -1288,7 +1289,7 @@ test("owner can delete a published app and its cloud APK", async () => {
     "app_point_rewards", "user_library", "app_updates", "apps"
   ]);
   assert.ok(statements.every(item => item.values[0] === appId));
-  assert.equal(deletedObject, "apps/test.apk");
+  assert.deepEqual(deletedObjects.sort(), ["apps/test.apk", "updates/test-v2.apk"]);
 });
 
 test("owner app deletion reports pending cloud APK cleanup without restoring the app", async () => {
