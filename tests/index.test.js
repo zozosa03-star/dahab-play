@@ -1970,6 +1970,7 @@ test("ad view rewards require a server-timed ten-second session and foreground-o
   ]);
   assert.match(worker, /url\.pathname === "\/api\/ads\/reward\/start"/);
   assert.match(worker, /url\.pathname === "\/api\/ads\/reward\/complete"/);
+  assert.match(worker, /ON CONFLICT\\(uid,ad_id,view_day\\) DO UPDATE SET started_at=CURRENT_TIMESTAMP WHERE ad_view_sessions\\.completed_at IS NULL/);
   assert.match(worker, /datetime\(started_at\)<=datetime\('now','-10 seconds'\)/);
   assert.match(worker, /INSERT OR IGNORE INTO points_ledger[\s\S]*?'ad_view_reward'/);
   assert.match(migration, /UNIQUE\(uid, ad_id, view_day\)/);
