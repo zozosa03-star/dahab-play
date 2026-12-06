@@ -159,6 +159,6 @@ test("owner-managed ads expose and render all configured storefront placements",
     assert.ok(app.includes(placement), "storefront renderer maps " + placement);
     assert.ok(migration.includes(placement), "database migration allows " + placement);
   }
-  assert.match(worker, /SELECT id,title,html_code,placement FROM ads/);
+  assert.match(worker, /SELECT id,title,html_code,placement,target_url FROM ads/);
   assert.match(worker, /placement=excluded\.placement/);
 });
