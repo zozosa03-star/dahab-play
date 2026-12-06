@@ -76,6 +76,9 @@
 <label class="field">لون البطاقات والأقسام<input name="surface" type="color" value="#1B1A17"><input name="surface_hex" type="text" value="#1B1A17" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود لون البطاقات HEX" placeholder="#1B1A17"></label>
 <label class="field">لون النص<input name="text" type="color" value="#F8F5ED"><input name="text_hex" type="text" value="#F8F5ED" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود لون النص HEX" placeholder="#F8F5ED"></label>
 <label class="field">لون الأزرار والإبراز<input name="accent" type="color" value="#D5A43D"><input name="accent_hex" type="text" value="#D5A43D" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود لون الإبراز HEX" placeholder="#D5A43D"></label>
+<label class="field">لون نص الإعلان<input name="adText" type="color" value="#F8F5ED"><input name="adText_hex" type="text" value="#F8F5ED" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود لون نص الإعلان HEX" placeholder="#F8F5ED"></label>
+<label class="field">خلفية الإعلان النصي<input name="adBackground" type="color" value="#292319"><input name="adBackground_hex" type="text" value="#292319" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود خلفية الإعلان HEX" placeholder="#292319"></label>
+<label class="field">لون تمييز الإعلان<input name="adAccent" type="color" value="#E7B84F"><input name="adAccent_hex" type="text" value="#E7B84F" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود تمييز الإعلان HEX" placeholder="#E7B84F"></label>
 </div>
 <div class="actions"><button class="primary" type="submit" id="store-theme-save">حفظ وتطبيق على المتجر</button><button type="button" id="store-theme-defaults">استعادة الأسود والذهبي</button></div>
 <div class="panel" style="margin-top:14px">
@@ -88,7 +91,7 @@
 <p id="store-theme-presets-status" class="status" role="status" aria-live="polite"></p>
 </div>
 </form>
-<div id="store-theme-preview" class="item" aria-live="polite"><strong>معاينة ألوان دهب بلاي</strong><div class="actions"><span style="display:inline-block;padding:10px 18px;border-radius:10px;background:#E7B84F;color:#10100F">زر تجريبي</span><span style="display:inline-block;padding:10px 18px;border-radius:10px;background:#1B1A17;color:#F8F5ED;border:1px solid #E7B84F">بطاقة تجريبية</span></div></div>
+<div id="store-theme-preview" class="item" aria-live="polite"><strong>معاينة ألوان دهب بلاي</strong><div class="actions"><span style="display:inline-block;padding:10px 18px;border-radius:10px;background:#E7B84F;color:#10100F">زر تجريبي</span><span style="display:inline-block;padding:10px 18px;border-radius:10px;background:#1B1A17;color:#F8F5ED;border:1px solid #E7B84F">بطاقة تجريبية</span></div><div class="theme-ad-preview" style="margin-top:12px;padding:14px;border:1px solid;border-radius:12px"><strong>إعلان تجريبي</strong><p>هذا نموذج لمعاينة ألوان نص الإعلان وخلفيته ولون التمييز.</p></div></div>
 <p id="store-theme-status" class="status" role="status" aria-live="polite"></p>
 </section>
 <section class="view panel" id="view-messages" hidden><div class="topline"><h2>رسائل المستخدمين والبلاغات</h2><button id="refresh-messages">تحديث الرسائل</button></div><div id="messages-list">جارٍ التحميل...</div></section>
@@ -99,17 +102,18 @@ const $=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"']/g,c=>
 const loginPanel=$("#login-panel"),tools=$("#owner-tools"),statusEl=$("#status");
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.message||d.error||"تعذّر تنفيذ الطلب");return d}
 function msg(s){statusEl.textContent=s}
-const defaultStoreTheme={theme:"dark",primary:"#E7B84F",background:"#10100F",surface:"#1B1A17",text:"#F8F5ED",accent:"#D5A43D"};
-const storeThemeColorKeys=["primary","background","surface","text","accent"];
+const defaultStoreTheme={theme:"dark",primary:"#E7B84F",background:"#10100F",surface:"#1B1A17",text:"#F8F5ED",accent:"#D5A43D",adText:"#F8F5ED",adBackground:"#292319",adAccent:"#E7B84F"};
+const storeThemeColorKeys=["primary","background","surface","text","accent","adText","adBackground","adAccent"];
 function renderStoreThemePreview(){
  const f=$("#store-theme-form"),preview=$("#store-theme-preview");if(!f||!preview)return;
  const value=key=>f.elements[key]?.value||defaultStoreTheme[key];
- const colors={primary:value("primary"),background:value("background"),surface:value("surface"),text:value("text"),accent:value("accent")};
+ const colors={primary:value("primary"),background:value("background"),surface:value("surface"),text:value("text"),accent:value("accent"),adText:value("adText"),adBackground:value("adBackground"),adAccent:value("adAccent")};
  preview.style.background=colors.background;preview.style.color=colors.text;preview.style.border="1px solid "+colors.primary;
  const title=preview.querySelector("strong"),card=preview.querySelector(".actions span:last-child"),button=preview.querySelector(".actions span:first-child");
  if(title)title.style.color=colors.primary;
  if(card){card.style.background=colors.surface;card.style.color=colors.text;card.style.borderColor=colors.primary}
  if(button){button.style.background=colors.accent;button.style.color=colors.background}
+ const ad=preview.querySelector(".theme-ad-preview");if(ad){ad.style.background=colors.adBackground;ad.style.color=colors.adText;ad.style.borderColor=colors.adAccent;ad.querySelector("strong").style.color=colors.adAccent;}
 }
 function syncStoreThemeField(key,source){
  const f=$("#store-theme-form");if(!f)return;
