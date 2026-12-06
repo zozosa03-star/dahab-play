@@ -2583,6 +2583,7 @@ private fun StoreRoot(
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
                                 Text("إعلانات المالك الذاتية مجانية ولا تحتاج دفع شام كاش.", color = HeadingColor, fontWeight = FontWeight.Bold)
+                                Text("مكافأة المشاهدة: نقطتان للمستخدم بعد 10 ثوانٍ من بدء كل إعلان، مرة واحدة للإعلان يومياً.", color = Ink.copy(alpha = .72f), fontSize = 12.sp)
                                 OutlinedTextField(value = editingAdTitle, onValueChange = { editingAdTitle = it }, label = { Text("عنوان الإعلان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = editingAdType, onValueChange = { editingAdType = it }, label = { Text("النوع: html / text / image / gif / video") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("النص أو كود HTML") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
