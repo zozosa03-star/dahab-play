@@ -2479,6 +2479,9 @@ private fun StoreRoot(
                         items(apps.chunked(3), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { app ->
+                                val isInstalled = app.packageName.isNotBlank() && runCatching {
+                                    context.packageManager.getLaunchIntentForPackage(app.packageName) != null
+                                }.getOrDefault(false)
                                 Box(modifier = Modifier.weight(1f)) {
                                     Card(
                                         modifier = Modifier.fillMaxWidth().clickable { openedApp = app },
@@ -2513,6 +2516,15 @@ private fun StoreRoot(
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                                 minLines = 2
                                             )
+                                            if (isInstalled) {
+                                                Text(
+                                                    "مثبّت",
+                                                    color = Gold,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.background(Emerald, RoundedCornerShape(20.dp)).padding(horizontal = 9.dp, vertical = 3.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
