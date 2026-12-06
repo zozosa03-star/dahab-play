@@ -1033,3 +1033,58 @@ html[data-store-theme="light"] .welcome-announcement-bot small{color:#655b49}
 @keyframes dahab-bot-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-42px)}}
 .bot-open:hover,.bot-open:focus-visible,.bot-open.is-chat-open{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.bot-open{animation:none;will-change:auto}}
+
+
+/* Owner-managed cloud theme: shared by the website, installed PWA and Android WebView. */
+html[data-cloud-theme="ready"]{
+  --bg:var(--store-bg);--panel:var(--store-surface);--gold:var(--store-primary);--muted:color-mix(in srgb,var(--store-text) 62%,transparent);
+  color-scheme:light;
+}
+html[data-cloud-theme="ready"][data-store-theme="dark"]{color-scheme:dark}
+html[data-cloud-theme="ready"] body,
+html[data-cloud-theme="ready"] main,
+html[data-cloud-theme="ready"] .store-layout,
+html[data-cloud-theme="ready"] .store-content,
+html[data-cloud-theme="ready"] .view-panel,
+html[data-cloud-theme="ready"] .cats,
+html[data-cloud-theme="ready"] .category-tabs,
+html[data-cloud-theme="ready"] .bottom-nav{
+  background:var(--store-bg)!important;color:var(--store-text)!important;
+}
+html[data-cloud-theme="ready"] .top,
+html[data-cloud-theme="ready"] .settings-card,
+html[data-cloud-theme="ready"] .app,
+html[data-cloud-theme="ready"] .empty,
+html[data-cloud-theme="ready"] .reserved-apps,
+html[data-cloud-theme="ready"] .reserved-app-slot,
+html[data-cloud-theme="ready"] #points-panel{
+  background:var(--store-surface)!important;color:var(--store-text)!important;border-color:var(--store-primary)!important;
+}
+html[data-cloud-theme="ready"] .brand,
+html[data-cloud-theme="ready"] h1,
+html[data-cloud-theme="ready"] h2,
+html[data-cloud-theme="ready"] h3,
+html[data-cloud-theme="ready"] .section-head h2,
+html[data-cloud-theme="ready"] .app a,
+html[data-cloud-theme="ready"] footer a{color:var(--store-primary)!important}
+html[data-cloud-theme="ready"] button,
+html[data-cloud-theme="ready"] .details-btn,
+html[data-cloud-theme="ready"] .menu-link,
+html[data-cloud-theme="ready"] .view-button{
+  border-color:var(--store-primary)!important;
+}
+html[data-cloud-theme="ready"] .download-btn,
+html[data-cloud-theme="ready"] .app-actions .download-btn,
+html[data-cloud-theme="ready"] .bot-open,
+html[data-cloud-theme="ready"] .chat-form button{
+  background:var(--store-accent)!important;color:var(--store-bg)!important;border-color:var(--store-accent)!important;
+}
+html[data-cloud-theme="ready"] input,
+html[data-cloud-theme="ready"] select,
+html[data-cloud-theme="ready"] textarea{
+  color:var(--store-text)!important;border-color:var(--store-primary)!important;
+}
+html[data-cloud-theme="ready"] .hero{
+  background:linear-gradient(120deg,var(--store-surface),var(--store-bg))!important;
+  color:var(--store-text)!important;border-color:var(--store-primary)!important;
+}
