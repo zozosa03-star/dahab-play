@@ -1128,7 +1128,7 @@ private val officialDirectDownloadPackages = setOf(
     "com.supercell.clashofclans", "com.dts.freefireth"
 )
 
-private val storeSections = listOf("رئيسية", "تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة")
+private val storeSections = listOf("رئيسية", "تطبيقات", "ألعاب", "كتب", "تواصل", "أدوات", "تعليم", "تعديل", "ترفيه", "تسوق", "خدمات", "سفر", "رياضة")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
