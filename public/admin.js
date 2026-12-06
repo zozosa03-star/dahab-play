@@ -472,7 +472,7 @@ async function loadSqlConsoleHistory(){
  catch(e){box.textContent=e.message}
 }
 $("#sql-console-run").addEventListener("click",runSqlConsole);
-$("#sql-console-schema").addEventListener("click",()=>{$("#sql-console-query").value="SELECT name, type, sql FROM sqlite_master WHERE type IN ('table','index','view') ORDER BY type,name;";$("#sql-console-params").value="[]";runSqlConsole()});
+$("#sql-console-schema").addEventListener("click",()=>{$("#sql-console-query").value="SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' ORDER BY type, name;";$("#sql-console-params").value="[]";runSqlConsole()});
 $("#sql-history-refresh").addEventListener("click",loadSqlConsoleHistory);
 
 async function loadCloudConfig(){
