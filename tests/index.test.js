@@ -144,6 +144,14 @@ test("Facebook Lite is listed with Meta as developer and an official destination
   assert.match(source, /source_url:"https:\/\/www\.facebook\.com\/lite\//);
 });
 
+test("built-in app directory remains visible when the D1 catalog request fails", async () => {
+  const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.match(source, /let data = \{ apps: \[\] \};/);
+  assert.match(source, /if \(response\.ok\) data = await response\.json\(\);/);
+  assert.match(source, /showing the built-in directory/);
+  assert.doesNotMatch(source, /if \(!response\.ok\) throw new Error\("catalog_unavailable"\)/);
+});
+
 test("official app directory includes the additional verified publisher destinations", async () => {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   for (const name of ["Brave Browser", "Proton Mail", "Proton VPN", "Bitwarden", "Microsoft 365", "Adobe Acrobat Reader", "Google Meet", "Amazon Shopping", "Shazam", "Notion"]) {
