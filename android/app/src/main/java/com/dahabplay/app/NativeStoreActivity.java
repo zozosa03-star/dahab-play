@@ -79,7 +79,7 @@ public class NativeStoreActivity extends Activity {
         header.setBackgroundColor(black);
         TextView brand = label("دهب بلاي", 25, gold, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView sign = label("Raadd£eb", 13, gold, true);
+        TextView sign = label("Raaddeeb", 13, gold, true);
         header.addView(sign);
         root.addView(header);
 
