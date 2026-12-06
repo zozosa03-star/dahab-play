@@ -1472,6 +1472,7 @@ private fun StoreRoot(
         gesturesEnabled = true
     ) {
         Scaffold(
+            modifier = Modifier.fillMaxSize().border(2.dp, Gold, RoundedCornerShape(18.dp)),
             containerColor = Ivory,
             topBar = {
                 CenterAlignedTopAppBar(
