@@ -57,7 +57,7 @@ test("public ads expose an optional destination without requiring one", async ()
       if (/PRAGMA table_info\(ads\)/i.test(sql)) {
         return { all: async () => ({ results: [{ name: "id" }, { name: "target_url" }] }) };
       }
-      if (/SELECT id,title,html_code,placement,target_url FROM ads/i.test(sql)) {
+      if (sql.includes("SELECT id,title,html_code,placement,target_url FROM ads")) {
         return { all: async () => ({ results: ads }) };
       }
       throw new Error("Unexpected SQL: " + sql);
