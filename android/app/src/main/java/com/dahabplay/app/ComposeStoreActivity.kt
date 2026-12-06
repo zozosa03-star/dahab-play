@@ -1764,16 +1764,40 @@ private fun StoreRoot(
             ) {
                 if (selected == "رئيسية") {
                     item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(containerColor = Emerald),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .65f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("إعلانات وعروض دهب بلاي", color = Gold, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("عروض المالك والمعلنين — اضغط على الإعلان لمعرفة التفاصيل", color = Ink.copy(alpha = .7f), fontSize = 11.sp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 17.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text("دهب بلاي", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("إعلانات وعروض مختارة", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(
+                                        "اكتشف جديد المالك والمعلنين واضغط على الإعلان لمعرفة التفاصيل",
+                                        color = Color.White.copy(alpha = .78f),
+                                        fontSize = 11.sp,
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier.size(52.dp)
+                                        .background(Color.Black.copy(alpha = .22f), RoundedCornerShape(17.dp))
+                                        .border(1.dp, Gold.copy(alpha = .7f), RoundedCornerShape(17.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("✦", color = Gold, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
-                            Text("✦", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
