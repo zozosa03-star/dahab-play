@@ -191,7 +191,6 @@ class ComposeStoreActivity : ComponentActivity() {
                             DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "مصدر التنزيل أعاد توجيهات كثيرة؛ أُوقف التنزيل."
                             DownloadManager.ERROR_UNHANDLED_HTTP_CODE,
                             DownloadManager.ERROR_HTTP_DATA_ERROR -> "تعذر جلب ملف التطبيق من الخادم."
-                            DownloadManager.ERROR_BLOCKED -> "النظام منع تنزيل ملف التطبيق."
                             else -> "فشل تنزيل التطبيق؛ تحقق من الاتصال والمساحة ثم أعد المحاولة."
                         }
                         withContext(Dispatchers.Main) {
