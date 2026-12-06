@@ -102,7 +102,7 @@ jobs:
         with:
           packages: platform-tools
       - name: Install Android SDK
-        run: sdkmanager --install "platforms;android-37" "build-tools;37.0.0"
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
       - name: Assemble debug APK
         run: gradle -p android :app:assembleDebug
       - name: Upload debug APK for review
