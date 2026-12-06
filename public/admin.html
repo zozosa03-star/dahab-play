@@ -52,7 +52,7 @@
 <section class="view panel" id="view-users" hidden><h2>حسابات المستخدمين والمطورين</h2><div id="users-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-automation" hidden>
 <div class="topline"><h2>مركز النشر التلقائي</h2><button id="refresh-automation">تحديث الحالة</button></div>
-<p class="note">يسحب المركز التطبيقات المؤهلة من مصدر 2113 Apps فقط، ويستخرج بياناتها من المصدر، ويفحص الترخيص والمتتبعات وميزات منع الاستخدام والتوقيع المسجل والحجم وSHA-256 قبل نشرها. الحد الإجمالي 150 تطبيقاً، وبحد أقصى 5 تطبيقات جديدة في كل تشغيل مجدول كل 30 دقيقة، مع تجاوز التطبيقات الموجودة مسبقاً لمتابعة بقية القائمة. لا يشمل ذلك فحصاً تشفيرياً مستقلاً لتوقيع APK.</p>
+<p class="note">يسحب المركز التطبيقات المؤهلة من مصدر 2113 Apps فقط، ويستخرج بياناتها من المصدر، ويفحص الترخيص والمتتبعات وميزات منع الاستخدام والتوقيع المسجل والحجم وSHA-256 قبل نشرها. الهدف 250 عنصراً: 150 تطبيقاً و100 لعبة، وبحد أقصى 5 عناصر جديدة في كل تشغيل مجدول كل 30 دقيقة، مع تجاوز التطبيقات الموجودة مسبقاً لمتابعة بقية القائمة. لا يشمل ذلك فحصاً تشفيرياً مستقلاً لتوقيع APK.</p>
 <div class="stats" id="automation-stats"><div class="stat"><span>إجمالي مرات التشغيل</span><b id="automation-total-runs">—</b></div><div class="stat"><span>تطبيقات نُشرت</span><b id="automation-total-imported">—</b></div><div class="stat"><span>موجودة مسبقاً</span><b id="automation-total-skipped">—</b></div><div class="stat"><span>عمليات تعذّرت</span><b id="automation-total-failed">—</b></div></div><div class="panel"><strong id="automation-state">جارٍ تحميل الحالة...</strong><p class="note" id="automation-last">—</p><div class="actions"><button class="primary" id="automation-toggle">...</button><button id="automation-run">تشغيل دفعة الآن</button><button type="button" id="open-automation-runs">فتح سجل العمليات</button></div></div>
 <h3>آخر عمليات السحب والنشر</h3><div id="automation-runs">جارٍ تحميل السجل...</div>
 <hr><h3>نشر تحديثات الموقع</h3><p class="note">نشر ملفات المتجر يتم عبر GitHub Actions عند دمج التغييرات في الفرع الرئيسي، ثم نشر Worker على Cloudflare. مفاتيح النشر تبقى محفوظة في إعدادات الخدمة ولا تظهر في هذه اللوحة.</p>
@@ -215,6 +215,7 @@ $("#apps-list").addEventListener("click",async e=>{const b=e.target.closest("[da
 const all=s=>Array.from(document.querySelectorAll(s));
 let trusted2113Catalog=[];
 let imported2113Count=0;
+let target2113Count=250;
 let trustedCatalogLoadPromise=null;
 async function loadTrustedCatalog(){
  if(trustedCatalogLoadPromise)return trustedCatalogLoadPromise;
@@ -230,9 +231,10 @@ async function loadTrustedCatalog(){
    ]);
    trusted2113Catalog=Array.isArray(d.apps)?d.apps:[];
    imported2113Count=Number(d.imported_count||0);
+   target2113Count=Number(d.target_count||250);
    box.innerHTML=trusted2113Catalog.length?trusted2113Catalog.map(a=>'<label class="item" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" class="trusted-2113-check" value="'+esc(a.package_name)+'" checked><span><strong>'+esc(a.name)+'</strong><div class="meta">الإصدار '+esc(a.version)+' · '+esc(a.license)+' · '+esc(a.category)+'<br>المصدر: '+esc(a.source)+' · التوقيع المسجل: '+esc(a.signed_by)+' · '+(a.size/1048576).toFixed(1)+' MB<br><code>'+esc(a.package_name)+'</code></div></span></label>').join(""):"لا توجد تطبيقات تستوفي شروط النشر التلقائي.";
-   const remaining=Math.max(0,150-imported2113Count);
-   status.textContent="تم تحميل "+trusted2113Catalog.length+" تطبيقاً مؤهلاً. المستورد سابقاً: "+imported2113Count+" من 150، والمتبقي "+remaining+".";
+   const remaining=Math.max(0,target2113Count-imported2113Count);
+   status.textContent="تم تحميل "+trusted2113Catalog.length+" تطبيقاً مؤهلاً. المستورد سابقاً: "+imported2113Count+" من "+target2113Count+"، والمتبقي "+remaining+".";
    $("#select-all-2113").disabled=!trusted2113Catalog.length||!remaining;
    $("#bulk-import-2113").disabled=!trusted2113Catalog.length||!remaining;
   }catch(e){
@@ -254,9 +256,9 @@ $("#select-all-2113").addEventListener("click",async()=>{
 $("#bulk-import-2113").addEventListener("click",async()=>{
  if(!all(".trusted-2113-check").length)await loadTrustedCatalog();
  const selected=all(".trusted-2113-check").filter(x=>x.checked).map(x=>x.value);
- const remaining=Math.max(0,150-imported2113Count);
+ const remaining=Math.max(0,target2113Count-imported2113Count);
  const batch=selected.slice(0,remaining);
- if(!batch.length){$("#2113-catalog-status").textContent=remaining?"حدد تطبيقاً واحداً على الأقل للسحب.":"اكتمل هدف استيراد 150 تطبيقاً.";return}
+ if(!batch.length){$("#2113-catalog-status").textContent=remaining?"حدد تطبيقاً واحداً على الأقل للسحب.":"اكتمل هدف استيراد "+target2113Count+" عنصراً.";return}
  const button=$("#bulk-import-2113");button.disabled=true;
  let ok=0,skipped=0,failed=0;const report=[];
  try{
@@ -273,9 +275,9 @@ $("#bulk-import-2113").addEventListener("click",async()=>{
    $("#2113-catalog-status").textContent="تم "+(i+1)+"/"+batch.length+" — نجح "+ok+"، موجود مسبقاً "+skipped+"، تعذّر "+failed;
   }
   imported2113Count+=ok;
-  $("#2113-catalog-status").textContent="انتهت الدفعة: نجح "+ok+"، موجود مسبقاً "+skipped+"، تعذّر "+failed+". الإجمالي المستورد "+imported2113Count+" من 150. "+report.join(" | ");
+  $("#2113-catalog-status").textContent="انتهت الدفعة: نجح "+ok+"، موجود مسبقاً "+skipped+"، تعذّر "+failed+". الإجمالي المستورد "+imported2113Count+" من "+target2113Count+". "+report.join(" | ");
   $("#app-filter").value="approved";await loadOverview();await loadApps();
-  if(imported2113Count>=150)button.disabled=true;
+  if(imported2113Count>=target2113Count)button.disabled=true;
  }finally{if(imported2113Count<150)button.disabled=false}
 });
 $("#owner-import-2113").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=$("#owner-import-2113-submit");const packageName=f.elements.package_name.value.trim();if(!packageName)return;b.disabled=true;msg("جارٍ سحب APK من 2113 والتحقق من SHA-256 ثم حفظه بالسحابة...");try{const d=await api("/api/owner/apps/import-2113",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({package_name:packageName})});msg(d.message||"تم الاستيراد.");f.reset();$("#app-filter").value="approved";await loadOverview();await loadApps()}catch(err){msg(err.message)}finally{b.disabled=false}});
