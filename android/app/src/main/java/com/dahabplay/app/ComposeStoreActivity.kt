@@ -99,24 +99,54 @@ class ComposeStoreActivity : ComponentActivity() {
     private val installDownloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
-            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-            val preferences = getSharedPreferences("dahab_native", MODE_PRIVATE)
-            val packageName = pendingInstallDownloads.remove(id)
-                ?: preferences.getString("pending_install_$id", null)
-                ?: return
-            preferences.edit().remove("pending_install_$id").apply()
-            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
-            lifecycleScope.launch {
-                val verifiedFile = withContext(Dispatchers.IO) {
-                    runCatching { copyAndVerifyDownloadedApk(manager, id, packageName) }.getOrNull()
+            handleCompletedInstallDownload(intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L))
+        }
+    }
+
+    private fun handleCompletedInstallDownload(id: Long) {
+        if (id < 0L) return
+        val preferences = getSharedPreferences("dahab_native", MODE_PRIVATE)
+        val packageName = pendingInstallDownloads.remove(id)
+            ?: preferences.getString("pending_install_$id", null)
+            ?: return
+        preferences.edit().remove("pending_install_$id").apply()
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
+        lifecycleScope.launch {
+            val verifiedFile = withContext(Dispatchers.IO) {
+                runCatching { copyAndVerifyDownloadedApk(manager, id, packageName) }.getOrNull()
+            }
+            // The verified copy is stored privately; remove the public DownloadManager entry either way.
+            runCatching { manager.remove(id) }
+            if (verifiedFile == null) {
+                android.widget.Toast.makeText(this@ComposeStoreActivity, "ملف التنزيل غير مكتمل أو لا يطابق التطبيق؛ أُوقف التثبيت.", android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            installVerifiedApk(verifiedFile)
+        }
+    }
+
+    private fun recoverCompletedInstallDownloads() {
+        val preferences = getSharedPreferences("dahab_native", MODE_PRIVATE)
+        val pendingIds = preferences.all.keys
+            .filter { it.startsWith("pending_install_") }
+            .mapNotNull { it.removePrefix("pending_install_").toLongOrNull() }
+        if (pendingIds.isEmpty()) return
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
+        lifecycleScope.launch(Dispatchers.IO) {
+            pendingIds.forEach { id ->
+                val status = runCatching {
+                    manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+                        if (!cursor.moveToFirst()) null
+                        else cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    }
+                }.getOrNull()
+                when (status) {
+                    DownloadManager.STATUS_SUCCESSFUL -> handleCompletedInstallDownload(id)
+                    DownloadManager.STATUS_FAILED -> {
+                        preferences.edit().remove("pending_install_$id").apply()
+                        runCatching { manager.remove(id) }
+                    }
                 }
-                // The verified copy is stored privately; remove the public DownloadManager entry either way.
-                runCatching { manager.remove(id) }
-                if (verifiedFile == null) {
-                    android.widget.Toast.makeText(this@ComposeStoreActivity, "ملف التنزيل غير مكتمل أو لا يطابق التطبيق؛ أُوقف التثبيت.", android.widget.Toast.LENGTH_LONG).show()
-                    return@launch
-                }
-                installVerifiedApk(verifiedFile)
             }
         }
     }
@@ -215,6 +245,7 @@ class ComposeStoreActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        recoverCompletedInstallDownloads()
         cloudRefreshVersion += 1
         lifecycleScope.launch { refreshCloudAppearance() }
         val pending = pendingInstallFile
