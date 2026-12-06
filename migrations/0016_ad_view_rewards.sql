@@ -1,4 +1,4 @@
--- Award two points once per active ad per user per UTC day after a verified minimum watch interval.
+-- Award two points once per active ad per user per UTC day after a 10-second server-timed interval.
 CREATE TABLE IF NOT EXISTS ad_view_sessions (
   id TEXT PRIMARY KEY,
   uid TEXT NOT NULL,
