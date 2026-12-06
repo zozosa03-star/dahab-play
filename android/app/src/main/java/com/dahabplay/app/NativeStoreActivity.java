@@ -112,6 +112,7 @@ public class NativeStoreActivity extends Activity {
         categoryBar.setPadding(12, 0, 12, 10);
         categoryScroll.addView(categoryBar);
         root.addView(categoryScroll, new LinearLayout.LayoutParams(-1, -2));
+        categoryScroll.setVisibility(View.GONE);
 
         ScrollView scroll = new ScrollView(this);
         content = new LinearLayout(this);
@@ -250,7 +251,7 @@ public class NativeStoreActivity extends Activity {
             if (!"home_banner".equals(placement) && !"text_ticker".equals(placement)) continue;
             String title = ad.optString("title", "").trim();
             String html = ad.optString("html_code", "");
-            Spanned formatted = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT);
+            Spanned formatted = Html.fromHtml(html);
             String message = formatted.toString().trim();
             if (title.isEmpty() && message.isEmpty()) continue;
 
