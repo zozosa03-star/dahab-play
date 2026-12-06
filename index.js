@@ -1910,7 +1910,12 @@ export default {
             env.DB.prepare("INSERT OR IGNORE INTO points_ledger (id,uid,delta,reason,reference_id) SELECT ?,uid,2,'ad_view_reward',id FROM ad_view_sessions WHERE id=? AND uid=? AND completed_at IS NOT NULL AND points_awarded=2").bind(crypto.randomUUID(),sessionId,user.uid)
           ]);
           const changed = Number(result?.[0]?.meta?.changes || 0);
-          if (!changed) return json({ error: "watch_time_incomplete", message: "لازم تكمل مشاهدة الإعلان لمدة 10 ثوانٍ قبل استلام النقاط." }, 425);
+          if (!changed) {
+            const completed = await env.DB.prepare("SELECT s.completed_at,p.delta FROM ad_view_sessions s LEFT JOIN points_ledger p ON p.reference_id=s.id AND p.reason='ad_view_reward' WHERE s.id=? AND s.uid=? LIMIT 1").bind(sessionId,user.uid).first();
+            if (!completed?.completed_at || Number(completed.delta || 0) !== 2) {
+              return json({ error: "watch_time_incomplete", message: "لازم تكمل مشاهدة الإعلان لمدة 10 ثوانٍ قبل استلام النقاط." }, 425);
+            }
+          }
         } else {
           await env.DB.prepare("INSERT OR IGNORE INTO points_ledger (id,uid,delta,reason,reference_id) SELECT ?,uid,2,'ad_view_reward',id FROM ad_view_sessions WHERE id=? AND uid=? AND completed_at IS NOT NULL AND points_awarded=2").bind(crypto.randomUUID(),sessionId,user.uid).run();
         }
