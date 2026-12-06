@@ -1362,16 +1362,22 @@ advertiseForm?.addEventListener("submit", async event => {
 });
 
 
-// Load the active owner-managed banner ad from the same cloud API used by the store.
-(function initCloudBannerAd(){
-  const root=document.querySelector("#main-ad-content");
-  if(!root)return;
+// Render owner-managed ads into their selected storefront placements.
+(function initCloudBannerAds(){
+  const slotMap={
+    home_banner:document.querySelector("#main-ad-content"),
+    text_ticker:document.querySelector('[data-ad-slot="text_ticker"]'),
+    image_slider:document.querySelector('[data-ad-slot="image_slider"]'),
+    video_slot:document.querySelector('[data-ad-slot="video_slot"]'),
+    gif_slot:document.querySelector('[data-ad-slot="gif_slot"]'),
+    bottom_banner:document.querySelector('[data-ad-slot="bottom_banner"]')
+  };
   const allowedTags=new Set(["DIV","SPAN","P","STRONG","SMALL","VIDEO","SOURCE","IMG","A","BR","H1","H2","H3","BUTTON","UL","OL","LI","STYLE"]);
   const safeCssProperties=new Set(["color","background","background-color","border","border-color","border-radius","padding","padding-top","padding-right","padding-bottom","padding-left","margin","margin-top","margin-bottom","width","max-width","min-width","height","max-height","min-height","display","flex","flex-direction","align-items","justify-content","gap","font-size","font-weight","text-align","text-decoration","line-height","object-fit","aspect-ratio","animation","animation-name","animation-duration","animation-delay","animation-iteration-count","animation-direction","animation-timing-function","transform","opacity","box-shadow","overflow","white-space","letter-spacing"]);
   function safeDeclarations(value){
     return String(value||"").split(";").map(part=>{const i=part.indexOf(":");if(i<1)return "";const prop=part.slice(0,i).trim().toLowerCase();const val=part.slice(i+1).trim();if(!safeCssProperties.has(prop)||!val||/url\s*\(|expression|javascript:|@import|behavior|binding/i.test(val)||/[{}<>]/.test(val))return "";return prop+":"+val;}).filter(Boolean).join(";");
   }
-  function safeStyleSheet(value){
+  function safeStyleSheet(value,root){
     let css=String(value||"");
     if(/url\s*\(|expression|javascript:|@import|behavior|binding/i.test(css))return "";
     const keyframes=[];
@@ -1385,7 +1391,7 @@ advertiseForm?.addEventListener("submit", async event => {
       const sel=selector.trim();
       if(!/^(?:\.[\w-]+|(?:div|span|p|img|video|a|strong|small|button|li))(?:\s*(?:>|\s)\s*(?:\.[\w-]+|(?:div|span|p|img|video|a|strong|small|button|li)))*(?::hover|:active)?$/i.test(sel))return all;
       const clean=safeDeclarations(declarations);
-      if(clean)rules.push("#main-ad-content "+sel+"{"+clean+"}");
+      if(clean)rules.push("#"+root.id+" "+sel+"{"+clean+"}");
       return all;
     });
     return keyframes.concat(rules).join("\n");
@@ -1396,156 +1402,46 @@ advertiseForm?.addEventListener("submit", async event => {
   function cleanNode(node){
     if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent||"");
     if(node.nodeType!==Node.ELEMENT_NODE||!allowedTags.has(node.tagName))return document.createDocumentFragment();
-    if(node.tagName==="STYLE"){const safe=safeStyleSheet(node.textContent||"");if(!safe)return document.createDocumentFragment();const style=document.createElement("style");style.textContent=safe;return style;}
+    if(node.tagName==="STYLE")return document.createDocumentFragment();
     const el=document.createElement(node.tagName.toLowerCase());
     const inlineStyle=safeDeclarations(node.getAttribute("style")||"");if(inlineStyle)el.setAttribute("style",inlineStyle);
     const classes=(node.getAttribute("class")||"").split(/\s+/).filter(name=>/^[\w-]{1,60}$/.test(name)).join(" ");if(classes)el.className=classes;
-    if(node.tagName==="VIDEO"){
-      el.controls=true;el.autoplay=true;el.muted=true;el.loop=true;el.playsInline=true;el.preload="metadata";el.setAttribute("aria-label","إعلان فيديو");el.className="cloud-ad-video";
-    }
-    if(node.tagName==="IMG"){
-      const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();
-      el.src=src;el.alt=(node.getAttribute("alt")||"إعلان").slice(0,120);el.loading="eager";
-    }
-    if(node.tagName==="SOURCE"){
-      const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();
-      el.src=src;const type=node.getAttribute("type")||"";if(/^video\/(mp4|webm|ogg)$/i.test(type))el.type=type;
-    }
-    if(node.tagName==="A"){
-      const href=safeUrl(node.getAttribute("href")||"");if(!href)return document.createDocumentFragment();
-      el.href=href;el.target="_self";el.rel="noopener noreferrer sponsored";
-    }
+    if(node.tagName==="VIDEO"){el.controls=true;el.autoplay=true;el.muted=true;el.loop=true;el.playsInline=true;el.preload="metadata";el.setAttribute("aria-label","إعلان فيديو");el.className="cloud-ad-video";}
+    if(node.tagName==="IMG"){const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();el.src=src;el.alt=(node.getAttribute("alt")||"إعلان").slice(0,120);el.loading="eager";}
+    if(node.tagName==="SOURCE"){const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();el.src=src;const type=node.getAttribute("type")||"";if(/^video\/(mp4|webm|ogg)$/i.test(type))el.type=type;}
+    if(node.tagName==="A"){const href=safeUrl(node.getAttribute("href")||"");if(!href)return document.createDocumentFragment();el.href=href;el.target="_self";el.rel="noopener noreferrer sponsored";}
     for(const child of node.childNodes)el.append(cleanNode(child));
     return el;
+  }
+  function renderAd(root,ad){
+    const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
+    const fragment=document.createDocumentFragment();
+    for(const styleNode of parsed.querySelectorAll("style")){
+      const safe=safeStyleSheet(styleNode.textContent||"",root);
+      if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
+    }
+    for(const child of parsed.body.childNodes)fragment.append(cleanNode(child));
+    if(!fragment.childNodes.length)return;
+    root.replaceChildren(fragment);root.hidden=false;
+    root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
+    root.querySelectorAll("video").forEach(video=>{
+      const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
+      const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
+      video.play().catch(()=>{});
+    });
   }
   async function load(){
     try{
       const response=await fetch("/api/ads",{credentials:"same-origin",headers:{accept:"application/json"}});
       if(!response.ok)return;
-      const data=await response.json();const ad=Array.isArray(data.ads)?data.ads[0]:null;
-      if(!ad||typeof ad.html_code!=="string"||!ad.html_code.trim())return;
-      const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
-      const fragment=document.createDocumentFragment();
-      // HTML parsers may move <style> blocks into <head>; collect them explicitly
-      // so safe, scoped animations are retained with the banner content.
-      for(const styleNode of parsed.querySelectorAll("style")){
-        const safe=safeStyleSheet(styleNode.textContent||"");
-        if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
+      const data=await response.json();
+      for(const ad of Array.isArray(data.ads)?data.ads:[]){
+        const root=slotMap[ad.placement||"home_banner"];
+        if(!root||typeof ad.html_code!=="string"||!ad.html_code.trim()||root.dataset.adLoaded==="1")continue;
+        renderAd(root,ad);root.dataset.adLoaded="1";
       }
-      for(const child of parsed.body.childNodes){
-        if(child.nodeType===Node.ELEMENT_NODE&&child.tagName==="STYLE")continue;
-        fragment.append(cleanNode(child));
-      }
-      if(!fragment.childNodes.length)return;
-      root.replaceChildren(fragment);root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
-      root.querySelectorAll("video").forEach(video=>{
-        const wrap=document.createElement("div");wrap.className="ad-video-wrap";video.parentNode.insertBefore(wrap,video);wrap.append(video);
-        const sound=document.createElement("button");sound.type="button";sound.className="ad-sound-toggle";sound.textContent="تشغيل الصوت";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"تشغيل الصوت":"كتم الصوت";if(!video.muted)video.play().catch(()=>{});});wrap.append(sound);
-        video.play().catch(()=>{});
-      });
-    }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
+    }catch{/* Reserved placements remain hidden if the ad service is unavailable. */}
   }
   load();
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
-})();
-
-
-// Tap the banner video to open a fullscreen player; the tap is the user gesture
-// that allows audio playback. Closing returns to the normal muted banner.
-(function initAdFullscreenPlayer(){
-  const root=document.querySelector("#main-ad-content");
-  if(!root)return;
-  let overlay=null,player=null;
-  function close(){
-    if(player){player.pause();player.removeAttribute("src");player.querySelectorAll("source").forEach(source=>source.remove());player.load();player=null;}
-    if(overlay){overlay.remove();overlay=null;}
-  }
-  root.addEventListener("click",event=>{
-    const source=event.target.closest("video");
-    if(!source||event.target.closest(".ad-sound-toggle"))return;
-    event.preventDefault();
-    close();
-    overlay=document.createElement("div");overlay.className="ad-fullscreen";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","مشاهدة الإعلان");
-    player=source.cloneNode(true);player.controls=true;player.autoplay=true;player.muted=false;player.playsInline=true;player.style.width="100%";player.style.height="100%";
-    const closeButton=document.createElement("button");closeButton.type="button";closeButton.className="ad-fullscreen-close";closeButton.textContent="×";closeButton.setAttribute("aria-label","إغلاق الإعلان");closeButton.addEventListener("click",close);
-    overlay.addEventListener("click",event=>{if(event.target===overlay)close();});
-    overlay.append(player,closeButton);document.body.append(overlay);
-    player.play().catch(()=>{player.muted=true;player.play().catch(()=>{});});
-    closeButton.focus();
-  });
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&overlay)close();});
-})();
-
-
-/* Accessible accordion navigation for real settings sections */
-document.querySelector("#settings-panel")?.addEventListener("click", event => {
-  const toggle = event.target.closest("[data-settings-section]");
-  if (!toggle) return;
-  const target = document.getElementById(toggle.getAttribute("aria-controls"));
-  if (!target) return;
-  const willOpen = target.hidden;
-  document.querySelectorAll("#settings-panel [data-settings-section]").forEach(button => {
-    const body = document.getElementById(button.getAttribute("aria-controls"));
-    const open = button === toggle && willOpen;
-    if (body) body.hidden = !open;
-    button.setAttribute("aria-expanded", String(open));
-    const icon = button.querySelector(".settings-section-icon");
-    if (icon) icon.textContent = open ? "－" : "＋";
-  });
-});
-
-
-/* Installable standalone app support (PWA) and native Android app awareness. */
-let dahabInstallPrompt = null;
-const installButtons = [document.querySelector("#install-app"), document.querySelector("#settings-install-app")].filter(Boolean);
-const installStatus = document.querySelector("#settings-install-status");
-const isNativeDahabApp = typeof window.DahabNative?.schedulePrayerAlarms === "function";
-if (isNativeDahabApp || window.matchMedia?.("(display-mode: standalone)")?.matches) {
-  installButtons.forEach(button => { button.hidden = true; });
-}
-window.addEventListener("beforeinstallprompt", event => {
-  event.preventDefault();
-  dahabInstallPrompt = event;
-  installButtons.forEach(button => { button.hidden = false; button.disabled = false; });
-});
-window.addEventListener("appinstalled", () => {
-  dahabInstallPrompt = null;
-  installButtons.forEach(button => { button.textContent = "تم تثبيت دهب بلاي"; button.disabled = true; });
-  if (installStatus) installStatus.textContent = "تم تثبيت دهب بلاي كتطبيق مستقل. افتحه من أيقونته على الهاتف.";
-});
-async function installDahabApp() {
-  if (isNativeDahabApp) {
-    if (installStatus) installStatus.textContent = "أنت تستخدم نسخة دهب بلاي كتطبيق أندرويد مستقل.";
-    return;
-  }
-  if (!dahabInstallPrompt) {
-    if (installStatus) installStatus.textContent = "إذا لم يظهر طلب التثبيت، افتح قائمة المتصفح واختر «إضافة إلى الشاشة الرئيسية».";
-    return;
-  }
-  dahabInstallPrompt.prompt();
-  const choice = await dahabInstallPrompt.userChoice;
-  if (installStatus) installStatus.textContent = choice?.outcome === "accepted"
-    ? "تم قبول تثبيت دهب بلاي. ستظهر أيقونته على الشاشة."
-    : "تم إلغاء التثبيت. يمكنك المحاولة لاحقاً.";
-  dahabInstallPrompt = null;
-}
-installButtons.forEach(button => button.addEventListener("click", installDahabApp));
-if ("serviceWorker" in navigator && location.protocol === "https:") {
-  navigator.serviceWorker.register("/service-worker.js").catch(() => {});
-}
-
-
-/* Show the store's welcome announcement once per browser session. */
-(function initWelcomeAnnouncement(){
-  const dialog=document.getElementById("welcome-announcement");
-  const close=document.getElementById("welcome-announcement-close");
-  if(!dialog||!close)return;
-  const key="dahab-play-welcome-announcement-v2";
-  let alreadyShown=false;
-  try{alreadyShown=localStorage.getItem(key)==="shown";}catch{}
-  if(alreadyShown)return;
-  const show=()=>{if(typeof dialog.showModal==="function"&&!dialog.open){dialog.showModal();try{localStorage.setItem(key,"shown");}catch{}}};
-  close.addEventListener("click",()=>dialog.close());
-  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",show,{once:true});else show();
 })();
