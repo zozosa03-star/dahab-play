@@ -1406,10 +1406,10 @@ export default {
       let form; try { form=await request.formData(); } catch { return json({error:"invalid_form"},400); }
       const advertiser=cleanText(form.get("advertiser"),100), contact=cleanText(form.get("contact"),160);
       const title=cleanText(form.get("title"),100), description=cleanText(form.get("description"),700);
-      const targetUrl=cleanText(form.get("target_url"),500), adType=cleanText(form.get("ad_type"),24);
+      const targetUrl=cleanText(form.get("target_url"),500), adType=cleanText(form.get("ad_type"),24), placement=cleanText(form.get("placement"),32);
       const htmlCode=typeof form.get("html_code")==="string"?form.get("html_code").trim():"";
       const file=form.get("creative"), hasFile=file instanceof File && file.size>0;
-      if(advertiser.length<2||contact.length<4||title.length<3||description.length<10||!["image","video","banner_file","banner_code"].includes(adType))
+      if(advertiser.length<2||contact.length<4||title.length<3||description.length<10||!["image","video","banner_file","banner_code"].includes(adType)||!["home_banner","text_ticker","image_slider","video_slot","gif_slot","bottom_banner"].includes(placement))
         return json({error:"invalid_fields",message:"عبّي بيانات المعلن واختر نوع الإعلان بشكل صحيح."},400);
       if(targetUrl){try{if(new URL(targetUrl).protocol!=="https:")throw new Error("bad");}catch{return json({error:"invalid_url",message:"رابط الإعلان لازم يبدأ بـ https://."},400);}}
       if(adType==="banner_code"){
@@ -1440,8 +1440,8 @@ export default {
           fileType=file.type;fileSize=file.size;
           await storage.put(fileKey,bytes,{httpMetadata:{contentType:fileType},customMetadata:{inquiryId:id}});
         }
-        await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status,ad_type,file_key,file_name,file_type,file_size,html_code) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?,?)")
-          .bind(id,advertiser,contact,title,description,targetUrl||null,adType,fileKey,fileName,fileType,fileSize,adType==="banner_code"?htmlCode:null).run();
+        await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status,ad_type,placement,file_key,file_name,file_type,file_size,html_code) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?,?,?)")
+          .bind(id,advertiser,contact,title,description,targetUrl||null,adType,placement,fileKey,fileName,fileType,fileSize,adType==="banner_code"?htmlCode:null).run();
         return json({ok:true,id,message:"وصل طلبك مع المادة الإعلانية، وسيبقى قيد المراجعة قبل أي نشر أو دفع."},201);
       }catch{if(fileKey){try{await getAppFiles(env)?.delete(fileKey)}catch{}}return json({error:"save_failed",message:"تعذر حفظ الطلب أو رفع الملف. جرّب لاحقاً."},500);}
     }
@@ -1943,7 +1943,7 @@ export default {
         const status=cleanText(url.searchParams.get("status"),24)||"pending";
         if(!["pending","approved","rejected"].includes(status))return json({error:"invalid_status"},400);
         try{await ensureAdInquiryColumns(env);
-          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
+          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,placement,file_name,file_type,file_size,html_code,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
           return json({inquiries:results||[]});
         }catch{return json({error:"database_error",message:"تعذر تحميل طلبات الإعلانات."},500);}
       }
