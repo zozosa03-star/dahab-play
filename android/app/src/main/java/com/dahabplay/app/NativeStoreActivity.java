@@ -19,6 +19,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -36,7 +39,7 @@ import java.util.concurrent.Executors;
 public class NativeStoreActivity extends Activity {
     private static final String BASE = "https://dahab-play.zozosa03.workers.dev";
     private final ExecutorService io = Executors.newFixedThreadPool(3);
-    private LinearLayout root, content, nav, categoryBar;
+    private LinearLayout root, content, nav, categoryBar, bottomAdSlot;
     private HorizontalScrollView categoryScroll;
     private EditText search;
     private String current = "home";
@@ -120,6 +123,12 @@ public class NativeStoreActivity extends Activity {
         content.setPadding(16, 4, 16, 18);
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        bottomAdSlot = new LinearLayout(this);
+        bottomAdSlot.setOrientation(LinearLayout.VERTICAL);
+        bottomAdSlot.setPadding(8, 4, 8, 4);
+        bottomAdSlot.setVisibility(View.GONE);
+        root.addView(bottomAdSlot, new LinearLayout.LayoutParams(-1, -2));
 
         nav = new LinearLayout(this);
         nav.setPadding(6, 8, 6, 8);
@@ -236,40 +245,91 @@ public class NativeStoreActivity extends Activity {
                 }
                 JSONArray result = new JSONObject(body.toString()).optJSONArray("ads");
                 ads = result == null ? new JSONArray() : result;
-                runOnUiThread(() -> { if ("home".equals(current) && !detailsOpen) renderCatalog(); });
+                runOnUiThread(() -> {
+                    renderBottomBanner();
+                    if ("home".equals(current) && !detailsOpen) renderCatalog();
+                });
             } catch (Exception ignored) {
                 // Promotions are optional; catalog browsing must remain available.
             } finally { if (c != null) c.disconnect(); }
         });
     }
 
-    private void renderHomePromotions() {
+    private JSONObject findAd(String placement) {
         for (int i = 0; i < ads.length(); i++) {
             JSONObject ad = ads.optJSONObject(i);
-            if (ad == null) continue;
-            String placement = ad.optString("placement", "");
-            if (!"home_banner".equals(placement) && !"text_ticker".equals(placement)) continue;
-            String title = ad.optString("title", "").trim();
-            String html = ad.optString("html_code", "");
-            Spanned formatted = Html.fromHtml(html);
-            String message = formatted.toString().trim();
-            if (title.isEmpty() && message.isEmpty()) continue;
-
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(16, 13, 16, 13);
-            card.setBackground(shape(0xff292319, 17));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-            params.setMargins(0, 8, 0, 8);
-            content.addView(card, params);
-            card.addView(label("✦ " + (title.isEmpty() ? "إعلان دهب بلاي" : title), 15, gold, true));
-            if (!message.isEmpty()) {
-                TextView body = label(message, 13, 0xfff0e8d7, false);
-                body.setMaxLines(3);
-                body.setPadding(0, 6, 0, 0);
-                card.addView(body);
-            }
+            if (ad != null && placement.equals(ad.optString("placement", ""))) return ad;
         }
+        return null;
+    }
+
+    private String adHtml(JSONObject ad) {
+        if (ad == null) return "";
+        String html = ad.optString("html_code", "").trim();
+        if (html.isEmpty()) return "";
+        return "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>" +
+            "<style>html,body{margin:0;padding:0;background:transparent;color:#f8f5ed;font-family:Arial,sans-serif;overflow:hidden}" +
+            "img,video,iframe{max-width:100%;height:auto}*{box-sizing:border-box}</style></head><body>" +
+            html + "</body></html>";
+    }
+
+    private WebView createAdView(JSONObject ad, int height) {
+        WebView view = new WebView(this);
+        view.setBackgroundColor(Color.TRANSPARENT);
+        WebSettings settings = view.getSettings();
+        settings.setJavaScriptEnabled(false);
+        settings.setDomStorageEnabled(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        view.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView webView, String url) {
+                return true;
+            }
+        });
+        view.setLayoutParams(new LinearLayout.LayoutParams(-1, height));
+        view.loadDataWithBaseURL(BASE, adHtml(ad), "text/html", "UTF-8", null);
+        return view;
+    }
+
+    private void addAdCard(String placement, String fallbackTitle, int height) {
+        JSONObject ad = findAd(placement);
+        String html = adHtml(ad);
+        if (html.isEmpty()) return;
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(8, 8, 8, 8);
+        card.setBackground(shape(0xff292319, 17));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, 7, 0, 7);
+        content.addView(card, params);
+        String title = ad.optString("title", fallbackTitle).trim();
+        if (!title.isEmpty()) card.addView(label("✦ " + title, 14, gold, true));
+        card.addView(createAdView(ad, height));
+    }
+
+    private void renderHomePromotions() {
+        addAdCard("text_ticker", "إعلانات دهب بلاي", 64);
+        addAdCard("home_banner", "العروض", 116);
+        addAdCard("image_slider", "صور مختارة", 170);
+        addAdCard("video_slot", "فيديو", 190);
+        addAdCard("gif_slot", "رسوم متحركة", 150);
+    }
+
+    private void renderBottomBanner() {
+        if (bottomAdSlot == null) return;
+        bottomAdSlot.removeAllViews();
+        JSONObject ad = findAd("bottom_banner");
+        if (ad == null || adHtml(ad).isEmpty()) {
+            bottomAdSlot.setVisibility(View.GONE);
+            return;
+        }
+        bottomAdSlot.setVisibility(View.VISIBLE);
+        String title = ad.optString("title", "").trim();
+        if (!title.isEmpty()) bottomAdSlot.addView(label(title, 12, gold, true));
+        bottomAdSlot.addView(createAdView(ad, 72));
     }
 
     private boolean isGameCategory(String value) {
@@ -286,9 +346,18 @@ public class NativeStoreActivity extends Activity {
 
     private void renderCatalog() {
         content.removeAllViews();
-        if ("home".equals(current)) renderHomePromotions();
         String heading = "home".equals(current) ? "مختارات دهب بلاي" : ("games".equals(current) ? "الألعاب" : ("books".equals(current) ? "الكتب" : "التطبيقات"));
         content.addView(label(heading, 22, gold, true));
+        if ("home".equals(current)) {
+            renderHomePromotions();
+            boolean hasPromotions = false;
+            for (String slot : new String[]{"text_ticker","home_banner","image_slider","video_slot","gif_slot"}) {
+                JSONObject ad = findAd(slot);
+                if (ad != null && !adHtml(ad).isEmpty()) { hasPromotions = true; break; }
+            }
+            if (!hasPromotions) content.addView(label("العروض والمحتوى المختار سيظهران هنا عند نشرهما من لوحة المالك.", 14, 0xffbdbdbd, false));
+            return;
+        }
         TextView sub = label("محتوى المتجر المتصل مباشرةً بكتالوج دهب بلاي", 12, 0xffbdbdbd, false);
         content.addView(sub);
         int shown = 0;
@@ -301,7 +370,6 @@ public class NativeStoreActivity extends Activity {
             if ("games".equals(current) && !game) continue;
             if ("books".equals(current) && !book) continue;
             if ("apps".equals(current) && (game || book)) continue;
-            if ("home".equals(current) && shown >= 12) break;
             addAppCard(app);
             shown++;
         }
