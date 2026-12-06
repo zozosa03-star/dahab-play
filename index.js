@@ -2382,11 +2382,25 @@ export default {
             env.DB.prepare("DELETE FROM app_updates WHERE app_id=?").bind(appId),
             env.DB.prepare("DELETE FROM apps WHERE id=?").bind(appId)
           ]);
-          if (app.object_key && storage?.delete) {
-            try { await storage.delete(app.object_key); }
-            catch (error) { console.error("Deleted app storage cleanup failed:", String(error?.message || error).slice(0,160)); }
+          let storageCleanupPending = false;
+          if (app.object_key) {
+            if (!storage?.delete) {
+              storageCleanupPending = true;
+            } else {
+              try { await storage.delete(app.object_key); }
+              catch (error) {
+                storageCleanupPending = true;
+                console.error("Deleted app storage cleanup failed:", String(error?.message || error).slice(0,160));
+              }
+            }
           }
-          return json({ ok: true, message: "تم حذف التطبيق من المتجر." });
+          return json({
+            ok: true,
+            storage_cleanup_pending: storageCleanupPending,
+            message: storageCleanupPending
+              ? "تم حذف التطبيق من المتجر، لكن تعذّر تأكيد حذف ملفه من التخزين السحابي."
+              : "تم حذف التطبيق من المتجر."
+          });
         } catch (error) {
           console.error("Owner app deletion failed:", String(error?.message || error).slice(0,200));
           return json({ error: "app_delete_failed", message: "تعذر حذف التطبيق. لم يتم تأكيد نجاح العملية." }, 500);
