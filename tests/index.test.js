@@ -1276,6 +1276,9 @@ test("owner can delete a published app and its cloud APK", async () => {
     APP_FILES: { delete: async key => { deletedObject = key; } }
   });
   assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.ok, true);
+  assert.equal(result.storage_cleanup_pending, false);
   assert.deepEqual(statements.map(item => item.sql.match(/DELETE FROM ([a-z_]+)/)?.[1]), [
     "reward_redemptions", "reward_offers", "app_point_claims",
     "app_point_rewards", "app_reviews", "user_library", "app_updates", "apps"
