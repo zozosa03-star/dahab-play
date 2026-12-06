@@ -1807,3 +1807,18 @@ test("web storefront loads the same complete 150-app and 100-game official catal
   assert.match(appJs, /official-app-catalog\.json/);
   assert.match(appJs, /const builtInCatalog = \[\.\.\.officialCompanyApps/);
 });
+
+
+test("storefront exposes a complete Arabic FAQ page from navigation and footer", async () => {
+  const [indexHtml, faqHtml] = await Promise.all([
+    readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/faq.html", import.meta.url), "utf8")
+  ]);
+  assert.match(indexHtml, /href="\/faq\.html">الأسئلة الشائعة/);
+  assert.match(faqHtml, /<html lang="ar" dir="rtl">/);
+  assert.match(faqHtml, /كيف أفعّل تنبيهات الصلاة والأذان/);
+  assert.match(faqHtml, /كيف أرفع تطبيقي كمطوّر/);
+  assert.match(faqHtml, /href="\/terms\.html"/);
+  assert.match(faqHtml, /href="\/privacy\.html"/);
+  assert.match(faqHtml, /href="\/permissions\.html"/);
+});
