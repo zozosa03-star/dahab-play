@@ -1861,6 +1861,8 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       copy.textContent = copyText.slice(0, 2000);
       card.append(copy);
     }
+    const wrapper = document.createElement("div");
+    wrapper.className = "live-ad-reward-wrap";
     const target = safeAdUrl(ad.target_url);
     if (target) {
       const link = document.createElement("a");
@@ -1869,9 +1871,57 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       link.rel = "noopener noreferrer sponsored";
       link.setAttribute("aria-label", "فتح " + title.textContent);
       link.append(card);
-      return link;
+      wrapper.append(link);
+    } else {
+      wrapper.append(card);
     }
-    return card;
+
+    if (ad.id && /^[0-9a-f-]{36}$/i.test(ad.id)) {
+      const reward = document.createElement("button");
+      reward.type = "button";
+      reward.className = "live-ad-reward-button";
+      reward.textContent = "شاهد الإعلان 10 ثوانٍ واكسب نقطتين";
+      const status = document.createElement("small");
+      status.className = "live-ad-reward-status";
+      status.setAttribute("aria-live", "polite");
+      reward.addEventListener("click", async () => {
+        if (reward.disabled) return;
+        reward.disabled = true;
+        status.textContent = "جارٍ بدء احتساب المشاهدة…";
+        try {
+          const startedResponse = await fetch("/api/ads/reward/start", {
+            method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" },
+            body: JSON.stringify({ ad_id: ad.id })
+          });
+          const started = await startedResponse.json();
+          if (!startedResponse.ok) throw new Error(started.message || (startedResponse.status === 401 ? "سجّل الدخول أولاً لتجميع النقاط." : "تعذر بدء المشاهدة."));
+          if (started.already_rewarded) {
+            reward.textContent = "حصلت على نقاط هذا الإعلان اليوم";
+            status.textContent = started.message || "";
+            return;
+          }
+          let remaining = 10;
+          while (remaining > 0) {
+            await new Promise(resolve => window.setTimeout(resolve, 1000));
+            if (!document.hidden) remaining--;
+            status.textContent = "باقي " + remaining + " ثوانٍ لإكمال المشاهدة";
+          }
+          const completedResponse = await fetch("/api/ads/reward/complete", {
+            method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" },
+            body: JSON.stringify({ session_id: started.session_id })
+          });
+          const completed = await completedResponse.json();
+          if (!completedResponse.ok) throw new Error(completed.message || "تعذر تسجيل النقاط.");
+          reward.textContent = "تم كسب نقطتين ✓";
+          status.textContent = "رصيدك الحالي: " + completed.balance + " نقطة";
+        } catch (error) {
+          status.textContent = error?.message || "تعذر احتساب المشاهدة.";
+          reward.disabled = false;
+        }
+      });
+      wrapper.append(reward, status);
+    }
+    return wrapper;
   }
   function renderRotating(host, ads, className, intervalMs = 5000) {
     if (!host || !ads.length) return;
