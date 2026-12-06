@@ -2016,6 +2016,7 @@ test("home banner does not replace an ad while its reward timer is running", asy
   const banner = app.slice(app.indexOf("function initCloudBannerAd"), app.indexOf("// Tap the banner video"));
   assert.match(banner, /let rewardInProgress=false/);
   assert.match(banner, /async function load\(\)\s*\{\s*if\(rewardInProgress\)return/);
+  assert.match(banner, /await response\.json\(\);if\(rewardInProgress\)return/);
   assert.match(banner, /if \(reward\.disabled \|\| rewardInProgress\) return/);
   assert.match(banner, /finally \{\s*rewardInProgress = false/);
   assert.match(banner, /if\(document\.hidden\|\|rewardInProgress\)return/);
