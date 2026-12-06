@@ -149,6 +149,33 @@ test("owner can list apps awaiting review", async () => {
   assert.equal(body.apps[0].status, "pending_review");
 });
 
+test("owner can set an independent reward amount for an app or game", async () => {
+  const calls = [];
+  const DB = {
+    prepare(sql) {
+      if (sql.startsWith("PRAGMA table_info(apps)")) {
+        return { all: async () => ({ results: ["source_url","source_kind","license","icon_checked_at","points_reward"].map(name => ({ name })) }) };
+      }
+      if (sql.startsWith("CREATE INDEX")) return { run: async () => ({ success: true }) };
+      return { bind(...values) {
+        return { run: async () => { calls.push({ sql, values }); return { meta: { changes: 1 }, success: true }; } };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/apps/11111111-1111-4111-8111-111111111111/points", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ points: 7 })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  assert.equal(response.status, 200);
+  assert.ok(calls.some(call => call.sql.includes("UPDATE apps SET points_reward=?") && call.values[0] === 7));
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO audit_log")));
+});
+
 test("owner approval checks Tigris object and records the decision", async () => {
   const statements = [];
   const DB = {
