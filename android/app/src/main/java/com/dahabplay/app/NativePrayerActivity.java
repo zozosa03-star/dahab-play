@@ -272,13 +272,15 @@ public class NativePrayerActivity extends Activity {
     }
 
     private void previewAdhan() {
+        String selected = getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE)
+            .getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID);
+        Intent play = new Intent(this, AdhanPlaybackService.class);
+        play.putExtra("sound_id", selected);
         try {
-            Intent listen = new Intent(Intent.ACTION_VIEW,
-                Uri.parse("https://audio.islamweb.net/audio/info/206930"));
-            startActivity(listen);
-            audioStatus.setText("فتحنا صفحة تسجيل الشيخ مشاري على إسلام ويب. التشغيل داخل التطبيق وإضافته للأذان ينتظران التحقق من حقوق الاستخدام والرابط الصوتي المباشر.");
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(play); else startService(play);
+            audioStatus.setText("جارٍ تشغيل أذان الشيخ مشاري من AlAdhan عبر الإنترنت.");
         } catch (Exception e) {
-            audioStatus.setText("تعذر فتح مصدر تسجيل الشيخ مشاري.");
+            audioStatus.setText("تعذر تشغيل معاينة الأذان. تحقق من اتصال الإنترنت.");
         }
     }
 
