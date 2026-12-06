@@ -1734,3 +1734,23 @@ test("F-Droid search is served through a validated same-origin catalog proxy", a
   assert.match(appSource, /fetch\("\/api\/fdroid\/search\?q="/);
   assert.match(appSource, /Array\.isArray\(fdroidData\.apps\)/);
 });
+
+
+test("Google Play catalog cards resolve original store icons through a package-validated proxy", async () => {
+  const [worker, app] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8")
+  ]);
+  const start = app.indexOf("const officialCompanyApps = [");
+  const end = app.indexOf("\n];", start);
+  assert.ok(start >= 0 && end > start);
+  const catalog = app.slice(start, end);
+  const iconRoutes = catalog.match(/icon_url:"\\/api\\/playstore\\/icon\\?id=[A-Za-z0-9._]+"/g) || [];
+  assert.ok(iconRoutes.length >= 190, "Google Play entries should use original store icon URLs");
+  assert.match(app, /\\/api\\/playstore\\/icon\\?id=\[A-Za-z0-9._\]\+/);
+  assert.match(worker, /url\\.pathname === "\\/api\\/playstore\\/icon"/);
+  assert.match(worker, /play\\.google\\.com\\/store\\/apps\\/details\\?id=/);
+  assert.match(worker, /property=\[\\"'\]og:image/);
+  assert.match(worker, /imageUrl\\.hostname !== "play-lh\\.googleusercontent\\.com"/);
+  assert.match(worker, /cacheTtl: 21600/);
+});
