@@ -889,6 +889,7 @@ async function downloadApprovedApp(appId, request, env) {
   if (!env.DB || !storage?.get) return json({ error: "storage_unavailable" }, 503);
   let app;
   try {
+    await ensureAppSourceColumns(env);
     app = await env.DB.prepare(
       "SELECT id,name,object_key,COALESCE(points_reward,2) AS points_reward FROM apps WHERE id=? AND status='approved' LIMIT 1"
     ).bind(appId).first();
@@ -1774,6 +1775,7 @@ export default {
         const status = cleanText(url.searchParams.get("status"), 24) || "pending_review";
         if (!["all", "pending_review", "approved", "rejected", "suspended"].includes(status)) return json({ error: "invalid_status" }, 400);
         try {
+          await ensureAppSourceColumns(env);
           const { results } = await env.DB.prepare("SELECT id,name,description,category,version,package_name,developer_uid,status,created_at,downloads,COALESCE(points_reward,2) AS points_reward FROM apps WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 200").bind(status, status).all();
           return json({ apps: results || [] });
         } catch { return json({ error: "database_error" }, 500); }
@@ -1786,6 +1788,7 @@ export default {
         const points = Number(body?.points);
         if (!Number.isSafeInteger(points) || points < 0 || points > 100000) return json({ error: "invalid_points", message: "حدد نقاطاً صحيحة بين 0 و100000." }, 400);
         try {
+          await ensureAppSourceColumns(env);
           const result = await env.DB.prepare("UPDATE apps SET points_reward=? WHERE id=?").bind(points, appPointsMatch[1]).run();
           if (!Number(result.meta?.changes || 0)) return json({ error: "app_not_found" }, 404);
           await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, "owner_app_points_updated", "app", appPointsMatch[1], JSON.stringify({ points })).run();
