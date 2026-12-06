@@ -100,12 +100,18 @@ class ComposeStoreActivity : ComponentActivity() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-            val packageName = pendingInstallDownloads.remove(id) ?: return
+            val preferences = getSharedPreferences("dahab_native", MODE_PRIVATE)
+            val packageName = pendingInstallDownloads.remove(id)
+                ?: preferences.getString("pending_install_$id", null)
+                ?: return
+            preferences.edit().remove("pending_install_$id").apply()
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
             lifecycleScope.launch {
                 val verifiedFile = withContext(Dispatchers.IO) {
                     runCatching { copyAndVerifyDownloadedApk(manager, id, packageName) }.getOrNull()
                 }
+                // The verified copy is stored privately; remove the public DownloadManager entry either way.
+                runCatching { manager.remove(id) }
                 if (verifiedFile == null) {
                     android.widget.Toast.makeText(this@ComposeStoreActivity, "ملف التنزيل غير مكتمل أو لا يطابق التطبيق؛ أُوقف التثبيت.", android.widget.Toast.LENGTH_LONG).show()
                     return@launch
@@ -1082,6 +1088,9 @@ class ComposeStoreActivity : ComponentActivity() {
             if (sessionCookie.isNotBlank()) request.addRequestHeader("Cookie", sessionCookie)
             val downloadId = manager.enqueue(request)
             pendingInstallDownloads[downloadId] = packageName
+            getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
+                .putString("pending_install_$downloadId", packageName)
+                .apply()
             notify("بدأ تنزيل التطبيق. تابع التقدم من إشعارات الجهاز؛ سيُفحص الملف قبل فتح مثبت أندرويد.")
         } catch (_: Exception) {
             notify("تعذر بدء التنزيل. تحقق من اتصال الإنترنت وحاول مجدداً.")
