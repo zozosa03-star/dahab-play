@@ -1960,3 +1960,23 @@ test("Compose settings open the native prayer and adhan controls", async () => {
   assert.match(source, /onOpenPrayer: \(\) -> Unit/);
   assert.match(source, /OutlinedButton\(onClick = onOpenPrayer[\s\S]{0,180}مواقيت الصلاة والأذان والتنبيهات/);
 });
+
+test("ad view rewards require a server-timed ten-second session and foreground-only Android countdown", async () => {
+  const [worker, migration, android, web] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/0016_ad_view_rewards.sql", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8")
+  ]);
+  assert.match(worker, /url\.pathname === "\/api\/ads\/reward\/start"/);
+  assert.match(worker, /url\.pathname === "\/api\/ads\/reward\/complete"/);
+  assert.match(worker, /datetime\(started_at\)<=datetime\('now','-10 seconds'\)/);
+  assert.match(worker, /INSERT OR IGNORE INTO points_ledger[\s\S]*?'ad_view_reward'/);
+  assert.match(migration, /UNIQUE\(uid, ad_id, view_day\)/);
+  assert.match(migration, /points_awarded INTEGER NOT NULL DEFAULT 0 CHECK\(points_awarded IN \(0,2\)\)/);
+  assert.match(migration, /idx_points_ledger_ad_view_reference/);
+  assert.match(android, /Lifecycle\.Event\.ON_STOP/);
+  assert.match(android, /SystemClock\.elapsedRealtime\(\)/);
+  assert.match(android, /if \(isAppForeground\) \{[\s\S]*?remainingMillis = \(remainingMillis - elapsed\)/);
+  assert.match(web, /ad_view_reward/);
+});
