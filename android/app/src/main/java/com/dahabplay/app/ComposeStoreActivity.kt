@@ -1084,7 +1084,14 @@ private data class StoreApp(
     val downloads: Int,
     val downloadPath: String,
     val iconUrl: String,
-    val packageName: String
+    val packageName: String,
+    val sourceUrl: String
+)
+
+private val officialDirectDownloadPackages = setOf(
+    "com.facebook.katana", "com.facebook.lite", "com.facebook.orca",
+    "com.instagram.android", "com.whatsapp", "com.tencent.ig",
+    "com.supercell.clashofclans", "com.dts.freefireth"
 )
 
 private val storeSections = listOf("رئيسية", "تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة")
@@ -1144,7 +1151,8 @@ private fun StoreRoot(
     onDownload: (String, String) -> Unit,
     onOpenInstalledApp: (String) -> Unit,
     onUninstallInstalledApp: (String) -> Unit,
-    onOpenLegacy: () -> Unit
+    onOpenLegacy: () -> Unit,
+    onOpenOfficialSource: (String) -> Unit
 ) {
     var selected by remember { mutableStateOf("رئيسية") }
     var authDialog by remember { mutableStateOf(false) }
