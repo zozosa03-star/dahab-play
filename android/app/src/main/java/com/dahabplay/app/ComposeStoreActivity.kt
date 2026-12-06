@@ -2662,19 +2662,25 @@ private fun StoreRoot(
                         }
                     }
                 }
-                if (selected != "رئيسية") {
-                    item {
-                        OutlinedTextField(
-                            value = searchText,
-                            onValueChange = { searchText = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("ابحث عن تطبيق أو لعبة") }
-                        )
-                        Button(onClick = { appliedQuery = searchText.trim() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("بحث")
-                        }
-                    }
+                item {
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(28.dp),
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث", tint = Gold) },
+                        trailingIcon = {
+                            IconButton(onClick = {
+                                appliedQuery = searchText.trim()
+                                if (selected == "رئيسية") selected = "تطبيقات"
+                                openedApp = null
+                            }) {
+                                Icon(Icons.Default.ArrowForward, contentDescription = "تنفيذ البحث", tint = Gold)
+                            }
+                        },
+                        label = { Text("ابحث عن التطبيقات والألعاب والكتب") }
+                    )
                 }
                 if (selected != "رئيسية") {
                     item {
