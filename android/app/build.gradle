@@ -16,10 +16,13 @@ android {
 
     signingConfigs {
         release {
-            storeFile file(System.getenv('DAHAB_KEYSTORE_FILE') ?: 'release-keystore.jks')
-            storePassword System.getenv('DAHAB_STORE_PASSWORD') ?: ''
-            keyAlias System.getenv('DAHAB_KEY_ALIAS') ?: 'dahabplay'
-            keyPassword System.getenv('DAHAB_KEY_PASSWORD') ?: ''
+            def keystorePath = System.getenv('CM_KEYSTORE_PATH') ?: System.getenv('DAHAB_KEYSTORE_FILE')
+            if (keystorePath) {
+                storeFile file(keystorePath)
+            }
+            storePassword System.getenv('CM_KEYSTORE_PASSWORD') ?: System.getenv('DAHAB_STORE_PASSWORD') ?: ''
+            keyAlias System.getenv('CM_KEY_ALIAS') ?: System.getenv('DAHAB_KEY_ALIAS') ?: 'dahabplay'
+            keyPassword System.getenv('CM_KEY_PASSWORD') ?: System.getenv('DAHAB_KEY_PASSWORD') ?: ''
         }
     }
 
