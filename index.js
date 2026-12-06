@@ -1528,6 +1528,39 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/playstore/icon" && request.method === "GET") {
+      const packageName = cleanText(url.searchParams.get("id"), 180);
+      if (!/^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$/.test(packageName)) {
+        return new Response(null, { status: 400, headers: { "cache-control": "no-store" } });
+      }
+      try {
+        const upstream = await fetch(
+          "https://play.google.com/store/apps/details?id=" + encodeURIComponent(packageName) + "&hl=en&gl=US",
+          {
+            headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; DahabPlayCatalog/1.0)" },
+            cf: { cacheTtl: 21600, cacheEverything: true }
+          }
+        );
+        if (!upstream.ok) return new Response(null, { status: 404, headers: { "cache-control": "public, max-age=900" } });
+        const html = await upstream.text();
+        const metaTags = html.match(/<meta\\b[^>]*>/gi) || [];
+        const imageTag = metaTags.find(tag => /\\bproperty=["']og:image["']/i.test(tag));
+        const imageValue = imageTag?.match(/\\bcontent=["']([^"']+)["']/i)?.[1]?.replace(/&amp;/g, "&");
+        let imageUrl;
+        try { imageUrl = new URL(imageValue || ""); } catch { imageUrl = null; }
+        if (!imageUrl || imageUrl.protocol !== "https:" || imageUrl.hostname !== "play-lh.googleusercontent.com") {
+          return new Response(null, { status: 404, headers: { "cache-control": "public, max-age=900" } });
+        }
+        return new Response(null, {
+          status: 302,
+          headers: { location: imageUrl.href, "cache-control": "public, max-age=21600" }
+        });
+      } catch (error) {
+        console.error("Google Play icon lookup failed:", String(error?.message || error).slice(0, 180));
+        return new Response(null, { status: 502, headers: { "cache-control": "no-store" } });
+      }
+    }
+
     if (url.pathname === "/api/fdroid/search" && request.method === "GET") {
       const query = cleanText(url.searchParams.get("q"), 80);
       if (query.length < 2) return json({ apps: [] });
