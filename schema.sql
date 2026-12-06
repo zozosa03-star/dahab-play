@@ -107,8 +107,7 @@ CREATE TABLE IF NOT EXISTS ads (
   asset_key TEXT,
   advertiser_inquiry_id TEXT,
   updated_by TEXT,
-  file_type TEXT,
-  sort_order INTEGER NOT NULL DEFAULT 1000000
+  file_type TEXT
 );
 
 -- Owner-managed fixed fees. Amounts are stored in minor currency units.
@@ -465,5 +464,3 @@ CREATE TABLE IF NOT EXISTS owner_cloud_config (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY(updated_by) REFERENCES users(uid)
 );
-
-CREATE INDEX IF NOT EXISTS idx_ads_manual_order ON ads(sort_order, created_at);
