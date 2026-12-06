@@ -299,6 +299,17 @@ function attachAppIconFallbacks(container) {
   });
 }
 
+let extendedOfficialCatalogPromise;
+async function loadExtendedOfficialCatalog() {
+  if (!extendedOfficialCatalogPromise) {
+    extendedOfficialCatalogPromise = fetch("/official-app-catalog.json", { credentials: "same-origin" })
+      .then(response => response.ok ? response.json() : [])
+      .then(items => Array.isArray(items) ? items : [])
+      .catch(error => { console.warn("Extended official catalog unavailable", error); return []; });
+  }
+  return extendedOfficialCatalogPromise;
+}
+
 async function loadApps() {
   syncCategoryUI();
   const query = searchInput?.value.trim() || "";
@@ -338,13 +349,18 @@ async function loadApps() {
       })
       .map(app => ({ ...app, category: aliases[app.category] || app.category || "أدوات" }))
       .filter(app => query || app.category === activeCategory);
-    const officialMatches = officialCompanyApps.filter(app =>
-      (query || app.category === activeCategory) &&
+    const extendedCatalog = await loadExtendedOfficialCatalog();
+    const knownNames = new Set(officialCompanyApps.map(app => String(app.name || "").toLowerCase()));
+    const builtInCatalog = [...officialCompanyApps, ...extendedCatalog
+      .filter(app => app && app.name && !knownNames.has(String(app.name).toLowerCase()))
+      .map(app => ({ ...app, source_kind: "official_web", source_label: "المصدر الرسمي للناشر", source_reason: "يفتح رابط الناشر الرسمي. لا يوزّع دهب بلاي ملفات APK غير موثقة." }))];
+    const officialMatches = builtInCatalog.filter(app =>
+      (query || (aliases[app.category] || app.category) === activeCategory) &&
       (!query || (app.name + " " + app.description + " " + app.developer).toLowerCase().includes(query.toLowerCase())) &&
       !verifiedApps.some(existing => existing.name.toLowerCase() === app.name.toLowerCase())
-    );
+    ).map(app => ({ ...app, category: aliases[app.category] || app.category || "أدوات" }));
     const displayApps = [...verifiedApps, ...officialMatches];
-    window.dahabCatalog = [...verifiedApps, ...officialCompanyApps, ...Object.values(walletApps || {})];
+    window.dahabCatalog = [...verifiedApps, ...builtInCatalog, ...Object.values(walletApps || {})];
     count.textContent = displayApps.length + " تطبيق متاح";
     root.innerHTML = displayApps.length ? displayApps.map(app => {
       const safeIcon = typeof app.icon_url === "string" && (/^https:\/\//i.test(app.icon_url) || /^\/api\/playstore\/icon\?id=[A-Za-z0-9._]+$/.test(app.icon_url));
@@ -399,7 +415,7 @@ async function loadApps() {
           fdroidRoot.innerHTML = cards.length ? cards.join("") :
             '<article class="empty">ما لقينا نتائج مطابقة في F-Droid.</article>';
           attachAppIconFallbacks(fdroidRoot);
-          window.dahabCatalog = [...verifiedApps, ...officialCompanyApps, ...Object.values(walletApps || {}), ...fdroidApps];
+          window.dahabCatalog = [...verifiedApps, ...builtInCatalog, ...Object.values(walletApps || {}), ...fdroidApps];
         } catch {
           fdroidRoot.innerHTML = '<article class="empty">تعذر الاتصال بمستودع F-Droid حالياً.</article>';
         }
