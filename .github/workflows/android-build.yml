@@ -34,6 +34,15 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK
         run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Assemble debug APK for device testing
+        run: gradle -p android :app:assembleDebug
+      - name: Upload debug APK for device testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: dahab-play-debug-${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Restore signing key from encrypted repository secrets
         id: signing
         shell: bash
