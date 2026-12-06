@@ -1971,12 +1971,9 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
             status.textContent = started.message || "";
             return;
           }
-          let remaining = 10;
-          while (remaining > 0) {
-            await new Promise(resolve => window.setTimeout(resolve, 1000));
-            if (!document.hidden) remaining--;
+          await waitForVisibleSeconds(10, remaining => {
             status.textContent = "باقي " + remaining + " ثوانٍ لإكمال المشاهدة";
-          }
+          });
           const completedResponse = await fetch("/api/ads/reward/complete", {
             method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" },
             body: JSON.stringify({ session_id: started.session_id })
