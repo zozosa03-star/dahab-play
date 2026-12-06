@@ -199,7 +199,11 @@ public class NativePrayerActivity extends Activity {
             .putBoolean("adhan",adhan.isChecked());
         for(int i=0;i<keys.length;i++) e.putBoolean("prayer_"+keys[i],prayerChecks[i].isChecked());
         e.apply();
-        getSharedPreferences(PrayerScheduler.PREFS,MODE_PRIVATE).edit().putBoolean("adhan_enabled",adhan.isChecked()).apply();
+        getSharedPreferences(PrayerScheduler.PREFS,MODE_PRIVATE).edit()
+            .putBoolean("adhan_enabled",adhan.isChecked())
+            .putString("adhan_sound_id", getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE)
+                .getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID))
+            .apply();
         if(currentTimings!=null) {
             try {
                 JSONObject enabled=new JSONObject();
