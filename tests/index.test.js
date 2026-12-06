@@ -1287,6 +1287,38 @@ test("owner can delete a published app and its cloud APK", async () => {
   assert.equal(deletedObject, "apps/test.apk");
 });
 
+test("owner app deletion reports pending cloud APK cleanup without restoring the app", async () => {
+  const appId = "123e4567-e89b-12d3-a456-426614174000";
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          sql, values,
+          first: async () => /SELECT id,object_key,name FROM apps/.test(sql)
+            ? { id: appId, object_key: "apps/test.apk", name: "Test App" }
+            : null,
+          run: async () => ({ meta: { changes: 1 } })
+        };
+      } };
+    },
+    batch: async () => []
+  };
+  const response = await worker.fetch(request("/api/owner/apps/" + appId, {
+    method: "DELETE",
+    headers: { authorization: "Bearer owner-token", origin: "https://dahab-play.test" }
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB,
+    APP_FILES: { delete: async () => { throw new Error("storage unavailable"); } }
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.ok, true);
+  assert.equal(result.storage_cleanup_pending, true);
+  assert.match(result.message, /تعذّر تأكيد حذف ملفه/);
+});
+
 test("owner 2113 importer rejects unauthenticated requests", async () => {
   const response = await worker.fetch(request("/api/owner/apps/import-2113", {
     method: "POST", headers: { "content-type": "application/json" },
