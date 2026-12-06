@@ -1,43 +1,30 @@
 package com.dahabplay.app;
 
-/** Wikimedia Commons CC0 adhan recordings. The uploader is not necessarily
- * the reciter; keep the picker labels neutral and expose source credits.
- * These are network streams in this prototype, not offline bundled assets.
+/**
+ * The prayer sound picker is intentionally limited to Mishary Rashid Alafasy.
+ * Islamweb identifies this recording as his adhan. Its page is a listening
+ * reference only; redistribution/offline bundling permission and a verified
+ * direct media URL have not yet been established.
  */
 final class AdhanAudioCatalog {
-    static final String DEFAULT_ID = "beautiful";
-    private static final String[] IDS = {"beautiful", "classic"};
-    private static final String[] LABELS = {"تسجيل أذان كامل · ٢:٣٤", "تسجيل أذان قصير · ٠:٤٢"};
+    static final String DEFAULT_ID = "mishary";
+    private static final String[] IDS = {"mishary"};
+    private static final String[] LABELS = {"الشيخ مشاري راشد العفاسي"};
 
     private AdhanAudioCatalog() {}
 
     static String[] ids() { return IDS.clone(); }
     static String[] labels() { return LABELS.clone(); }
 
-    static String label(String id) {
-        for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(id)) return LABELS[i];
-        return LABELS[0];
-    }
+    static String label(String id) { return LABELS[0]; }
 
     static String credit(String id) {
-        if ("classic".equals(id)) {
-            return "المصدر: Wikimedia Commons · الرافع: Aishatu98 · CC0 1.0\n"
-                + "https://commons.wikimedia.org/wiki/File:Adhan.ogg\n"
-                + "اسم الرافع ليس بالضرورة اسم المؤذّن.";
-        }
-        return "المصدر: Wikimedia Commons · الرافع: Adam-synagda · CC0 1.0\n"
-            + "https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg\n"
-            + "اسم الرافع ليس بالضرورة اسم المؤذّن.";
+        return "التسجيل منسوب للشيخ مشاري راشد العفاسي على إسلام ويب.\n"
+            + "للاستماع: https://audio.islamweb.net/audio/info/206930\n"
+            + "لم يتم التحقق بعد من إذن إعادة التوزيع أو رابط ملف مباشر.";
     }
 
-    static String url(String id) {
-        if ("classic".equals(id)) {
-            return "https://upload.wikimedia.org/wikipedia/commons/e/e7/Adhan.ogg";
-        }
-        return "https://upload.wikimedia.org/wikipedia/commons/b/b0/Beautiful_adhan.ogg";
-    }
+    static String url(String id) { return ""; }
 
-    static boolean isValid(String id) {
-        return "beautiful".equals(id) || "classic".equals(id);
-    }
+    static boolean isValid(String id) { return "mishary".equals(id); }
 }
