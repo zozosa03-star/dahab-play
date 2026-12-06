@@ -11,7 +11,6 @@ import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.IBinder;
 
-import java.io.File;
 
 public class AdhanPlaybackService extends Service {
     private static final String CHANNEL_ID = "dahab_adhan_playback";
@@ -32,11 +31,28 @@ public class AdhanPlaybackService extends Service {
         if (content != null) builder.setContentIntent(content);
         startForeground(7001, builder.build());
 
-        String path = getFilesDir().getAbsolutePath() + "/adhan_audio";
-        File audio = new File(path);
-        if (!audio.isFile() || !audio.canRead()) {
+        String soundId = intent == null ? getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE)
+            .getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID)
+            : intent.getStringExtra("sound_id");
+        if (!AdhanAudioCatalog.isValid(soundId)) soundId = AdhanAudioCatalog.DEFAULT_ID;
+        String streamUrl = AdhanAudioCatalog.url(soundId);
+        releasePlayer();
+        try {
+            player = new MediaPlayer();
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build());
+            player.setWakeMode(getApplicationContext(), android.os.PowerManager.PARTIAL_WAKE_LOCK);
+            player.setOnPreparedListener(mp -> mp.start());
+            player.setOnCompletionListener(mp -> stopSelf());
+            player.setOnErrorListener((mp, what, extra) -> { stopSelf(); return true; });
+            player.setDataSource(streamUrl);
+            player.prepareAsync();
+        } catch (Exception error) {
             stopSelf();
-            return START_NOT_STICKY;
+        }
+        return START_NOT_STICKY;
         }
         releasePlayer();
         try {
