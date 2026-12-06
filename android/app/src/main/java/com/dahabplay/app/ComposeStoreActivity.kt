@@ -188,6 +188,7 @@ class ComposeStoreActivity : ComponentActivity() {
                     onOpenInstalledApp = { packageName -> openInstalledApp(packageName) },
                     onUninstallInstalledApp = { packageName -> requestUninstall(packageName) },
                     onOpenLegacy = { startActivity(android.content.Intent(this, NativeStoreActivity::class.java)) },
+                    onOpenPrayer = { startActivity(Intent(this, NativePrayerActivity::class.java)) },
                     onOpenOfficialSource = { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
                 )
             }
@@ -1153,6 +1154,7 @@ private fun StoreRoot(
     onOpenInstalledApp: (String) -> Unit,
     onUninstallInstalledApp: (String) -> Unit,
     onOpenLegacy: () -> Unit,
+    onOpenPrayer: () -> Unit,
     onOpenOfficialSource: (String) -> Unit
 ) {
     var selected by remember { mutableStateOf("رئيسية") }
@@ -2250,6 +2252,8 @@ private fun StoreRoot(
                             if (selected == "إعدادات") {
                                 Text("الحساب الحالي: ${user?.displayName ?: "زائر"}", color = Ink)
                                 Text("نوع الحساب: ${user?.role ?: "زائر"}", color = Ink)
+                                Text("إعدادات مواقيت الصلاة والتنبيهات والأذان تُدار من إعدادات Android الأصلية.", color = Ink.copy(alpha = .7f))
+                                OutlinedButton(onClick = onOpenPrayer, modifier = Modifier.fillMaxWidth()) { Text("مواقيت الصلاة والأذان والتنبيهات") }
                                 if (user != null) Button(onClick = { scope.launch { val error = onLogout(); if (error != null) authError = error else selected = "رئيسية" } }) { Text("تسجيل الخروج") }
                             }
                             if (selected == "إدارة تطبيقاتي" && user?.role != "developer") {
