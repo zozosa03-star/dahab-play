@@ -1652,10 +1652,12 @@ advertiseForm?.addEventListener("submit", async event => {
   const root=document.querySelector("#main-ad-content");
   if(!root)return;
   let rotationTimer=null;
+  let rewardInProgress=false;
   function safeUrl(value){
     try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin||(u.protocol==="http:"&&u.hostname==="app.syriatel.sy"))?u.href:"";}catch{return "";}
   }
   async function load(){
+    if(rewardInProgress)return;
     try{
       const response=await fetch("/api/ads?placement=home_banner",{credentials:"same-origin",headers:{accept:"application/json"}});
       if(!response.ok)return;
@@ -1707,7 +1709,8 @@ advertiseForm?.addEventListener("submit", async event => {
           status.className = "live-ad-reward-status";
           status.setAttribute("aria-live", "polite");
           reward.addEventListener("click", async () => {
-            if (reward.disabled) return;
+            if (reward.disabled || rewardInProgress) return;
+            rewardInProgress = true;
             reward.disabled = true;
             status.textContent = "جارٍ بدء احتساب المشاهدة…";
             try {
@@ -1739,6 +1742,8 @@ advertiseForm?.addEventListener("submit", async event => {
             } catch (error) {
               status.textContent = error?.message || "تعذر احتساب المشاهدة.";
               reward.disabled = false;
+            } finally {
+              rewardInProgress = false;
             }
           });
           root.append(reward, status);
@@ -1746,7 +1751,7 @@ advertiseForm?.addEventListener("submit", async event => {
         root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
       };
       let current=0;render(ads[current]);
-      if(ads.length>1)rotationTimer=window.setInterval(()=>{if(document.hidden)return;current=(current+1)%ads.length;render(ads[current]);},6000);
+      if(ads.length>1)rotationTimer=window.setInterval(()=>{if(document.hidden||rewardInProgress)return;current=(current+1)%ads.length;render(ads[current]);},6000);
     }catch{/* Keep the reserved banner visible if the cloud ad service is unavailable. */}
   }
   load();
