@@ -1884,7 +1884,7 @@ test("native Android APK installation verifies the downloaded package before pro
   const nativeStore = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
   assert.match(nativeStore, /copyAndVerifyDownloadedApk/);
   assert.match(nativeStore, /getPackageArchiveInfo\(target\.absolutePath, archiveFlags\)/);
-  assert.match(nativeStore, /archive\?\.packageName != expectedPackageName/);
+  assert.match(nativeStore, /archive\.packageName != expectedPackageName/);
   assert.match(nativeStore, /Intent\.ACTION_INSTALL_PACKAGE/);
   assert.match(nativeStore, /FileProvider\.getUriForFile/);
 });
