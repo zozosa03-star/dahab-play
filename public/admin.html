@@ -48,7 +48,7 @@ input[type=checkbox],input[type=radio]{accent-color:#d4af37}
 <div id="stats" class="stats"></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <div class="admin-layout"><nav class="tabs" aria-label="القائمة الجانبية للإدارة">
-<button class="active" data-tab="apps">التطبيقات</button><button data-tab="app-points">نقاط التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="developers">المطورون والدفعات</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button><button data-tab="cloud">التحكم السحابي</button>
+<button class="active" data-tab="apps">التطبيقات</button><button data-tab="app-points">نقاط التطبيقات</button><button data-tab="automation">النشر التلقائي</button><button data-tab="automation-runs">سجل العمليات</button><button data-tab="upload">رفع تطبيق</button><button data-tab="updates">تحديثات المطورين</button><button data-tab="ads">طلبات الإعلانات</button><button data-tab="my-ads">إعلاناتي</button><button data-tab="users">المستخدمون</button><button data-tab="developers">المطورون والدفعات</button><button data-tab="messages">مراسلات الإدارة</button><button data-tab="security">الحماية</button><button data-tab="cloud">التحكم السحابي</button><button data-tab="sql-console">محرر قاعدة D1</button>
 </nav><div class="admin-content">
 <section class="view panel" id="view-apps"><div class="topline"><h2>إدارة التطبيقات</h2><select id="app-filter" style="max-width:220px"><option value="pending_review">بانتظار المراجعة</option><option value="approved">المنشورة</option><option value="rejected">المرفوضة</option><option value="suspended">الموقوفة</option><option value="all">كل التطبيقات</option></select></div><div id="apps-list">جارٍ التحميل...</div></section>
 <section class="view panel" id="view-app-points" hidden>
@@ -96,6 +96,16 @@ input[type=checkbox],input[type=radio]{accent-color:#d4af37}
 <hr><h3>نشر تحديثات الموقع</h3><p class="note">نشر ملفات المتجر يتم عبر GitHub Actions عند دمج التغييرات في الفرع الرئيسي، ثم نشر Worker على Cloudflare. مفاتيح النشر تبقى محفوظة في إعدادات الخدمة ولا تظهر في هذه اللوحة.</p>
 </section>
 <section class="view panel" id="view-automation-runs" hidden><div class="topline"><h2>سجل عمليات السحب والنشر</h2><button id="refresh-automation-runs">تحديث السجل</button></div><div class="stats" id="automation-history-stats"><div class="stat"><span>إجمالي مرات التشغيل</span><b id="history-total-runs">—</b></div><div class="stat"><span>تطبيقات نُشرت</span><b id="history-total-imported">—</b></div><div class="stat"><span>موجودة مسبقاً</span><b id="history-total-skipped">—</b></div><div class="stat"><span>عمليات تعذّرت</span><b id="history-total-failed">—</b></div></div><div id="automation-runs-full">جارٍ تحميل السجل...</div></section>
+<section class="view panel" id="view-sql-console" hidden>
+<div class="topline"><h2>محرر قاعدة بيانات D1</h2><button id="sql-history-refresh" type="button">تحديث السجل</button></div>
+<p class="note">متصل بقاعدة D1 المرتبطة بدهب بلاي عبر Worker. الوصول للمالك فقط، وكل استعلام ناجح يُسجّل في سجل الحماية. ابدأ بـ SELECT لمعاينة البيانات. أوامر DROP وDELETE وUPDATE تتطلب تأكيداً إضافياً.</p>
+<label class="field">استعلام SQL<textarea id="sql-console-query" rows="9" spellcheck="false" dir="ltr" style="font-family:ui-monospace,monospace;text-align:left" placeholder="SELECT name, type FROM sqlite_master WHERE type IN ('table','index') ORDER BY type,name;"></textarea></label>
+<label class="field">المعاملات (JSON array اختياري)<input id="sql-console-params" dir="ltr" value="[]" spellcheck="false" style="font-family:ui-monospace,monospace;text-align:left"></label>
+<div class="actions"><button class="primary" id="sql-console-run" type="button">تنفيذ الاستعلام</button><button id="sql-console-schema" type="button">عرض جداول القاعدة</button></div>
+<p id="sql-console-status" class="status" role="status" aria-live="polite"></p>
+<pre id="sql-console-results" class="item" dir="ltr" style="white-space:pre-wrap;overflow:auto;max-height:420px">النتائج ستظهر هنا.</pre>
+<hr><h3>سجل استعلامات المالك</h3><div id="sql-console-history">اضغط «تحديث السجل» لعرض آخر العمليات.</div>
+</section>
 <section class="view panel" id="view-cloud" hidden>
 <div class="topline"><h2>التحكم السحابي الكامل</h2><button id="cloud-refresh" type="button">إعادة تحميل</button></div>
 <p class="note">هذه إعدادات مركزية محفوظة على خادم دهب بلاي. عدّلها بصيغة JSON صحيحة ثم احفظ؛ لا تضع كلمات مرور أو مفاتيح API هنا. الرئيسية مضبوطة على الإعلانات فقط، ولا تسمح هذه الإعدادات بعرض التطبيقات فيها.</p>
@@ -172,5 +182,5 @@ input[type=checkbox],input[type=radio]{accent-color:#d4af37}
 </div></div>
 </section>
 </main>
-<script src="/admin.js?v=20261205-owner-developers-sidebar-3" defer></script>
+<script src="/admin.js?v=20261206-d1-sql-console-1" defer></script>
 </body></html>
