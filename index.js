@@ -1842,6 +1842,65 @@ export default {
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
 
+      if (url.pathname === "/api/owner/sql-console/history" && request.method === "GET") {
+        try {
+          const result = await env.DB.prepare("SELECT id,action,target_type,target_id,details_json,created_at FROM audit_log WHERE actor_uid=? AND action='owner_sql_console' ORDER BY created_at DESC LIMIT 30").bind(uid).all();
+          return json({ history: result.results || [] }, 200, { "cache-control": "no-store" });
+        } catch { return json({ error: "sql_history_unavailable", message: "تعذر تحميل سجل استعلامات SQL." }, 503); }
+      }
+      if (url.pathname === "/api/owner/sql-console" && request.method === "POST") {
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const sql = String(body?.sql || "").trim();
+        const params = body?.params === undefined ? [] : body.params;
+        if (!sql || sql.length > 10000 || !Array.isArray(params) || params.length > 100) {
+          return json({ error: "invalid_sql_request", message: "أدخل استعلاماً لا يتجاوز 10 آلاف حرف، ومعاملات بصيغة JSON array." }, 400);
+        }
+        // Reject SQL comments and more than one statement. Semicolons inside quoted values are allowed.
+        if (sql.includes("--") || sql.includes("/*") || sql.includes("*/")) return json({ error: "sql_comments_not_allowed", message: "التعليقات داخل SQL غير مسموحة في هذه اللوحة." }, 400);
+        let quote = "";
+        let statements = 0;
+        for (let i = 0; i < sql.length; i++) {
+          const ch = sql[i];
+          if (quote) {
+            if (ch === quote && sql[i + 1] === quote) { i++; continue; }
+            if (ch === quote) quote = "";
+          } else if (ch === "'" || ch === '"' || ch === "`") quote = ch;
+          else if (ch === ";") statements++;
+        }
+        if (quote || statements > 1 || (statements === 1 && !/;\s*$/.test(sql))) {
+          return json({ error: "single_statement_only", message: "مسموح تنفيذ استعلام SQL واحد فقط في كل مرة." }, 400);
+        }
+        const statement = sql.replace(/;\s*$/, "").trim();
+        const normalized = statement.replace(/\s+/g, " ").toUpperCase();
+        const allowed = /^(SELECT\b|EXPLAIN\s+(QUERY\s+PLAN\s+)?SELECT\b|CREATE\s+(TABLE|INDEX)\b|ALTER\s+TABLE\b|DROP\s+(TABLE|INDEX)\b|INSERT\s+INTO\b|UPDATE\b|DELETE\s+FROM\b)/.test(normalized);
+        if (!allowed || /\b(ATTACH|DETACH|VACUUM|PRAGMA|BEGIN|COMMIT|ROLLBACK|TRIGGER|VIRTUAL|LOAD_EXTENSION)\b/.test(normalized)) {
+          return json({ error: "sql_statement_blocked", message: "هذا النوع من أوامر SQL غير مسموح من اللوحة. المسموح: SELECT وCREATE/ALTER/DROP TABLE/INDEX وINSERT/UPDATE/DELETE." }, 403);
+        }
+        const destructive = /^(DROP\b|DELETE\b|UPDATE\b)/.test(normalized) || /^ALTER\s+TABLE\b/.test(normalized) && /\bDROP\s+COLUMN\b/.test(normalized);
+        if (destructive && body?.confirm_destructive !== true) {
+          return json({ error: "confirmation_required", message: "هذا الاستعلام قد يحذف أو يغيّر بيانات أو بنية. أكّد التنفيذ صراحةً." }, 409);
+        }
+        try {
+          const prepared = env.DB.prepare(statement);
+          const query = params.length ? prepared.bind(...params) : prepared;
+          const isRead = /^(SELECT\b|EXPLAIN\b)/.test(normalized);
+          const result = isRead ? await query.all() : await query.run();
+          const rows = isRead ? (result.results || []) : [];
+          const changes = Number(result?.meta?.changes || 0);
+          try {
+            await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+              .bind(crypto.randomUUID(), uid, "owner_sql_console", "database", "d1", JSON.stringify({ statement: normalized.slice(0, 180), read_only: isRead, changes })).run();
+          } catch (auditError) {
+            console.error("SQL console audit log failed", String(auditError?.message || auditError).slice(0, 160));
+            return json({ error: "sql_audit_failed", message: "لم يُعتمد تنفيذ الاستعلام لأن تسجيله في سجل الحماية تعذّر." }, 503);
+          }
+          return json({ ok: true, read_only: isRead, rows, row_count: rows.length, changes, message: isRead ? "اكتمل الاستعلام." : "تم تنفيذ الاستعلام وتسجيله في سجل الحماية." }, 200, { "cache-control": "no-store" });
+        } catch (error) {
+          return json({ error: "sql_execution_failed", message: String(error?.message || "تعذر تنفيذ الاستعلام.").slice(0, 500) }, 400);
+        }
+      }
+
       if (url.pathname === "/api/owner/cloud-config" && request.method === "GET") {
         try {
           const row = await env.DB.prepare("SELECT config_json,updated_at FROM owner_cloud_config WHERE config_key='storefront' LIMIT 1").first();
