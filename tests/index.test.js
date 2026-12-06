@@ -1980,3 +1980,32 @@ test("ad view rewards require a server-timed ten-second session and foreground-o
   assert.match(android, /if \(isAppForeground\) \{[\s\S]*?remainingMillis = \(remainingMillis - elapsed\)/);
   assert.match(web, /ad_view_reward/);
 });
+
+test("ad reward endpoints enforce origin, database availability, and signed-in sessions at runtime", async () => {
+  const paths = ["/api/ads/reward/start", "/api/ads/reward/complete"];
+  for (const path of paths) {
+    const badOrigin = await worker.fetch(request(path, {
+      method: "POST",
+      headers: { origin: "https://attacker.example", "content-type": "application/json" },
+      body: JSON.stringify({ ad_id: "00000000-0000-4000-8000-000000000001", session_id: "00000000-0000-4000-8000-000000000002" })
+    }), { DB: {} });
+    assert.equal(badOrigin.status, 403, path + " must reject a foreign origin");
+    assert.equal((await badOrigin.json()).error, "bad_origin");
+
+    const unavailable = await worker.fetch(request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({})
+    }), {});
+    assert.equal(unavailable.status, 503, path + " must fail closed without D1");
+    assert.equal((await unavailable.json()).error, "database_unavailable");
+
+    const unauthenticated = await worker.fetch(request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({})
+    }), { DB: {} });
+    assert.equal(unauthenticated.status, 401, path + " must require a signed-in user");
+    assert.equal((await unauthenticated.json()).error, "unauthorized");
+  }
+});
