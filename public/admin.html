@@ -78,6 +78,15 @@
 <label class="field">لون الأزرار والإبراز<input name="accent" type="color" value="#D5A43D"><input name="accent_hex" type="text" value="#D5A43D" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود لون الإبراز HEX" placeholder="#D5A43D"></label>
 </div>
 <div class="actions"><button class="primary" type="submit" id="store-theme-save">حفظ وتطبيق على المتجر</button><button type="button" id="store-theme-defaults">استعادة الأسود والذهبي</button></div>
+<div class="panel" style="margin-top:14px">
+<strong>قوالب التصميم المحفوظة</strong>
+<div class="form-grid">
+<label class="field">اسم القالب الجديد<input id="store-theme-preset-name" type="text" maxlength="40" placeholder="مثلاً: الذهبي الفاخر"></label>
+<label class="field">القوالب السحابية المحفوظة<select id="store-theme-presets"><option value="">اختر قالباً محفوظاً</option></select></label>
+</div>
+<div class="actions"><button type="button" id="store-theme-preset-save">حفظ القالب الحالي</button><button type="button" id="store-theme-preset-load">تحميل القالب المحدد للمعاينة</button><button type="button" id="store-theme-preset-delete">حذف القالب المحدد</button></div>
+<p id="store-theme-presets-status" class="status" role="status" aria-live="polite"></p>
+</div>
 </form>
 <div id="store-theme-preview" class="item" aria-live="polite"><strong>معاينة ألوان دهب بلاي</strong><div class="actions"><span style="display:inline-block;padding:10px 18px;border-radius:10px;background:#E7B84F;color:#10100F">زر تجريبي</span><span style="display:inline-block;padding:10px 18px;border-radius:10px;background:#1B1A17;color:#F8F5ED;border:1px solid #E7B84F">بطاقة تجريبية</span></div></div>
 <p id="store-theme-status" class="status" role="status" aria-live="polite"></p>
@@ -138,6 +147,52 @@ $("#store-theme-form")?.addEventListener("submit",async e=>{
  finally{b.disabled=false}
 });
 $("#store-theme-defaults")?.addEventListener("click",()=>{const f=$("#store-theme-form");for(const key of Object.keys(defaultStoreTheme)){f.elements[key].value=defaultStoreTheme[key];if(f.elements[key+"_hex"])f.elements[key+"_hex"].value=defaultStoreTheme[key]}renderStoreThemePreview();$("#store-theme-status").textContent="تمت استعادة القيم الافتراضية في النموذج؛ اضغط حفظ لتطبيقها."});
+async function loadThemePresets(){
+ const select=$("#store-theme-presets"),status=$("#store-theme-presets-status");if(!select)return;
+ try{
+  const d=await api("/api/owner/store-theme-presets");
+  select.innerHTML='<option value="">اختر قالباً محفوظاً</option>'+(d.presets||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");
+  status.textContent="تم تحميل "+(d.presets||[]).length+" قالباً محفوظاً.";
+ }catch(e){status.textContent=e.message}
+}
+function currentThemeFormSettings(){
+ const f=$("#store-theme-form"),settings={theme:f.elements.theme.value};
+ for(const key of storeThemeColorKeys){
+  const hex=f.elements[key+"_hex"].value.trim();
+  if(!/^#[0-9a-f]{6}$/i.test(hex))throw new Error("تحقق من كود اللون "+key.toUpperCase()+".");
+  settings[key]=hex.toUpperCase();
+ }
+ return settings;
+}
+$("#store-theme-preset-save")?.addEventListener("click",async()=>{
+ const name=$("#store-theme-preset-name").value.trim(),status=$("#store-theme-presets-status"),button=$("#store-theme-preset-save");
+ if(name.length<2){status.textContent="اكتب اسماً للقالب (حرفان على الأقل).";return}
+ button.disabled=true;status.textContent="جارٍ حفظ القالب في السحابة...";
+ try{
+  const d=await api("/api/owner/store-theme-presets",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name,settings:currentThemeFormSettings()})});
+  status.textContent=d.message||"تم حفظ القالب.";await loadThemePresets();$("#store-theme-presets").value=d.preset?.id||"";
+ }catch(e){status.textContent=e.message}
+ finally{button.disabled=false}
+});
+$("#store-theme-preset-load")?.addEventListener("click",async()=>{
+ const id=$("#store-theme-presets").value,status=$("#store-theme-presets-status");
+ if(!id){status.textContent="اختر قالباً محفوظاً أولاً.";return}
+ try{
+  const d=await api("/api/owner/store-theme-presets"),preset=(d.presets||[]).find(p=>p.id===id);
+  if(!preset)throw new Error("القالب المحدد غير موجود.");
+  const f=$("#store-theme-form"),settings={...defaultStoreTheme,...preset.settings};
+  for(const key of Object.keys(defaultStoreTheme)){f.elements[key].value=settings[key];if(f.elements[key+"_hex"])f.elements[key+"_hex"].value=settings[key]}
+  renderStoreThemePreview();status.textContent="تم تحميل «"+preset.name+"» للمعاينة. اضغط «حفظ وتطبيق» لاعتماده على المتجر.";
+ }catch(e){status.textContent=e.message}
+});
+$("#store-theme-preset-delete")?.addEventListener("click",async()=>{
+ const id=$("#store-theme-presets").value,status=$("#store-theme-presets-status");
+ if(!id){status.textContent="اختر قالباً لحذفه أولاً.";return}
+ if(!confirm("هل تريد حذف هذا القالب المحفوظ؟"))return;
+ try{const d=await api("/api/owner/store-theme-presets?id="+encodeURIComponent(id),{method:"DELETE"});status.textContent=d.message||"تم الحذف.";await loadThemePresets()}
+ catch(e){status.textContent=e.message}
+});
+
 async function checkSession(){
  let d;
  try { d=await api("/api/auth/session"); }
@@ -148,7 +203,7 @@ async function checkSession(){
  }
  if(d.user?.role!=="owner"){loginPanel.hidden=false;tools.hidden=true;return}
  loginPanel.hidden=true;tools.hidden=false;
- await loadStoreTheme();await loadOverview();await loadApps();await loadTrustedCatalog();await loadAutomation();
+ await loadStoreTheme();await loadThemePresets();await loadOverview();await loadApps();await loadTrustedCatalog();await loadAutomation();
 }
 $("#login-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const b=Object.fromEntries(new FormData(form));const submit=form.querySelector('button[type="submit"]');submit.disabled=true;$("#login-status").textContent="جارٍ التحقق...";try{const d=await api("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});if(d.user?.role!=="owner")throw Error("هذا الحساب ليس حساب مالك.");form.reset();$("#login-status").textContent="تم تسجيل الدخول؛ جارٍ فتح لوحة الإدارة...";await checkSession()}catch(err){$("#login-status").textContent=err.message}finally{submit.disabled=false}});
 $("#logout").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"})}finally{location.reload()}});
