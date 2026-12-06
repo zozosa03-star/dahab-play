@@ -328,7 +328,7 @@ class ComposeStoreActivity : ComponentActivity() {
                         "communication" to "تواصل", "education" to "تعليم", "books" to "كتب",
                         "blogs" to "مدونات", "tools" to "أدوات"
                     )
-                    val allowedCategories = setOf("تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة")
+                    val allowedCategories = setOf("تطبيقات", "تواصل", "ألعاب", "أدوات", "تعليم", "تعديل", "ترفيه", "كتب", "تسوق", "خدمات", "سفر", "رياضة")
                     val configured = buildList {
                         for (i in 0 until values.length()) {
                             val raw = values.optString(i).trim()
@@ -336,7 +336,7 @@ class ComposeStoreActivity : ComponentActivity() {
                             if (label in allowedCategories && label !in this) add(label)
                         }
                     }
-                    cloudStoreSections = (listOf("رئيسية") + configured).take(12)
+                    cloudStoreSections = (listOf("رئيسية", "تطبيقات", "ألعاب") + configured.filterNot { it == "تطبيقات" || it == "ألعاب" }).distinct().take(14)
                 }
             }
             config.optJSONObject("home")?.optJSONArray("modules")?.let { values ->
@@ -1472,13 +1472,19 @@ private fun StoreRoot(
                         }
                     }
                     NavigationBar(containerColor = Emerald, contentColor = Ivory, tonalElevation = 0.dp) {
-                        val icons = listOf(Icons.Default.Home, Icons.Default.Forum, Icons.Default.SportsEsports, Icons.Default.Build, Icons.Default.School, Icons.Default.Apps, Icons.Default.Apps, Icons.Default.MenuBook)
-                        cloudSections.forEachIndexed { index, section ->
+                        val destinations = listOf(
+                            "رئيسية" to Icons.Default.Home,
+                            "تطبيقات" to Icons.Default.Apps,
+                            "ألعاب" to Icons.Default.SportsEsports,
+                            "أدوات" to Icons.Default.Build,
+                            "مكتبتي" to Icons.Default.CollectionsBookmark
+                        )
+                        destinations.forEach { (section, icon) ->
                             NavigationBarItem(
                                 selected = selected == section,
                                 onClick = { selected = section; openedApp = null },
-                                icon = { Icon(icons.getOrElse(index) { Icons.Default.Apps }, contentDescription = section, modifier = Modifier.size(19.dp)) },
-                                label = { Text(section, fontSize = 9.sp, maxLines = 1) },
+                                icon = { Icon(icon, contentDescription = section, modifier = Modifier.size(21.dp)) },
+                                label = { Text(section, fontSize = 10.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Gold,
                                     selectedTextColor = Gold,
@@ -1497,16 +1503,23 @@ private fun StoreRoot(
                 contentPadding = PaddingValues(top = 16.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (selected != "رئيسية") {
+                if (selected == "رئيسية") {
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E8)),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .55f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("دهب بلاي قيد التطوير", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text("نعمل على استكمال المتجر وتحسين ميزاته. قد لا تكون بعض الخدمات متاحة حالياً.", color = Ink.copy(alpha = .78f), fontSize = 12.sp, lineHeight = 17.sp)
+                            cloudSections.filterNot { it == "رئيسية" }.forEach { category ->
+                                FilterChip(
+                                    selected = selected == category,
+                                    onClick = { selected = category; openedApp = null },
+                                    label = { Text(category, maxLines = 1) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Gold.copy(alpha = .22f),
+                                        selectedLabelColor = Emerald,
+                                        labelColor = Ink
+                                    )
+                                )
                             }
                         }
                     }
