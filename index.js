@@ -2372,16 +2372,21 @@ export default {
         try {
           const app = await env.DB.prepare("SELECT id,object_key,name FROM apps WHERE id=?").bind(appId).first();
           if (!app) return json({ error: "app_not_found", message: "التطبيق غير موجود أو سبق حذفه." }, 404);
-          await env.DB.batch([
-            env.DB.prepare("DELETE FROM reward_redemptions WHERE offer_id IN (SELECT id FROM reward_offers WHERE app_id=?)").bind(appId),
-            env.DB.prepare("DELETE FROM reward_offers WHERE app_id=?").bind(appId),
-            env.DB.prepare("DELETE FROM app_point_claims WHERE app_id=?").bind(appId),
-            env.DB.prepare("DELETE FROM app_point_rewards WHERE app_id=?").bind(appId),
-            env.DB.prepare("DELETE FROM app_reviews WHERE app_id=?").bind(appId),
-            env.DB.prepare("DELETE FROM user_library WHERE app_id=?").bind(appId),
-            env.DB.prepare("DELETE FROM app_updates WHERE app_id=?").bind(appId),
-            env.DB.prepare("DELETE FROM apps WHERE id=?").bind(appId)
-          ]);
+          const optionalTablesResult = await env.DB.prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('reward_redemptions','reward_offers','app_point_claims','app_point_rewards','app_reviews','user_library','app_updates')"
+          ).all();
+          const availableTables = new Set((optionalTablesResult.results || []).map(row => row.name));
+          const deletionStatements = [];
+          if (availableTables.has("reward_redemptions") && availableTables.has("reward_offers")) {
+            deletionStatements.push(env.DB.prepare("DELETE FROM reward_redemptions WHERE offer_id IN (SELECT id FROM reward_offers WHERE app_id=?)").bind(appId));
+          }
+          for (const table of ["reward_offers", "app_point_claims", "app_point_rewards", "app_reviews", "user_library", "app_updates"]) {
+            if (availableTables.has(table)) {
+              deletionStatements.push(env.DB.prepare("DELETE FROM " + table + " WHERE app_id=?").bind(appId));
+            }
+          }
+          deletionStatements.push(env.DB.prepare("DELETE FROM apps WHERE id=?").bind(appId));
+          await env.DB.batch(deletionStatements);
           let storageCleanupPending = false;
           if (app.object_key) {
             if (!storage?.delete) {
