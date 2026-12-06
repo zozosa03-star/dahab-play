@@ -124,9 +124,7 @@ CREATE TABLE IF NOT EXISTS ad_view_sessions (
   FOREIGN KEY(ad_id) REFERENCES ads(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_ad_view_sessions_uid_day ON ad_view_sessions(uid, view_day, completed_at);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_points_ledger_ad_view_reference
-ON points_ledger(reference_id)
-WHERE reason='ad_view_reward' AND reference_id IS NOT NULL;
+
 
 -- Owner-managed fixed fees. Amounts are stored in minor currency units.
 CREATE TABLE IF NOT EXISTS commission_settings (
@@ -166,6 +164,10 @@ CREATE TABLE IF NOT EXISTS points_ledger (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY(uid) REFERENCES users(uid)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_points_ledger_ad_view_reference
+ON points_ledger(reference_id)
+WHERE reason='ad_view_reward' AND reference_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS bot_faq (
   id TEXT PRIMARY KEY,
