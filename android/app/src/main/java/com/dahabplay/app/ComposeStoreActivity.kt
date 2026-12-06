@@ -1180,7 +1180,7 @@ class ComposeStoreActivity : ComponentActivity() {
             }
             val request = DownloadManager.Request(uri)
                 .setTitle("تنزيل من دهب بلاي")
-                .setDescription("ملف تطبيق من مصدر المتجر")
+                .setDescription("جارٍ تنزيل التطبيق: $packageName")
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
@@ -1189,11 +1189,16 @@ class ComposeStoreActivity : ComponentActivity() {
             // Preserve the signed-in user session so completed downloads can earn configured points.
             if (sessionCookie.isNotBlank()) request.addRequestHeader("Cookie", sessionCookie)
             val downloadId = manager.enqueue(request)
-            pendingInstallDownloads[downloadId] = packageName
-            getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
+            val persisted = getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
                 .putString("pending_install_$downloadId", packageName)
-                .apply()
-            notify("بدأ تنزيل التطبيق. تابع التقدم من إشعارات الجهاز؛ سيُفحص الملف قبل فتح مثبت أندرويد.")
+                .commit()
+            if (!persisted) {
+                runCatching { manager.remove(downloadId) }
+                notify("تعذر حفظ حالة التنزيل بأمان؛ أُوقف التنزيل. حاول مجدداً.")
+                return
+            }
+            pendingInstallDownloads[downloadId] = packageName
+            notify("بدأ تنزيل $packageName. تابع الحجم والتقدم من إشعار أندرويد؛ سيُفحص الملف قبل التثبيت.")
         } catch (_: Exception) {
             notify("تعذر بدء التنزيل. تحقق من اتصال الإنترنت وحاول مجدداً.")
         }
