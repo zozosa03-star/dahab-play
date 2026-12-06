@@ -883,6 +883,29 @@ test("owner-created text ads save destination, placement and automatic expiry", 
   assert.ok(save.values.some(value => typeof value === "string" && value.includes(" ")), "schedule timestamps use SQLite datetime format");
 });
 
+test("owner-created ads can be saved without a destination URL", async () => {
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      return { bind(...values) {
+        return {
+          first: async () => null,
+          run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; }
+        };
+      } };
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/ads/manage", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ title: "إعلان بلا رابط", content_type: "text", text_content: "شاهد العرض داخل التطبيق", placement: "home_banner", duration_days: 7, enabled: true })
+  }), { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB });
+  assert.equal(response.status, 201);
+  const save = statements.find(item => /INSERT INTO ads/.test(item.sql));
+  assert.ok(save);
+  assert.equal(save.values[11], null, "an omitted destination is stored as SQL NULL");
+});
+
 test("re-enabling an expired owner ad starts a fresh campaign window", async () => {
   const statements = [];
   const DB = {
