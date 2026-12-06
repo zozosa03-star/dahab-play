@@ -144,3 +144,21 @@ test("Android requests exact-alarm access after notification permission and rest
   assert.match(activity, /if \(requestCode == 4101\)[\s\S]*?requestExactAlarmPermissionIfNeeded\(\);/);
   assert.match(activity, /PrayerScheduler\.restore\(this\);/);
 });
+
+
+test("owner-managed ads expose and render all configured storefront placements", async () => {
+  const [html, app, worker, admin, migration] = await Promise.all([
+    read("../public/index.html"), read("../public/app.js"), read("../index.js"),
+    read("../public/admin.html"), read("../migrations/0012_ad_display_placements.sql")
+  ]);
+  const placements = ["home_banner","text_ticker","image_slider","video_slot","gif_slot","bottom_banner"];
+  for (const placement of placements) {
+    assert.ok(worker.includes(placement), "worker supports " + placement);
+    assert.ok(admin.includes('value="' + placement + '"'), "owner can select " + placement);
+    if (placement !== "home_banner") assert.ok(html.includes('data-ad-slot="' + placement + '"'), "store has " + placement + " slot");
+    assert.ok(app.includes(placement), "storefront renderer maps " + placement);
+    assert.ok(migration.includes(placement), "database migration allows " + placement);
+  }
+  assert.match(worker, /SELECT id,title,html_code,placement FROM ads/);
+  assert.match(worker, /placement=excluded\\.placement/);
+});
