@@ -22,8 +22,6 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -38,7 +36,6 @@ public class NativePrayerActivity extends Activity {
     private int GOLD, BG, PANEL, TEXT, MUTED;
     private static final int PRIMARY_TEXT = 0xFF201B11;
     private boolean isDarkMode = true;
-    private static final int REQUEST_AUDIO = 8110;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private LinearLayout content;
     private EditText city, country;
@@ -119,11 +116,11 @@ public class NativePrayerActivity extends Activity {
         adhan.setText("تشغيل ملف الأذان عند دخول وقت الصلاة");
         styleCheck(adhan);
         content.addView(adhan,space());
-        audioStatus = text(audioFile().isFile()?"يوجد ملف أذان محفوظ على الهاتف.":"لم تختر ملف أذان بعد.",13,MUTED,false);
+        String selectedSound = getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE).getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID);
+        audioStatus = text("الصوت المختار: " + AdhanAudioCatalog.label(selectedSound),13,MUTED,false);
         content.addView(audioStatus,spaceSmall());
-        content.addView(button("اختيار ملف صوت الأذان",false,v -> chooseAudio()),spaceSmall());
+        content.addView(button("اختيار صوت الأذان",false,v -> chooseAdhanSound()),spaceSmall());
         content.addView(button("تجربة صوت الأذان",false,v -> previewAdhan()),spaceSmall());
-        content.addView(button("حذف ملف الأذان",false,v -> clearAudio()),spaceSmall());
 
         content.addView(button("حفظ الإعدادات",true,v -> saveSettings()),space());
         content.addView(button("أذونات الإشعارات والمنبهات",false,v -> requestPermissionsForPrayer()),spaceSmall());
@@ -247,50 +244,39 @@ public class NativePrayerActivity extends Activity {
         }
     }
 
-    private void chooseAudio() {
-        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        pick.addCategory(Intent.CATEGORY_OPENABLE); pick.setType("audio/*");
-        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try { startActivityForResult(pick,REQUEST_AUDIO); }
-        catch(Exception e) { audioStatus.setText("تعذر فتح ملفات الهاتف."); }
-    }
-
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
-        super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode!=REQUEST_AUDIO||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
-        Uri uri=data.getData();
-        String mime=getContentResolver().getType(uri);
-        if(mime==null||!mime.startsWith("audio/")) { audioStatus.setText("اختر ملفاً صوتياً صالحاً."); return; }
-        File target=audioFile();
-        long total=0;
-        try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(target)) {
-            if(in==null)throw new Exception("تعذر قراءة الملف.");
-            byte[] buffer=new byte[8192];int n;
-            while((n=in.read(buffer))!=-1) { total+=n;if(total>30L*1024L*1024L)throw new Exception("الحد الأقصى لحجم الصوت 30 ميغابايت.");out.write(buffer,0,n); }
-            if(total==0)throw new Exception("الملف فارغ.");
-            audioStatus.setText("تم حفظ ملف الأذان داخل التطبيق.");
-        } catch(Exception e) {
-            target.delete();
-            audioStatus.setText(e.getMessage()==null?"تعذر حفظ الملف الصوتي.":e.getMessage());
-        }
+    private void chooseAdhanSound() {
+        String[] labels = AdhanAudioCatalog.labels();
+        String[] ids = AdhanAudioCatalog.ids();
+        String selected = getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE)
+            .getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID);
+        int checked = 0;
+        for (int i = 0; i < ids.length; i++) if (ids[i].equals(selected)) checked = i;
+        new AlertDialog.Builder(this)
+            .setTitle("اختر صوت الأذان")
+            .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                String id = ids[which];
+                getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE).edit()
+                    .putString("adhan_sound_id", id).apply();
+                audioStatus.setText("الصوت المختار: " + labels[which]);
+                dialog.dismiss();
+            })
+            .setNegativeButton("إلغاء", null)
+            .show();
     }
 
     private void previewAdhan() {
-        if(!audioFile().isFile()||audioFile().length()==0) { audioStatus.setText("اختر ملف أذان أولاً."); return; }
+        String selected = getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE)
+            .getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID);
+        Intent play = new Intent(this, AdhanPlaybackService.class);
+        play.putExtra("sound_id", selected);
         try {
-            Intent play=new Intent(this,AdhanPlaybackService.class);
-            if(Build.VERSION.SDK_INT>=26)startForegroundService(play);else startService(play);
-            audioStatus.setText("بدأ تشغيل تجربة الأذان.");
-        } catch(Exception e) { audioStatus.setText("تعذر تشغيل ملف الأذان."); }
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(play); else startService(play);
+            audioStatus.setText("جارٍ تشغيل معاينة صوت الأذان… يلزم اتصال بالإنترنت.");
+        } catch (Exception e) {
+            audioStatus.setText("تعذر تشغيل معاينة الأذان.");
+        }
     }
 
-    private void clearAudio() {
-        boolean deleted=!audioFile().exists()||audioFile().delete();
-        audioStatus.setText(deleted?"تم حذف ملف الأذان.":"تعذر حذف ملف الأذان.");
-        if(deleted) getSharedPreferences(PrayerScheduler.PREFS,MODE_PRIVATE).edit().putBoolean("adhan_enabled",false).apply();
-    }
-
-    private File audioFile() { return new File(getFilesDir(),"adhan_audio"); }
     private void styleCheck(CheckBox c) { c.setTextColor(TEXT); c.setButtonTintList(android.content.res.ColorStateList.valueOf(0xFFDAB14E)); }
     private EditText field(String hint) { EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setTextColor(TEXT);e.setHintTextColor(MUTED);e.setPadding(dp(12),0,dp(12),0);e.setBackgroundColor(PANEL);return e; }
     private TextView text(String value,int size,int color,boolean bold) { TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,1);return t; }
