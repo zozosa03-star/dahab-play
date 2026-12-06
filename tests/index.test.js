@@ -152,6 +152,18 @@ test("built-in app directory remains visible when the D1 catalog request fails",
   assert.doesNotMatch(source, /if \(!response\.ok\) throw new Error\("catalog_unavailable"\)/);
 });
 
+test("home featured apps fall back to the built-in directory when D1 is unavailable", async () => {
+  const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  const start = source.indexOf("async function loadHomeFeaturedApps()");
+  const end = source.indexOf("const homeFeaturedGrid", start);
+  assert.ok(start >= 0 && end > start, "home featured app loader must exist");
+  const loader = source.slice(start, end);
+  assert.match(loader, /let data = \{ apps: \[\] \};/);
+  assert.match(loader, /if \(response\.ok\) data = await response\.json\(\);/);
+  assert.match(loader, /using built-in entries/);
+  assert.match(loader, /const all = \[\.\.\.verified, \.\.\.officialCompanyApps\];/);
+});
+
 test("official app directory includes the additional verified publisher destinations", async () => {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   for (const name of ["Brave Browser", "Proton Mail", "Proton VPN", "Bitwarden", "Microsoft 365", "Adobe Acrobat Reader", "Google Meet", "Amazon Shopping", "Shazam", "Notion"]) {
