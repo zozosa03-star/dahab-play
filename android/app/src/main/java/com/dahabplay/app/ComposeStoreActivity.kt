@@ -368,10 +368,14 @@ class ComposeStoreActivity : ComponentActivity() {
 
     private fun installVerifiedApk(file: File) {
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            pendingInstallFile = file
-            getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
+            val saved = getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
                 .putString("pending_install_file", file.absolutePath)
-                .apply()
+                .commit()
+            if (!saved) {
+                android.widget.Toast.makeText(this, "تعذر حفظ خطوة التثبيت بأمان؛ أعد المحاولة.", android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+            pendingInstallFile = file
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             android.widget.Toast.makeText(this, "فعّل السماح بالتثبيت من دهب بلاي، وسيُستكمل التثبيت عند عودتك.", android.widget.Toast.LENGTH_LONG).show()
             return
