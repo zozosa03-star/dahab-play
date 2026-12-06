@@ -1882,19 +1882,20 @@ export default {
           return json({ error: "confirmation_required", message: "هذا الاستعلام قد يحذف أو يغيّر بيانات أو بنية. أكّد التنفيذ صراحةً." }, 409);
         }
         try {
+          const isRead = /^(SELECT\\b|EXPLAIN\\b)/.test(normalized);
+          // Log the attempt first; if audit logging is unavailable, do not run the SQL.
+          try {
+            await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+              .bind(crypto.randomUUID(), uid, "owner_sql_console", "database", "d1", JSON.stringify({ statement: normalized.slice(0, 180), read_only: isRead, outcome: "started" })).run();
+          } catch (auditError) {
+            console.error("SQL console audit log failed", String(auditError?.message || auditError).slice(0, 160));
+            return json({ error: "sql_audit_failed", message: "لم يُنفّذ الاستعلام لأن تسجيله في سجل الحماية تعذّر." }, 503);
+          }
           const prepared = env.DB.prepare(statement);
           const query = params.length ? prepared.bind(...params) : prepared;
-          const isRead = /^(SELECT\b|EXPLAIN\b)/.test(normalized);
           const result = isRead ? await query.all() : await query.run();
           const rows = isRead ? (result.results || []) : [];
           const changes = Number(result?.meta?.changes || 0);
-          try {
-            await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
-              .bind(crypto.randomUUID(), uid, "owner_sql_console", "database", "d1", JSON.stringify({ statement: normalized.slice(0, 180), read_only: isRead, changes })).run();
-          } catch (auditError) {
-            console.error("SQL console audit log failed", String(auditError?.message || auditError).slice(0, 160));
-            return json({ error: "sql_audit_failed", message: "لم يُعتمد تنفيذ الاستعلام لأن تسجيله في سجل الحماية تعذّر." }, 503);
-          }
           return json({ ok: true, read_only: isRead, rows, row_count: rows.length, changes, message: isRead ? "اكتمل الاستعلام." : "تم تنفيذ الاستعلام وتسجيله في سجل الحماية." }, 200, { "cache-control": "no-store" });
         } catch (error) {
           return json({ error: "sql_execution_failed", message: String(error?.message || "تعذر تنفيذ الاستعلام.").slice(0, 500) }, 400);
