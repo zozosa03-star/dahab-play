@@ -128,13 +128,16 @@ test("download route does not expose unapproved or invalid app ids", async () =>
 
 
 test("owner can list apps awaiting review", async () => {
+  const columns = ["source_url","source_kind","source_label","license","icon_checked_at","points_reward"].map(name => ({ name }));
   const DB = {
     prepare(sql) {
-      if (sql.startsWith("PRAGMA table_info(apps)")) {
-        return { all: async () => ({ results: ["source_url","source_kind","source_label","license","icon_checked_at","points_reward"].map(name => ({ name })) }) };
-      }
-      if (sql.startsWith("CREATE INDEX")) return { run: async () => ({ success: true }) };
-      return { bind: (...values) => ({ all: async () => ({ results: [{ id: "11111111-1111-4111-8111-111111111111", status: values[0] }] }) }) };
+      const statement = {
+        bind(...values) { statement.values = values; return statement; },
+        all: async () => ({ results: sql.includes("PRAGMA table_info(apps)") ? columns : [{ id: "11111111-1111-4111-8111-111111111111", status: statement.values?.[0] || "pending_review", points_reward: 2 }] }),
+        first: async () => ({ uid: "owner-1", role: "owner", status: "active" }),
+        run: async () => ({ meta: { changes: 1 }, success: true })
+      };
+      return statement;
     }
   };
   const response = await worker.fetch(request("/api/owner/apps", {
@@ -144,22 +147,23 @@ test("owner can list apps awaiting review", async () => {
     OWNER_UID: "owner-1",
     DB
   });
-  assert.equal(response.status, 200);
   const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
   assert.equal(body.apps[0].status, "pending_review");
 });
 
 test("owner can set an independent reward amount for an app or game", async () => {
   const calls = [];
+  const columns = ["source_url","source_kind","source_label","license","icon_checked_at","points_reward"].map(name => ({ name }));
   const DB = {
     prepare(sql) {
-      if (sql.startsWith("PRAGMA table_info(apps)")) {
-        return { all: async () => ({ results: ["source_url","source_kind","license","icon_checked_at","points_reward"].map(name => ({ name })) }) };
-      }
-      if (sql.startsWith("CREATE INDEX")) return { run: async () => ({ success: true }) };
-      return { bind(...values) {
-        return { run: async () => { calls.push({ sql, values }); return { meta: { changes: 1 }, success: true }; } };
-      } };
+      const statement = {
+        bind(...values) { statement.values = values; return statement; },
+        all: async () => ({ results: sql.includes("PRAGMA table_info(apps)") ? columns : [] }),
+        first: async () => ({ uid: "owner-1", role: "owner", status: "active" }),
+        run: async () => { calls.push({ sql, values: statement.values || [] }); return { meta: { changes: 1 }, success: true }; }
+      };
+      return statement;
     }
   };
   const response = await worker.fetch(request("/api/owner/apps/11111111-1111-4111-8111-111111111111/points", {
@@ -171,7 +175,8 @@ test("owner can set an independent reward amount for an app or game", async () =
     OWNER_UID: "owner-1",
     DB
   });
-  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
   assert.ok(calls.some(call => call.sql.includes("UPDATE apps SET points_reward=?") && call.values[0] === 7));
   assert.ok(calls.some(call => call.sql.includes("INSERT INTO audit_log")));
 });
