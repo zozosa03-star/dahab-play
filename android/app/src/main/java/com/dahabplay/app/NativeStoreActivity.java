@@ -40,6 +40,7 @@ public class NativeStoreActivity extends Activity {
     private JSONArray catalog = new JSONArray();
     private JSONArray categories = new JSONArray();
     private String selectedCategory = "";
+    private boolean detailsOpen = false;
 
     private int gold = Color.rgb(218, 175, 75);
     private int black = Color.rgb(12, 12, 14);
@@ -185,6 +186,7 @@ public class NativeStoreActivity extends Activity {
     }
 
     private void loadCatalog(String query) {
+        detailsOpen = false;
         content.removeAllViews();
         content.addView(label("عم نحضّر المتجر...", 16, gold, true));
         io.execute(() -> {
@@ -281,6 +283,7 @@ public class NativeStoreActivity extends Activity {
     }
 
     private void showDetails(JSONObject app) {
+        detailsOpen = true;
         final String name = app.optString("name", "التطبيق");
         final String description = app.optString("description", "لا يوجد وصف متاح حالياً.");
         final String source = app.optString("source_url", "");
@@ -371,7 +374,7 @@ public class NativeStoreActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (!"home".equals(current) || content.getChildCount() > 0) {
+        if (detailsOpen) {
             loadCatalog(search.getText().toString().trim());
         } else {
             super.onBackPressed();
