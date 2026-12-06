@@ -95,6 +95,7 @@ class ComposeStoreActivity : ComponentActivity() {
     private var cloudStoreSections by mutableStateOf(storeSections)
     private var cloudHomeModules by mutableStateOf(setOf("text", "image_slider", "video", "gif", "bottom_banner"))
     private val pendingInstallDownloads = mutableMapOf<Long, String>()
+    private val installDownloadsInFlight = mutableSetOf<Long>()
     private var pendingInstallFile: File? = null
     private val installDownloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -110,26 +111,32 @@ class ComposeStoreActivity : ComponentActivity() {
         val packageName = pendingInstallDownloads[id]
             ?: preferences.getString("pending_install_$id", null)
             ?: return
+        // The completion broadcast and onResume recovery can arrive together.
+        if (!installDownloadsInFlight.add(id)) return
         lifecycleScope.launch {
-            val verification = withContext(Dispatchers.IO) {
-                runCatching { copyAndVerifyDownloadedApk(manager, id, packageName) }
+            try {
+                val verification = withContext(Dispatchers.IO) {
+                    runCatching { copyAndVerifyDownloadedApk(manager, id, packageName) }
+                }
+                // The verified copy is stored privately; remove the DownloadManager entry either way.
+                runCatching { manager.remove(id) }
+                pendingInstallDownloads.remove(id)
+                preferences.edit().remove("pending_install_$id").apply()
+                val verifiedFile = verification.getOrNull()
+                if (verifiedFile == null) {
+                    val reason = verification.exceptionOrNull()?.message
+                        ?: "تعذر التحقق من ملف التطبيق"
+                    android.widget.Toast.makeText(
+                        this@ComposeStoreActivity,
+                        "أُوقف التثبيت: $reason",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    return@launch
+                }
+                installVerifiedApk(verifiedFile)
+            } finally {
+                installDownloadsInFlight.remove(id)
             }
-            // The verified copy is stored privately; remove the DownloadManager entry either way.
-            runCatching { manager.remove(id) }
-            pendingInstallDownloads.remove(id)
-            preferences.edit().remove("pending_install_$id").apply()
-            val verifiedFile = verification.getOrNull()
-            if (verifiedFile == null) {
-                val reason = verification.exceptionOrNull()?.message
-                    ?: "تعذر التحقق من ملف التطبيق"
-                android.widget.Toast.makeText(
-                    this@ComposeStoreActivity,
-                    "أُوقف التثبيت: $reason",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
-                return@launch
-            }
-            installVerifiedApk(verifiedFile)
         }
     }
 
