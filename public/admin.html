@@ -135,7 +135,18 @@ for(const key of storeThemeColorKeys){
  $("#store-theme-form")?.elements[key]?.addEventListener("input",()=>syncStoreThemeField(key,"color"));
  $("#store-theme-form")?.elements[key+"_hex"]?.addEventListener("input",()=>syncStoreThemeField(key,"hex"));
 }
-$("#store-theme-form")?.elements.theme?.addEventListener("change",renderStoreThemePreview);
+$("#store-theme-form")?.elements.theme?.addEventListener("change",()=>{
+ const form=$("#store-theme-form"),light=form.elements.theme.value==="light";
+ const palette=light
+  ?{primary:"#9B741D",background:"#F7F4EC",surface:"#FFFFFF",text:"#211D15",accent:"#B17A16",adText:"#241F16",adBackground:"#EFE6D3",adAccent:"#9B741D"}
+  :{...defaultStoreTheme};
+ for(const [key,value] of Object.entries(palette)){
+  form.elements[key].value=value;
+  form.elements[key+"_hex"].value=value;
+ }
+ renderStoreThemePreview();
+ $("#store-theme-status").textContent=light?"تم اختيار لوحة فاتحة. يمكنك تعديل أي لون قبل الحفظ.":"تم اختيار لوحة الأسود والذهبي. يمكنك تعديل أي لون قبل الحفظ.";
+});
 $("#store-theme-json-apply")?.addEventListener("click",()=>{
  const input=$("#store-theme-json"),status=$("#store-theme-json-status");
  try{
