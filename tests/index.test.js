@@ -1322,7 +1322,7 @@ test("owner app deletion reports pending cloud APK cleanup without restoring the
   const result = await response.json();
   assert.equal(result.ok, true);
   assert.equal(result.storage_cleanup_pending, true);
-  assert.match(result.message, /تعذّر تأكيد حذف ملفه/);
+  assert.match(result.message, /تعذّر تأكيد حذف جميع ملفاته/);
 });
 
 test("owner 2113 importer rejects unauthenticated requests", async () => {
