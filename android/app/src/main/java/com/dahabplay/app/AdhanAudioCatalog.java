@@ -2,9 +2,8 @@ package com.dahabplay.app;
 
 /**
  * The prayer sound picker is intentionally limited to Mishary Rashid Alafasy.
- * Islamweb identifies this recording as his adhan. Its page is a listening
- * reference only; redistribution/offline bundling permission and a verified
- * direct media URL have not yet been established.
+ * Uses AlAdhan's published "Yet Another Adhan" CDN stream. This is online
+ * playback only; the recording is not bundled or redistributed in the APK.
  */
 final class AdhanAudioCatalog {
     static final String DEFAULT_ID = "mishary";
@@ -19,12 +18,14 @@ final class AdhanAudioCatalog {
     static String label(String id) { return LABELS[0]; }
 
     static String credit(String id) {
-        return "التسجيل منسوب للشيخ مشاري راشد العفاسي على إسلام ويب.\n"
-            + "للاستماع: https://audio.islamweb.net/audio/info/206930\n"
-            + "لم يتم التحقق بعد من إذن إعادة التوزيع أو رابط ملف مباشر.";
+        return "الشيخ: مشاري راشد العفاسي · التسجيل: Yet Another Adhan\n"
+            + "المصدر: AlAdhan.com · تشغيل عبر الإنترنت فقط، ولا يُضمّن ملف الصوت داخل APK.\n"
+            + "صفحة المصدر: https://aladhan.com/download-adhans";
     }
 
-    static String url(String id) { return ""; }
+    static String url(String id) {
+        return "https://cdn.aladhan.com/audio/adhans/a9.mp3";
+    }
 
     static boolean isValid(String id) { return "mishary".equals(id); }
 }
