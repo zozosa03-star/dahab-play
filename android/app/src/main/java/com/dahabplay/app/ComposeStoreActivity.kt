@@ -1545,44 +1545,16 @@ private fun StoreRoot(
             ) {
                 if (selected == "رئيسية") {
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = searchText,
-                                onValueChange = { searchText = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                label = { Text("ابحث عن تطبيق أو لعبة أو كتاب") },
-                                trailingIcon = {
-                                    IconButton(onClick = { appliedQuery = searchText.trim(); selected = "تطبيقات" }) {
-                                        Icon(Icons.Default.Search, contentDescription = "بحث", tint = Gold)
-                                    }
-                                }
-                            )
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF090909)),
-                                shape = RoundedCornerShape(22.dp),
-                                modifier = Modifier.fillMaxWidth().border(1.5.dp, Gold, RoundedCornerShape(22.dp))
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(18.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("DAHAB PLAY", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                        Text("دهب بلاي", color = Color(0xFFFFD65A), fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("كل ما تحتاجه في مكان واحد", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("اكتشف محتوى مختاراً وعروضاً جديدة", color = Color(0xFFD8D1C2), fontSize = 12.sp)
-                                        Button(
-                                            onClick = { selected = "تطبيقات"; appliedQuery = ""; openedApp = null },
-                                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF17120A))
-                                        ) {
-                                            Text("اكتشف الآن", fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    Text("◇", color = Gold, fontSize = 72.sp, fontWeight = FontWeight.Bold)
-                                }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("إعلانات وعروض دهب بلاي", color = Gold, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("عروض المالك والمعلنين — اضغط على الإعلان لمعرفة التفاصيل", color = Ink.copy(alpha = .7f), fontSize = 11.sp)
                             }
+                            Text("✦", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
