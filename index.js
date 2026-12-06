@@ -2372,9 +2372,16 @@ export default {
         try {
           const app = await env.DB.prepare("SELECT id,object_key,name FROM apps WHERE id=?").bind(appId).first();
           if (!app) return json({ error: "app_not_found", message: "التطبيق غير موجود أو سبق حذفه." }, 404);
-          await env.DB.prepare("DELETE FROM user_library WHERE app_id=?").bind(appId).run();
-          await env.DB.prepare("DELETE FROM app_updates WHERE app_id=?").bind(appId).run();
-          await env.DB.prepare("DELETE FROM apps WHERE id=?").bind(appId).run();
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM reward_redemptions WHERE offer_id IN (SELECT id FROM reward_offers WHERE app_id=?)").bind(appId),
+            env.DB.prepare("DELETE FROM reward_offers WHERE app_id=?").bind(appId),
+            env.DB.prepare("DELETE FROM app_point_claims WHERE app_id=?").bind(appId),
+            env.DB.prepare("DELETE FROM app_point_rewards WHERE app_id=?").bind(appId),
+            env.DB.prepare("DELETE FROM app_reviews WHERE app_id=?").bind(appId),
+            env.DB.prepare("DELETE FROM user_library WHERE app_id=?").bind(appId),
+            env.DB.prepare("DELETE FROM app_updates WHERE app_id=?").bind(appId),
+            env.DB.prepare("DELETE FROM apps WHERE id=?").bind(appId)
+          ]);
           if (app.object_key && storage?.delete) {
             try { await storage.delete(app.object_key); }
             catch (error) { console.error("Deleted app storage cleanup failed:", String(error?.message || error).slice(0,160)); }
