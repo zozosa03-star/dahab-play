@@ -1399,10 +1399,11 @@ advertiseForm?.addEventListener("submit", async event => {
   function safeUrl(value){
     try{const u=new URL(value,location.origin);return (u.protocol==="https:"||u.origin===location.origin||(u.protocol==="http:"&&u.hostname==="app.syriatel.sy"))?u.href:"";}catch{return "";}
   }
-  function cleanNode(node){
+  function cleanNode(node,allowCreativeLinks=true){
     if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent||"");
     if(node.nodeType!==Node.ELEMENT_NODE||!allowedTags.has(node.tagName))return document.createDocumentFragment();
     if(node.tagName==="STYLE")return document.createDocumentFragment();
+    if(node.tagName==="A"&&!allowCreativeLinks){const children=document.createDocumentFragment();for(const child of node.childNodes)children.append(cleanNode(child,false));return children;}
     const el=document.createElement(node.tagName.toLowerCase());
     const inlineStyle=safeDeclarations(node.getAttribute("style")||"");if(inlineStyle)el.setAttribute("style",inlineStyle);
     const classes=(node.getAttribute("class")||"").split(/\s+/).filter(name=>/^[\w-]{1,60}$/.test(name)).join(" ");if(classes)el.className=classes;
@@ -1410,21 +1411,21 @@ advertiseForm?.addEventListener("submit", async event => {
     if(node.tagName==="IMG"){const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();el.src=src;el.alt=(node.getAttribute("alt")||"إعلان").slice(0,120);el.loading="eager";}
     if(node.tagName==="SOURCE"){const src=safeUrl(node.getAttribute("src")||"");if(!src)return document.createDocumentFragment();el.src=src;const type=node.getAttribute("type")||"";if(/^video\/(mp4|webm|ogg)$/i.test(type))el.type=type;}
     if(node.tagName==="A"){const href=safeUrl(node.getAttribute("href")||"");if(!href)return document.createDocumentFragment();el.href=href;el.target="_self";el.rel="noopener noreferrer sponsored";}
-    for(const child of node.childNodes)el.append(cleanNode(child));
+    for(const child of node.childNodes)el.append(cleanNode(child,allowCreativeLinks));
     return el;
   }
   function renderAd(root,ad){
+    const destination=safeUrl(String(ad.target_url||""));
     const parsed=new DOMParser().parseFromString(ad.html_code,"text/html");
     const fragment=document.createDocumentFragment();
     for(const styleNode of parsed.querySelectorAll("style")){
       const safe=safeStyleSheet(styleNode.textContent||"",root);
       if(safe){const style=document.createElement("style");style.textContent=safe;fragment.append(style);}
     }
-    for(const child of parsed.body.childNodes)fragment.append(cleanNode(child));
+    for(const child of parsed.body.childNodes)fragment.append(cleanNode(child,Boolean(destination)));
     if(!fragment.childNodes.length)return;
     root.replaceChildren(fragment);root.hidden=false;
     root.setAttribute("aria-label",String(ad.title||"إعلان دهب بلاي").slice(0,120));
-    const destination=safeUrl(String(ad.target_url||""));
     if(destination){
       root.dataset.adDestination=destination;
       root.style.cursor="pointer";
