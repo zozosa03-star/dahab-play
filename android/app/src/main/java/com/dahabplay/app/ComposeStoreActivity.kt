@@ -912,7 +912,7 @@ class ComposeStoreActivity : ComponentActivity() {
                             version = item.optString("version", ""),
                             downloads = item.optInt("downloads", 0),
                             downloadPath = if (item.isNull("download_url")) "" else item.optString("download_url", ""),
-                            iconUrl = if (item.isNull("icon_url")) "" else item.optString("icon_url", ""),
+                            iconUrl = if (item.isNull("icon_url")) "" else item.optString("icon_url", "").let { if (it.startsWith("/")) baseUrl.trimEnd('/') + it else it },
                             packageName = item.optString("package_name", ""),
                             sourceUrl = item.optString("source_url", "")
                         ))
@@ -943,7 +943,7 @@ class ComposeStoreActivity : ComponentActivity() {
                         version = item.optString("version", ""),
                         downloads = item.optInt("downloads", 0),
                         downloadPath = "",
-                        iconUrl = item.optString("icon_url", ""),
+                        iconUrl = item.optString("icon_url", "").let { if (it.startsWith("/")) baseUrl.trimEnd('/') + it else it },
                         packageName = packageName,
                         sourceUrl = item.optString("source_url", "")
                     ))
