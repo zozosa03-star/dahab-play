@@ -1822,3 +1822,12 @@ test("storefront exposes a complete Arabic FAQ page from navigation and footer",
   assert.match(faqHtml, /href="\/privacy\.html"/);
   assert.match(faqHtml, /href="\/permissions\.html"/);
 });
+
+
+test("service worker refreshes cache for the expanded catalog and FAQ page", async () => {
+  const worker = await readFile(new URL("../public/service-worker.js", import.meta.url), "utf8");
+  assert.match(worker, /dahab-play-shell-v88/);
+  assert.match(worker, /"\/faq\.html"/);
+  assert.match(worker, /"\/official-app-catalog\.json"/);
+  assert.match(worker, /app\.js\?v=20261206-full-catalog-1/);
+});
