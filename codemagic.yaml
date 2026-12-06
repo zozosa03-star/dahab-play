@@ -24,7 +24,7 @@ workflows:
           java -version
           test -n "$ANDROID_SDK_ROOT"
           echo "Android SDK: $ANDROID_SDK_ROOT"
-      - name: Install Android SDK 37
+      - name: Install Android SDK 36
         script: |
           set -e
           if command -v sdkmanager >/dev/null 2>&1; then
@@ -79,7 +79,7 @@ workflows:
               :app:assembleRelease
             APK="$CM_BUILD_DIR/android/app/build/outputs/apk/release/app-release.apk"
             test -s "$APK"
-            APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
+            APKSIGNER="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
             test -x "$APKSIGNER"
             "$APKSIGNER" verify --verbose --print-certs "$APK"
           else
