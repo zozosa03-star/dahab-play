@@ -12,6 +12,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -33,10 +34,12 @@ import java.util.concurrent.Executors;
 public class NativeStoreActivity extends Activity {
     private static final String BASE = "https://dahab-play.zozosa03.workers.dev";
     private final ExecutorService io = Executors.newFixedThreadPool(3);
-    private LinearLayout root, content, nav;
+    private LinearLayout root, content, nav, categoryBar;
     private EditText search;
     private String current = "home";
     private JSONArray catalog = new JSONArray();
+    private JSONArray categories = new JSONArray();
+    private String selectedCategory = "";
 
     private int gold = Color.rgb(218, 175, 75);
     private int black = Color.rgb(12, 12, 14);
@@ -47,6 +50,7 @@ public class NativeStoreActivity extends Activity {
         getWindow().setStatusBarColor(black);
         getWindow().setNavigationBarColor(black);
         buildShell();
+        loadCategories();
         loadCatalog("");
     }
 
@@ -95,6 +99,14 @@ public class NativeStoreActivity extends Activity {
         root.addView(search, sp);
         search.setOnEditorActionListener((v, action, event) -> { loadCatalog(search.getText().toString().trim()); return true; });
 
+        HorizontalScrollView categoryScroll = new HorizontalScrollView(this);
+        categoryScroll.setHorizontalScrollBarEnabled(false);
+        categoryBar = new LinearLayout(this);
+        categoryBar.setOrientation(LinearLayout.HORIZONTAL);
+        categoryBar.setPadding(12, 0, 12, 10);
+        categoryScroll.addView(categoryBar);
+        root.addView(categoryScroll, new LinearLayout.LayoutParams(-1, -2));
+
         ScrollView scroll = new ScrollView(this);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -113,6 +125,7 @@ public class NativeStoreActivity extends Activity {
             nav.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
             tab.setOnClickListener(v -> {
                 current = item[1];
+                selectedCategory = "";
                 if ("account".equals(current)) {
                     startActivity(new Intent(this, MainActivity.class));
                 } else {
@@ -123,13 +136,61 @@ public class NativeStoreActivity extends Activity {
         root.addView(nav);
     }
 
+    private void loadCategories() {
+        io.execute(() -> {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(BASE + "/api/categories").openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(12000);
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = r.readLine()) != null) body.append(line);
+                }
+                JSONArray result = new JSONObject(body.toString()).optJSONArray("categories");
+                categories = result == null ? new JSONArray() : result;
+                runOnUiThread(() -> renderCategories());
+            } catch (Exception ignored) {
+                // Category loading is optional; the full catalog remains available.
+            } finally { if (c != null) c.disconnect(); }
+        });
+    }
+
+    private void renderCategories() {
+        categoryBar.removeAllViews();
+        addCategoryChip("الكل", "");
+        for (int i = 0; i < categories.length(); i++) {
+            JSONObject category = categories.optJSONObject(i);
+            if (category == null) continue;
+            String name = category.optString("name", "").trim();
+            String slug = category.optString("slug", "").trim();
+            if (!name.isEmpty() && !slug.isEmpty()) addCategoryChip(name, slug);
+        }
+    }
+
+    private void addCategoryChip(String name, String slug) {
+        TextView chip = label(name, 13, Color.WHITE, true);
+        chip.setGravity(Gravity.CENTER);
+        chip.setPadding(16, 9, 16, 9);
+        chip.setBackground(shape(slug.equals(selectedCategory) ? 0xff806020 : panel, 24));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.setMargins(4, 0, 4, 0);
+        categoryBar.addView(chip, params);
+        chip.setOnClickListener(v -> {
+            selectedCategory = slug;
+            renderCategories();
+            loadCatalog(search.getText().toString().trim());
+        });
+    }
+
     private void loadCatalog(String query) {
         content.removeAllViews();
         content.addView(label("عم نحضّر المتجر...", 16, gold, true));
         io.execute(() -> {
             HttpURLConnection c = null;
             try {
-                String endpoint = BASE + "/api/apps?q=" + URLEncoder.encode(query, "UTF-8");
+                String endpoint = BASE + "/api/apps?q=" + URLEncoder.encode(query, "UTF-8") + "&category=" + URLEncoder.encode(selectedCategory, "UTF-8");
                 c = (HttpURLConnection) new URL(endpoint).openConnection();
                 c.setConnectTimeout(12000);
                 c.setReadTimeout(15000);
@@ -198,6 +259,10 @@ public class NativeStoreActivity extends Activity {
         TextView desc = label(description, 12, 0xffc7c7c7, false);
         desc.setMaxLines(2);
         details.addView(desc);
+        String rating = app.isNull("rating") ? "" : app.optString("rating", "");
+        int downloads = app.optInt("downloads", 0);
+        String meta = (rating.isEmpty() ? "بدون تقييم" : "★ " + rating) + "  •  " + downloads + " تنزيل";
+        details.addView(label(meta, 11, 0xffa9a9a9, false));
         TextView action = label("التفاصيل  ›", 13, gold, true);
         card.addView(action);
         card.setOnClickListener(v -> showDetails(app));
@@ -226,7 +291,7 @@ public class NativeStoreActivity extends Activity {
                 "\nالتصنيف: " + app.optString("category", "عام"))
             .setNegativeButton("إغلاق", null)
             .setPositiveButton("فتح المصدر الرسمي", (d, w) -> openUrl(source))
-            .setNeutralButton(download.isEmpty() ? "الموقع الرسمي" : "تنزيل", (d, w) -> openUrl(download.isEmpty() ? source : BASE + download))
+            .setNeutralButton(download.isEmpty() ? "المصدر الرسمي" : "تنزيل", (d, w) -> openUrl(download.isEmpty() ? source : (download.startsWith("https://") ? download : BASE + download)))
             .show();
     }
 
