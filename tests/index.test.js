@@ -2020,4 +2020,8 @@ test("home banner does not replace an ad while its reward timer is running", asy
   assert.match(banner, /if \(reward\.disabled \|\| rewardInProgress\) return/);
   assert.match(banner, /finally \{\s*rewardInProgress = false/);
   assert.match(banner, /if\(document\.hidden\|\|rewardInProgress\)return/);
+  assert.match(banner, /function waitForVisibleSeconds\(seconds,onTick\)/);
+  assert.match(banner, /if\(!document\.hidden\)elapsed\+=Math\.max\(0,now-last\)/);
+  assert.match(banner, /document\.addEventListener\("visibilitychange",onVisibilityChange\)/);
+  assert.match(banner, /await waitForVisibleSeconds\(10,/);
 });
