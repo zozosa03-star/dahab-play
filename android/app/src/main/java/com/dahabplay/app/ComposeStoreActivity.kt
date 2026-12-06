@@ -143,6 +143,8 @@ class ComposeStoreActivity : ComponentActivity() {
                     loadAccountSection = { section -> fetchAccountSection(section) },
                     loadOwnerAds = { fetchOwnerAds() },
                     loadOwnerPendingApps = { fetchOwnerPendingApps() },
+                    loadOwnerAllApps = { fetchOwnerAllApps() },
+                    onDeleteOwnerApp = { id -> deleteOwnerApp(id) },
                     loadOwnerPendingUpdates = { fetchOwnerPendingUpdates() },
                     onReviewOwnerUpdate = { id, approve -> reviewOwnerUpdate(id, approve) },
                     loadOwnerMessages = { fetchOwnerMessages() },
@@ -790,6 +792,21 @@ class ComposeStoreActivity : ComponentActivity() {
         }
     } catch (_: Exception) { emptyList() }
 
+    private suspend fun fetchOwnerAllApps(): List<OwnerPendingApp> = try {
+        val array = apiRequest("api/owner/apps?status=all").optJSONArray("apps") ?: JSONArray()
+        buildList {
+            for (i in 0 until array.length()) {
+                val app = array.optJSONObject(i) ?: continue
+                add(OwnerPendingApp(app.optString("id"), app.optString("name"), app.optString("description"), app.optString("version"), app.optString("category")))
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private suspend fun deleteOwnerApp(id: String): String? = try {
+        apiRequest("api/owner/apps/" + id, "DELETE")
+        null
+    } catch (e: Exception) { e.message ?: "تعذر حذف التطبيق." }
+
     private suspend fun reviewOwnerApp(id: String, approve: Boolean): String? = try {
         val payload = JSONObject().put("status", if (approve) "approved" else "rejected")
         apiRequest("api/owner/apps/" + id + "/review", "POST", payload)
@@ -1109,6 +1126,8 @@ private fun StoreRoot(
     loadAccountSection: suspend (String) -> String,
     loadOwnerAds: suspend () -> List<ManagedAd>,
     loadOwnerPendingApps: suspend () -> List<OwnerPendingApp>,
+    loadOwnerAllApps: suspend () -> List<OwnerPendingApp>,
+    onDeleteOwnerApp: suspend (String) -> String?,
     loadOwnerPendingUpdates: suspend () -> List<OwnerPendingUpdate>,
     onReviewOwnerUpdate: suspend (String, Boolean) -> String?,
     loadOwnerMessages: suspend () -> List<SupportMessage>,
@@ -1177,6 +1196,9 @@ private fun StoreRoot(
     var loadingAds by remember { mutableStateOf(true) }
     var managedAds by remember { mutableStateOf<List<ManagedAd>>(emptyList()) }
     var pendingOwnerApps by remember { mutableStateOf<List<OwnerPendingApp>>(emptyList()) }
+    var ownerAllApps by remember { mutableStateOf<List<OwnerPendingApp>>(emptyList()) }
+    var ownerAppsMessage by remember { mutableStateOf<String?>(null) }
+    var appPendingDelete by remember { mutableStateOf<OwnerPendingApp?>(null) }
     var pendingOwnerUpdates by remember { mutableStateOf<List<OwnerPendingUpdate>>(emptyList()) }
     var ownerMessages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
     var ownerUsers by remember { mutableStateOf<List<OwnerUser>>(emptyList()) }
@@ -1288,6 +1310,11 @@ private fun StoreRoot(
             sectionText = loadAccountSection("لوحة المالك")
             pendingOwnerApps = loadOwnerPendingApps()
             pendingOwnerUpdates = loadOwnerPendingUpdates()
+            sectionBusy = false
+        } else if (selected == "إدارة التطبيقات" && user?.role == "owner") {
+            sectionBusy = true
+            ownerAllApps = loadOwnerAllApps()
+            ownerAppsMessage = null
             sectionBusy = false
         } else if (selected == "مستويات النقاط" && user?.role == "owner") {
             sectionBusy = true
@@ -1554,7 +1581,7 @@ private fun StoreRoot(
                             }
                         }
                     }
-                } else if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "كتالوج 2113", "رفع تطبيق للمالك", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "مدفوعات المطورين")) {
+                } else if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "كتالوج 2113", "رفع تطبيق للمالك", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "إدارة التطبيقات", "مدفوعات المطورين")) {
                     item {
                         Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -2157,6 +2184,29 @@ private fun StoreRoot(
                                     sectionBusy = false
                                 }
                             }, modifier = Modifier.fillMaxWidth()) { Text("تحديث الرسائل") }
+                        } else if (selected == "إدارة التطبيقات") {
+                            if (user?.role != "owner") {
+                                Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("التطبيقات المنشورة والمرفوضة والمعلّقة", color = Emerald, fontWeight = FontWeight.Bold)
+                                ownerAppsMessage?.let { Text(it, color = if (it.startsWith("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
+                                if (ownerAllApps.isEmpty()) Text("لا توجد تطبيقات في القائمة، أو تعذر تحميلها.", color = Ink.copy(alpha = .65f))
+                                ownerAllApps.forEach { app ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth().border(1.dp, Gold, RoundedCornerShape(12.dp))) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(app.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("${app.category} • ${app.version}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+                                            if (app.description.isNotBlank()) Text(app.description, color = Ink, maxLines = 2)
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                                Text("معرّف: ${app.id.take(8)}…", color = Ink.copy(alpha = .5f), fontSize = 10.sp)
+                                                TextButton(onClick = { appPendingDelete = app }) { Text("حذف التطبيق", color = MaterialTheme.colorScheme.error) }
+                                            }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick = { scope.launch { sectionBusy = true; ownerAllApps = loadOwnerAllApps(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("تحديث القائمة") }
+                                if (sectionBusy) CircularProgressIndicator(color = Gold)
+                            }
                         } else if (selected == "إدارة الإعلانات") {
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
@@ -2456,6 +2506,32 @@ private fun StoreRoot(
             }
         }
     }
+    appPendingDelete?.let { app ->
+        AlertDialog(
+            onDismissRequest = { appPendingDelete = null },
+            title = { Text("تأكيد حذف التطبيق") },
+            text = { Text("سيتم حذف «${app.name}» من المتجر وإزالة ارتباطاته من مكتبات المستخدمين. لن يُحذف من الأجهزة التي ثبّته المستخدمون سابقاً.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val target = app
+                    appPendingDelete = null
+                    scope.launch {
+                        sectionBusy = true
+                        val error = onDeleteOwnerApp(target.id)
+                        ownerAppsMessage = error ?: "تم حذف التطبيق من المتجر."
+                        if (error == null) {
+                            ownerAllApps = ownerAllApps.filterNot { it.id == target.id }
+                            pendingOwnerApps = pendingOwnerApps.filterNot { it.id == target.id }
+                        }
+                        sectionBusy = false
+                    }
+                }) { Text("حذف نهائياً", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { appPendingDelete = null }) { Text("إلغاء") }
+            }
+        )
+    }
+
     if (authDialog) {
         AlertDialog(
             onDismissRequest = { if (!authBusy) authDialog = false },
