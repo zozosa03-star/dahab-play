@@ -1866,8 +1866,8 @@ export default {
       }
     }
 
-    // Reward a deliberate ad view only after the viewer has stayed for at least 10 seconds.
-    // The server owns the timer and the ledger write; clients cannot choose the reward amount.
+    // Reward a deliberately started ad view after a server-enforced 10-second interval.
+    // The server owns the timing threshold and ledger write; clients cannot choose the reward amount.
     if (url.pathname === "/api/ads/reward/start" && request.method === "POST") {
       if (!sameOrigin(request)) return json({ error: "bad_origin" }, 403);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
