@@ -1088,3 +1088,15 @@ html[data-cloud-theme="ready"] .hero{
   background:linear-gradient(120deg,var(--store-surface),var(--store-bg))!important;
   color:var(--store-text)!important;border-color:var(--store-primary)!important;
 }
+
+
+/* Cloud-managed advertising placements */
+.ad-slot[hidden]{display:none!important}
+.ad-slot{position:relative;margin:14px auto;padding:10px;border:1px solid rgba(231,184,79,.35);border-radius:16px;background:var(--surface,#1b1a17);overflow:hidden}
+.ad-slot img{display:block;max-width:100%;height:auto;margin-inline:auto;border-radius:12px}
+.ad-slot .cloud-ad-video{display:block;width:100%;max-height:360px;object-fit:contain;border-radius:12px}
+.ad-slot-ticker{white-space:nowrap;overflow:hidden}
+.ad-slot-slider{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory}
+.ad-slot-slider>*{flex:0 0 min(88%,520px);scroll-snap-align:center}
+.ad-slot-video,.ad-slot-gif{max-width:900px}
+.ad-slot-bottom{position:sticky;bottom:0;z-index:20;max-width:100%;border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.25)}
