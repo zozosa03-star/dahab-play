@@ -1881,7 +1881,7 @@ export default {
         const ad = await env.DB.prepare("SELECT id FROM ads WHERE id=? AND enabled=1 AND (starts_at IS NULL OR datetime(starts_at)<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR datetime(ends_at)>CURRENT_TIMESTAMP) LIMIT 1").bind(adId).first();
         if (!ad) return json({ error: "ad_unavailable", message: "هذا الإعلان لم يعد متاحاً." }, 404);
         const proposedId = crypto.randomUUID();
-        await env.DB.prepare("INSERT OR IGNORE INTO ad_view_sessions (id,uid,ad_id,view_day) VALUES (?,?,?,date('now'))").bind(proposedId,user.uid,adId).run();
+        await env.DB.prepare("INSERT INTO ad_view_sessions (id,uid,ad_id,view_day) VALUES (?,?,?,date('now')) ON CONFLICT(uid,ad_id,view_day) DO UPDATE SET started_at=CURRENT_TIMESTAMP WHERE ad_view_sessions.completed_at IS NULL").bind(proposedId,user.uid,adId).run();
         const session = await env.DB.prepare("SELECT id,started_at,completed_at,points_awarded FROM ad_view_sessions WHERE uid=? AND ad_id=? AND view_day=date('now') LIMIT 1").bind(user.uid,adId).first();
         if (!session) return json({ error: "reward_session_failed", message: "تعذر بدء احتساب المشاهدة." }, 503);
         if (session.completed_at) return json({ ok: true, already_rewarded: true, points: Number(session.points_awarded || 2), message: "حصلت على نقاط هذا الإعلان اليوم مسبقاً." });
