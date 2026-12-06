@@ -2376,6 +2376,11 @@ export default {
             "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('reward_redemptions','reward_offers','app_point_claims','app_point_rewards','app_reviews','user_library','app_updates')"
           ).all();
           const availableTables = new Set((optionalTablesResult.results || []).map(row => row.name));
+          const updateObjects = availableTables.has("app_updates")
+            ? await env.DB.prepare("SELECT object_key FROM app_updates WHERE app_id=? AND object_key IS NOT NULL").bind(appId).all()
+            : { results: [] };
+          const storageKeys = [...new Set([app.object_key, ...(updateObjects.results || []).map(row => row.object_key)]
+            .filter(key => typeof key === "string" && key.length > 0))];
           const deletionStatements = [];
           if (availableTables.has("reward_redemptions") && availableTables.has("reward_offers")) {
             deletionStatements.push(env.DB.prepare("DELETE FROM reward_redemptions WHERE offer_id IN (SELECT id FROM reward_offers WHERE app_id=?)").bind(appId));
@@ -2388,15 +2393,15 @@ export default {
           deletionStatements.push(env.DB.prepare("DELETE FROM apps WHERE id=?").bind(appId));
           await env.DB.batch(deletionStatements);
           let storageCleanupPending = false;
-          if (app.object_key) {
+          for (const key of storageKeys) {
             if (!storage?.delete) {
               storageCleanupPending = true;
-            } else {
-              try { await storage.delete(app.object_key); }
-              catch (error) {
-                storageCleanupPending = true;
-                console.error("Deleted app storage cleanup failed:", String(error?.message || error).slice(0,160));
-              }
+              break;
+            }
+            try { await storage.delete(key); }
+            catch (error) {
+              storageCleanupPending = true;
+              console.error("Deleted app storage cleanup failed:", String(error?.message || error).slice(0,160));
             }
           }
           return json({
