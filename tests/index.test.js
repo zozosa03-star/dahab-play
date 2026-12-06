@@ -1841,3 +1841,10 @@ test("native Compose store handles Android system back for drawer, app details, 
   assert.match(source, /openedApp != null -> openedApp = null/);
   assert.match(source, /selected != "رئيسية" -> \{\s*selected = "رئيسية"/);
 });
+
+test("Compose settings open the native prayer and adhan controls", async () => {
+  const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(source, /onOpenPrayer = \{ startActivity\(Intent\(this, NativePrayerActivity::class\.java\)\) \}/);
+  assert.match(source, /onOpenPrayer: \(\) -> Unit/);
+  assert.match(source, /OutlinedButton\(onClick = onOpenPrayer[\s\S]{0,180}مواقيت الصلاة والأذان والتنبيهات/);
+});
