@@ -248,6 +248,19 @@ async function requireOwner(request, env) {
 }
 
 
+async function ensureOwnerAdColumns(env) {
+  const result = await env.DB.prepare("PRAGMA table_info(ads)").all();
+  const columns = new Set((result.results || []).map(column => column.name));
+  if (!columns.size) throw new Error("ads_table_unavailable");
+  if (!columns.has("target_url")) {
+    try { await env.DB.prepare("ALTER TABLE ads ADD COLUMN target_url TEXT").run(); }
+    catch (error) {
+      const refreshed = await env.DB.prepare("PRAGMA table_info(ads)").all();
+      if (!(refreshed.results || []).some(column => column.name === "target_url")) throw error;
+    }
+  }
+}
+
 async function ensureAdInquiryColumns(env) {
   const result = await env.DB.prepare("PRAGMA table_info(ad_inquiries)").all();
   const columns = new Set((result.results || []).map(column => column.name));
@@ -386,7 +399,8 @@ async function ensureAppSourceColumns(env) {
     ["source_kind", "TEXT"],
     ["source_label", "TEXT"],
     ["license", "TEXT"],
-    ["icon_checked_at", "TEXT"]
+    ["icon_checked_at", "TEXT"],
+    ["points_reward", "INTEGER NOT NULL DEFAULT 2"]
   ]) {
     if (columns.has(name)) continue;
     try {
@@ -457,16 +471,16 @@ async function run2113Automation(env, force = false) {
     const gameEntries = eligible.filter(isGameEntry);
     const otherEntries = eligible.filter(item => item.package !== "org.telegram.messenger.web" && !isGameEntry(item));
     const orderedEntries = [...telegramEntries, ...gameEntries, ...otherEntries];
-    let gameRemaining = 85;
+    let gameRemaining = 100;
     if (gameEntries.length) {
       const placeholders = gameEntries.map(() => "?").join(",");
       const gameCountRow = await db.prepare(
         "SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113' AND package_name IN (" + placeholders + ")"
       ).bind(...gameEntries.map(item => item.package)).first();
-      gameRemaining = Math.max(0, 85 - Number(gameCountRow?.total || 0));
+      gameRemaining = Math.max(0, 100 - Number(gameCountRow?.total || 0));
     }
     const countRow = await db.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
-    let remaining = Math.max(0, 150 - Number(countRow?.total || 0));
+    let remaining = Math.max(0, 250 - Number(countRow?.total || 0));
     const limit = Math.min(remaining, Math.max(1, Math.min(5, Number(settings?.batch_size || 5))));
     for (const item of orderedEntries) {
       if (imported + failed >= limit || remaining <= 0) break;
@@ -487,7 +501,7 @@ async function run2113Automation(env, force = false) {
       else { failed++; notes.push("تعذّر: " + cleanText(item.package, 160) + " (" + cleanText(data.error || "import_failed", 80) + ")"); }
     }
     if (failed) status = imported || skipped ? "partial" : "failed";
-    if (remaining <= 0) notes.push("اكتمل الحد المتفق عليه: 150 تطبيقاً.");
+    if (remaining <= 0) notes.push("اكتمل الهدف: 250 عنصراً، منها حتى 100 لعبة.");
   } catch (error) {
     status = "failed";
     notes.push(cleanText(error?.message || "automation_failed", 180));
@@ -888,8 +902,9 @@ async function downloadApprovedApp(appId, request, env) {
   if (!env.DB || !storage?.get) return json({ error: "storage_unavailable" }, 503);
   let app;
   try {
+    await ensureAppSourceColumns(env);
     app = await env.DB.prepare(
-      "SELECT id,name,object_key FROM apps WHERE id=? AND status='approved' LIMIT 1"
+      "SELECT id,name,object_key,COALESCE(points_reward,2) AS points_reward FROM apps WHERE id=? AND status='approved' LIMIT 1"
     ).bind(appId).first();
   } catch {
     return json({ error: "database_error" }, 500);
@@ -912,8 +927,8 @@ async function downloadApprovedApp(appId, request, env) {
           if (user?.uid) {
             try {
               await env.DB.prepare(
-                "INSERT INTO points_ledger (id,uid,delta,reason,reference_id) VALUES (?,?,2,'successful_app_download',?)"
-              ).bind(crypto.randomUUID(), user.uid, appId).run();
+                "INSERT INTO points_ledger (id,uid,delta,reason,reference_id) VALUES (?,?,?,?,?)"
+              ).bind(crypto.randomUUID(), user.uid, Number(app.points_reward ?? 2), "successful_app_download", appId).run();
             } catch {}
           }
           controller.close();
@@ -1406,10 +1421,10 @@ export default {
       let form; try { form=await request.formData(); } catch { return json({error:"invalid_form"},400); }
       const advertiser=cleanText(form.get("advertiser"),100), contact=cleanText(form.get("contact"),160);
       const title=cleanText(form.get("title"),100), description=cleanText(form.get("description"),700);
-      const targetUrl=cleanText(form.get("target_url"),500), adType=cleanText(form.get("ad_type"),24);
+      const targetUrl=cleanText(form.get("target_url"),500), adType=cleanText(form.get("ad_type"),24), placement=cleanText(form.get("placement"),32);
       const htmlCode=typeof form.get("html_code")==="string"?form.get("html_code").trim():"";
       const file=form.get("creative"), hasFile=file instanceof File && file.size>0;
-      if(advertiser.length<2||contact.length<4||title.length<3||description.length<10||!["image","video","banner_file","banner_code"].includes(adType))
+      if(advertiser.length<2||contact.length<4||title.length<3||description.length<10||!["image","video","banner_file","banner_code"].includes(adType)||!["home_banner","text_ticker","image_slider","video_slot","gif_slot","bottom_banner"].includes(placement))
         return json({error:"invalid_fields",message:"عبّي بيانات المعلن واختر نوع الإعلان بشكل صحيح."},400);
       if(targetUrl){try{if(new URL(targetUrl).protocol!=="https:")throw new Error("bad");}catch{return json({error:"invalid_url",message:"رابط الإعلان لازم يبدأ بـ https://."},400);}}
       if(adType==="banner_code"){
@@ -1440,8 +1455,8 @@ export default {
           fileType=file.type;fileSize=file.size;
           await storage.put(fileKey,bytes,{httpMetadata:{contentType:fileType},customMetadata:{inquiryId:id}});
         }
-        await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status,ad_type,file_key,file_name,file_type,file_size,html_code) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?,?)")
-          .bind(id,advertiser,contact,title,description,targetUrl||null,adType,fileKey,fileName,fileType,fileSize,adType==="banner_code"?htmlCode:null).run();
+        await env.DB.prepare("INSERT INTO ad_inquiries (id,advertiser,contact,title,description,target_url,status,ad_type,placement,file_key,file_name,file_type,file_size,html_code) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?,?,?)")
+          .bind(id,advertiser,contact,title,description,targetUrl||null,adType,placement,fileKey,fileName,fileType,fileSize,adType==="banner_code"?htmlCode:null).run();
         return json({ok:true,id,message:"وصل طلبك مع المادة الإعلانية، وسيبقى قيد المراجعة قبل أي نشر أو دفع."},201);
       }catch{if(fileKey){try{await getAppFiles(env)?.delete(fileKey)}catch{}}return json({error:"save_failed",message:"تعذر حفظ الطلب أو رفع الملف. جرّب لاحقاً."},500);}
     }
@@ -1494,9 +1509,22 @@ export default {
     if (url.pathname === "/api/ads" && request.method === "GET") {
       if (!env.DB) return json({ ads: [] });
       try {
-        const { results } = await env.DB.prepare("SELECT id,title,html_code FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 10").all();
+        await ensureOwnerAdColumns(env);
+        const { results } = await env.DB.prepare("SELECT id,title,html_code,placement,target_url FROM ads WHERE enabled=1 AND html_code IS NOT NULL AND (starts_at IS NULL OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at IS NULL OR ends_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 30").all();
         return json({ ads: results || [] }, 200, { "cache-control": "public, max-age=60" });
       } catch { return json({ ads: [] }); }
+    }
+
+    if (url.pathname === "/api/store-settings" && request.method === "GET") {
+      if (!env.DB) return json({ error: "database_unavailable", message: "إعدادات المتجر السحابية غير متاحة." }, 503, { "cache-control": "no-store" });
+      try {
+        const row = await env.DB.prepare("SELECT settings_json,updated_at FROM owner_store_settings WHERE id=1").first();
+        const settings = row?.settings_json ? JSON.parse(row.settings_json) : {};
+        return json({ settings, updated_at: row?.updated_at || null }, 200, { "cache-control": "no-store" });
+      } catch (error) {
+        console.error("Store settings read failed:", String(error?.message || error).slice(0, 180));
+        return json({ error: "store_settings_unavailable", message: "تعذر تحميل إعدادات المتجر السحابية. تحقق من تطبيق تحديث قاعدة البيانات 0009." }, 503, { "cache-control": "no-store" });
+      }
     }
 
     if (url.pathname.startsWith("/api/owner/")) {
@@ -1504,6 +1532,112 @@ export default {
       if (!uid) return json({ error: "unauthorized", message: "يلزم تسجيل الدخول بحساب المالك." }, 401);
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
+
+      if (url.pathname === "/api/owner/store-theme-presets") {
+        const defaults = { theme: "dark", primary: "#E7B84F", background: "#10100F", surface: "#1B1A17", text: "#F8F5ED", accent: "#D5A43D", adText: "#F8F5ED", adBackground: "#292319", adAccent: "#E7B84F" };
+        if (request.method === "GET") {
+          try {
+            const result = await env.DB.prepare("SELECT id,name,settings_json,updated_at FROM owner_store_theme_presets ORDER BY updated_at DESC LIMIT 20").all();
+            return json({ presets: (result.results || []).map(row => ({ id: row.id, name: row.name, settings: { ...defaults, ...JSON.parse(row.settings_json) }, updated_at: row.updated_at })) }, 200, { "cache-control": "no-store" });
+          } catch (error) {
+            console.error("Owner theme presets read failed:", String(error?.message || error).slice(0, 180));
+            return json({ error: "theme_presets_unavailable", message: "تعذر تحميل القوالب المحفوظة. تحقق من تطبيق تحديث قاعدة البيانات 0010." }, 503);
+          }
+        }
+        if (request.method === "POST") {
+          let body;
+          try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+          const name = cleanText(body?.name, 40);
+          const input = body?.settings;
+          if (name.length < 2) return json({ error: "invalid_preset_name", message: "اسم القالب يجب أن يكون حرفين على الأقل." }, 400);
+          if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "invalid_settings" }, 400);
+          const settings = { ...defaults };
+          if (input.theme !== undefined) {
+            if (!["dark", "light"].includes(input.theme)) return json({ error: "invalid_theme" }, 400);
+            settings.theme = input.theme;
+          }
+          for (const key of ["primary", "background", "surface", "text", "accent", "adText", "adBackground", "adAccent"]) {
+            if (input[key] !== undefined) {
+              const value = String(input[key]);
+              if (!/^#[0-9a-fA-F]{6}$/.test(value)) return json({ error: "invalid_color", message: "كل لون يجب أن يكون بصيغة HEX مثل #E7B84F." }, 400);
+              settings[key] = value.toUpperCase();
+            }
+          }
+          const id = crypto.randomUUID();
+          try {
+            const existing = await env.DB.prepare("SELECT id FROM owner_store_theme_presets WHERE name=? COLLATE NOCASE").bind(name).first();
+            if (!existing) {
+              const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM owner_store_theme_presets").first();
+              if (Number(count?.total || 0) >= 20) return json({ error: "preset_limit_reached", message: "وصلت إلى الحد الأقصى وهو 20 قالباً. احذف قالباً قديماً أولاً." }, 409);
+            }
+            const presetId = existing?.id || id;
+            await env.DB.prepare("INSERT INTO owner_store_theme_presets (id,name,settings_json,created_by,updated_at) VALUES (?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(name) DO UPDATE SET settings_json=excluded.settings_json,created_by=excluded.created_by,updated_at=CURRENT_TIMESTAMP")
+              .bind(presetId, name, JSON.stringify(settings), uid).run();
+            await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+              .bind(crypto.randomUUID(), uid, "owner_theme_preset_saved", "store_theme_preset", presetId, JSON.stringify({ name })).run();
+            return json({ ok: true, preset: { id: presetId, name, settings }, message: "تم حفظ القالب السحابي." }, 201, { "cache-control": "no-store" });
+          } catch (error) {
+            console.error("Owner theme preset save failed:", String(error?.message || error).slice(0, 180));
+            return json({ error: "theme_preset_save_failed", message: "تعذر حفظ القالب. تحقق من تطبيق تحديث قاعدة البيانات 0010." }, 503);
+          }
+        }
+        if (request.method === "DELETE") {
+          const id = cleanText(url.searchParams.get("id"), 80);
+          if (!id) return json({ error: "missing_preset_id" }, 400);
+          try {
+            const result = await env.DB.prepare("DELETE FROM owner_store_theme_presets WHERE id=?").bind(id).run();
+            if (!result.meta?.changes) return json({ error: "preset_not_found", message: "القالب غير موجود أو حُذف مسبقاً." }, 404);
+            await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+              .bind(crypto.randomUUID(), uid, "owner_theme_preset_deleted", "store_theme_preset", id, "{}").run();
+            return json({ ok: true, message: "تم حذف القالب المحفوظ." }, 200, { "cache-control": "no-store" });
+          } catch (error) {
+            console.error("Owner theme preset delete failed:", String(error?.message || error).slice(0, 180));
+            return json({ error: "theme_preset_delete_failed", message: "تعذر حذف القالب." }, 503);
+          }
+        }
+        return json({ error: "method_not_allowed" }, 405);
+      }
+
+      if (url.pathname === "/api/owner/store-settings" && (request.method === "GET" || request.method === "PUT")) {
+        const defaults = { theme: "dark", primary: "#E7B84F", background: "#10100F", surface: "#1B1A17", text: "#F8F5ED", accent: "#D5A43D", adText: "#F8F5ED", adBackground: "#292319", adAccent: "#E7B84F" };
+        if (request.method === "GET") {
+          try {
+            const row = await env.DB.prepare("SELECT settings_json,updated_at FROM owner_store_settings WHERE id=1").first();
+            let settings = defaults;
+            if (row?.settings_json) settings = { ...defaults, ...JSON.parse(row.settings_json) };
+            return json({ settings, updated_at: row?.updated_at || null }, 200, { "cache-control": "no-store" });
+          } catch (error) {
+            console.error("Owner store settings read failed:", String(error?.message || error).slice(0, 180));
+            return json({ error: "store_settings_unavailable", message: "تعذر تحميل إعدادات المتجر. طبّق تحديث قاعدة البيانات 0009." }, 503);
+          }
+        }
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const input = body?.settings;
+        if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "invalid_settings" }, 400);
+        const settings = { ...defaults };
+        if (input.theme !== undefined) {
+          if (!["dark", "light"].includes(input.theme)) return json({ error: "invalid_theme", message: "نمط المتجر غير صالح." }, 400);
+          settings.theme = input.theme;
+        }
+        for (const key of ["primary", "background", "surface", "text", "accent", "adText", "adBackground", "adAccent"]) {
+          if (input[key] !== undefined) {
+            const value = String(input[key]);
+            if (!/^#[0-9a-fA-F]{6}$/.test(value)) return json({ error: "invalid_color", message: "كل لون يجب أن يكون بصيغة HEX مثل #E7B84F." }, 400);
+            settings[key] = value.toUpperCase();
+          }
+        }
+        try {
+          await env.DB.prepare("INSERT INTO owner_store_settings (id,settings_json,updated_by,updated_at) VALUES (1,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET settings_json=excluded.settings_json,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP")
+            .bind(JSON.stringify(settings), uid).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), uid, "owner_store_theme_updated", "store_settings", "1", JSON.stringify({ theme: settings.theme })).run();
+          return json({ ok: true, settings, message: "تم حفظ ألوان وتصميم المتجر سحابياً." }, 200, { "cache-control": "no-store" });
+        } catch (error) {
+          console.error("Owner store settings save failed:", String(error?.message || error).slice(0, 180));
+          return json({ error: "store_settings_save_failed", message: "تعذر حفظ إعدادات المتجر. تحقق من تطبيق تحديث قاعدة البيانات 0009." }, 503);
+        }
+      }
 
       if (url.pathname === "/api/owner/automation" && request.method === "GET") {
         try {
@@ -1641,7 +1775,7 @@ export default {
             source: cleanText(app.source, 32), signed_by: cleanText(app.signedBy, 32)
           }));
           const imported = await env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
-          return json({ apps, count: apps.length, imported_count: Number(imported?.total || 0), target_count: 150, policy: "open-source-license-no-trackers-no-antifeatures" });
+          return json({ apps, count: apps.length, imported_count: Number(imported?.total || 0), target_count: 250, game_target_count: 100, app_target_count: 150, policy: "open-source-license-no-trackers-no-antifeatures" });
         } catch {
           return json({ error: "catalog_unavailable", message: "تعذر تحميل قائمة التطبيقات المطابقة لشروط النشر التلقائي." }, 502);
         }
@@ -1655,11 +1789,26 @@ export default {
         const status = cleanText(url.searchParams.get("status"), 24) || "pending_review";
         if (!["all", "pending_review", "approved", "rejected", "suspended"].includes(status)) return json({ error: "invalid_status" }, 400);
         try {
-          const { results } = await env.DB.prepare("SELECT id,name,description,category,version,package_name,developer_uid,status,created_at,downloads FROM apps WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 200").bind(status, status).all();
+          await ensureAppSourceColumns(env);
+          const { results } = await env.DB.prepare("SELECT id,name,description,category,version,package_name,developer_uid,status,created_at,downloads,COALESCE(points_reward,2) AS points_reward FROM apps WHERE (?='all' OR status=?) ORDER BY created_at DESC LIMIT 200").bind(status, status).all();
           return json({ apps: results || [] });
         } catch { return json({ error: "database_error" }, 500); }
       }
 
+      const appPointsMatch = url.pathname.match(new RegExp("^/api/owner/apps/([0-9a-f-]{36})/points$", "i"));
+      if (appPointsMatch && request.method === "POST") {
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+        const points = Number(body?.points);
+        if (!Number.isSafeInteger(points) || points < 0 || points > 100000) return json({ error: "invalid_points", message: "حدد نقاطاً صحيحة بين 0 و100000." }, 400);
+        try {
+          await ensureAppSourceColumns(env);
+          const result = await env.DB.prepare("UPDATE apps SET points_reward=? WHERE id=?").bind(points, appPointsMatch[1]).run();
+          if (!Number(result.meta?.changes || 0)) return json({ error: "app_not_found" }, 404);
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), uid, "owner_app_points_updated", "app", appPointsMatch[1], JSON.stringify({ points })).run();
+          return json({ ok: true, points, message: "تم حفظ نقاط هذا التطبيق." });
+        } catch { return json({ error: "points_update_failed", message: "تعذر حفظ النقاط. تحقق من تحديث قاعدة البيانات." }, 503); }
+      }
       if (url.pathname === "/api/owner/apps" && request.method === "POST") {
         const declaredLength = Number(request.headers.get("content-length") || 0);
         if (declaredLength > MAX_APK_BYTES + 1024 * 1024) return json({ error: "file_too_large", message: "الحد الأقصى 100 ميغابايت." }, 413);
@@ -1793,7 +1942,8 @@ export default {
 
       if (url.pathname === "/api/owner/ads/manage" && request.method === "GET") {
         try {
-          const { results } = await env.DB.prepare("SELECT id,title,html_code,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
+          await ensureOwnerAdColumns(env);
+          const { results } = await env.DB.prepare("SELECT id,title,html_code,placement,target_url,enabled,created_at,starts_at,ends_at FROM ads ORDER BY created_at DESC LIMIT 100").all();
           return json({ ads: results || [] });
         } catch { return json({ error: "database_error", message: "تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
       }
@@ -1802,11 +1952,20 @@ export default {
         const id = cleanText(body?.id, 64) || crypto.randomUUID();
         const title = cleanText(body?.title, 120);
         const html = typeof body?.html_code === "string" ? body.html_code.trim() : "";
+        const placement = cleanText(body?.placement, 32) || "home_banner";
         const enabled = body?.enabled === true ? 1 : 0;
+        const targetUrl = cleanText(body?.target_url, 500);
+        if (targetUrl) {
+          try { const parsed = new URL(targetUrl); if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error("invalid"); }
+          catch { return json({ error: "invalid_target_url", message: "رابط الوجهة اختياري، ويجب أن يكون HTTPS صحيحاً عند إضافته." }, 400); }
+        }
+        const allowedPlacements = ["home_banner","text_ticker","image_slider","video_slot","gif_slot","bottom_banner"];
+        if (!allowedPlacements.includes(placement)) return json({ error: "invalid_placement", message: "اختر مكان عرض صحيحاً." }, 400);
         if (title.length < 2 || html.length < 20 || html.length > 60000) return json({ error: "invalid_fields", message: "اكتب عنواناً والصق كود HTML بين 20 و60000 حرف." }, 400);
         try {
-          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,enabled) VALUES (?,?,?, ?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,enabled).run();
-          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled})).run();
+          await ensureOwnerAdColumns(env);
+          await env.DB.prepare("INSERT INTO ads (id,title,description,html_code,placement,target_url,enabled) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,html_code=excluded.html_code,placement=excluded.placement,target_url=excluded.target_url,enabled=excluded.enabled").bind(id,title,"إعلان أنشأه المالك",html,placement,targetUrl || null,enabled).run();
+          await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),uid,"owner_ad_saved","ad",id,JSON.stringify({enabled,placement})).run();
           return json({ ok: true, id, message: enabled ? "تم حفظ الإعلان ونشره." : "تم حفظ الإعلان كمسودة." }, 201);
         } catch { return json({ error: "ad_save_failed", message: "تعذر حفظ الإعلان. تأكد من تطبيق تحديث قاعدة البيانات 0005." }, 500); }
       }
@@ -1825,7 +1984,7 @@ export default {
         const status=cleanText(url.searchParams.get("status"),24)||"pending";
         if(!["pending","approved","rejected"].includes(status))return json({error:"invalid_status"},400);
         try{await ensureAdInquiryColumns(env);
-          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,file_name,file_type,file_size,html_code,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
+          const {results}=await env.DB.prepare("SELECT id,advertiser,contact,title,description,target_url,status,ad_type,placement,file_name,file_type,file_size,html_code,created_at FROM ad_inquiries WHERE status=? ORDER BY created_at DESC LIMIT 100").bind(status).all();
           return json({inquiries:results||[]});
         }catch{return json({error:"database_error",message:"تعذر تحميل طلبات الإعلانات."},500);}
       }

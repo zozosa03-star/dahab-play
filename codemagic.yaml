@@ -1,0 +1,57 @@
+workflows:
+  dahab-play-android-release:
+    name: Dahab Play Android Release
+    max_build_duration: 60
+    environment:
+      android_signing:
+        - dahab_play_release
+      vars:
+        PACKAGE_NAME: com.dahabplay.app
+      # Codemagic supplies CM_KEYSTORE_PATH and CM_KEYSTORE_* / CM_KEY_ALIAS
+      # from the Android signing identity attached above.
+    scripts:
+      - name: Validate release signing configuration
+        script: |
+          set -euo pipefail
+          : "${CM_KEYSTORE_PATH:?Attach the Dahab Play release keystore in Codemagic}"
+          : "${CM_KEYSTORE_PASSWORD:?Configure CM_KEYSTORE_PASSWORD in Codemagic}"
+          : "${CM_KEY_ALIAS:?Configure CM_KEY_ALIAS in Codemagic}"
+          : "${CM_KEY_PASSWORD:?Configure CM_KEY_PASSWORD in Codemagic}"
+          test -s "$CM_KEYSTORE_PATH"
+          echo "Release signing configuration is present."
+      - name: Configure Android SDK
+        script: |
+          set -euo pipefail
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/android/local.properties"
+      - name: Build signed release APK
+        script: |
+          set -euo pipefail
+          gradle -p android --no-daemon clean :app:assembleRelease
+      - name: Verify release APK and signature
+        script: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          ls -lh "$APK"
+    artifacts:
+      - android/app/build/outputs/apk/release/app-release.apk
+      - android/app/build/outputs/mapping/release/**
+
+  dahab-play-android-debug:
+    name: Dahab Play Android Debug
+    max_build_duration: 60
+    scripts:
+      - name: Configure Android SDK
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/android/local.properties"
+      - name: Build debug APK
+        script: |
+          gradle -p android --no-daemon :app:assembleDebug
+      - name: Verify debug APK
+        script: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+    artifacts:
+      - android/app/build/outputs/apk/debug/app-debug.apk

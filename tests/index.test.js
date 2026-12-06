@@ -47,6 +47,30 @@ test("assistant falls back when D1 queries fail", async () => {
   assert.match(body.reply, /أهلاً بك في دهب بلاي/);
 });
 
+test("public ads expose an optional destination without requiring one", async () => {
+  const ads = [
+    { id: "ad-no-link", title: "Brand awareness", html_code: "<div>Brand awareness</div>", placement: "home_banner", target_url: null },
+    { id: "ad-with-link", title: "Visit store", html_code: "<div>Visit store</div>", placement: "bottom_banner", target_url: "https://example.com/offer" }
+  ];
+  const DB = {
+    prepare(sql) {
+      if (/PRAGMA table_info\(ads\)/i.test(sql)) {
+        return { all: async () => ({ results: [{ name: "id" }, { name: "target_url" }] }) };
+      }
+      if (sql.includes("SELECT id,title,html_code,placement,target_url FROM ads")) {
+        return { all: async () => ({ results: ads }) };
+      }
+      throw new Error("Unexpected SQL: " + sql);
+    }
+  };
+  const response = await worker.fetch(request("/api/ads"), { DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ads.length, 2);
+  assert.equal(body.ads[0].target_url, null);
+  assert.equal(body.ads[1].target_url, "https://example.com/offer");
+});
+
 test("owner routes reject requests without a verified owner token", async () => {
   const response = await worker.fetch(request("/api/owner/apps", { headers: { authorization: "Bearer owner-token" } }), {});
   assert.equal(response.status, 401);
@@ -104,9 +128,16 @@ test("download route does not expose unapproved or invalid app ids", async () =>
 
 
 test("owner can list apps awaiting review", async () => {
+  const columns = ["source_url","source_kind","source_label","license","icon_checked_at","points_reward"].map(name => ({ name }));
   const DB = {
     prepare(sql) {
-      return { bind: (...values) => ({ all: async () => ({ results: [{ id: "11111111-1111-4111-8111-111111111111", status: values[0] }] }) }) };
+      const statement = {
+        bind(...values) { statement.values = values; return statement; },
+        all: async () => ({ results: sql.includes("PRAGMA table_info(apps)") ? columns : [{ id: "11111111-1111-4111-8111-111111111111", status: statement.values?.[0] || "pending_review", points_reward: 2 }] }),
+        first: async () => ({ uid: "owner-1", role: "owner", status: "active" }),
+        run: async () => ({ meta: { changes: 1 }, success: true })
+      };
+      return statement;
     }
   };
   const response = await worker.fetch(request("/api/owner/apps", {
@@ -116,9 +147,38 @@ test("owner can list apps awaiting review", async () => {
     OWNER_UID: "owner-1",
     DB
   });
-  assert.equal(response.status, 200);
   const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
   assert.equal(body.apps[0].status, "pending_review");
+});
+
+test("owner can set an independent reward amount for an app or game", async () => {
+  const calls = [];
+  const columns = ["source_url","source_kind","source_label","license","icon_checked_at","points_reward"].map(name => ({ name }));
+  const DB = {
+    prepare(sql) {
+      const statement = {
+        bind(...values) { statement.values = values; return statement; },
+        all: async () => ({ results: sql.includes("PRAGMA table_info(apps)") ? columns : [] }),
+        first: async () => ({ uid: "owner-1", role: "owner", status: "active" }),
+        run: async () => { calls.push({ sql, values: statement.values || [] }); return { meta: { changes: 1 }, success: true }; }
+      };
+      return statement;
+    }
+  };
+  const response = await worker.fetch(request("/api/owner/apps/11111111-1111-4111-8111-111111111111/points", {
+    method: "POST",
+    headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+    body: JSON.stringify({ points: 7 })
+  }), {
+    AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" },
+    OWNER_UID: "owner-1",
+    DB
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  assert.ok(calls.some(call => call.sql.includes("UPDATE apps SET points_reward=?") && call.values[0] === 7));
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO audit_log")));
 });
 
 test("owner approval checks Tigris object and records the decision", async () => {
