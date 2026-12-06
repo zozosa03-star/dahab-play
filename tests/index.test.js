@@ -2032,3 +2032,18 @@ test("home banner does not replace an ad while its reward timer is running", asy
   assert.match(banner, /document\.addEventListener\("visibilitychange",onVisibilityChange\)/);
   assert.match(banner, /await waitForVisibleSeconds\(10,/);
 });
+
+
+test("blank and no-destination ad URLs never become same-origin homepage links", async () => {
+  const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  const cardHelper = app.slice(app.indexOf("function safeAdUrl"), app.indexOf("function makeAdContent"));
+  const bannerStart = app.indexOf("function safeUrl(value)");
+  const bannerEnd = app.indexOf("async function load()", bannerStart);
+  const bannerHelper = app.slice(bannerStart, bannerEnd);
+  assert.match(cardHelper, /String\(value \?\? ""\)\.trim\(\)/);
+  assert.match(cardHelper, /!raw \|\| \["لا يوجد", "none", "null", "undefined"\]/);
+  assert.match(bannerHelper, /String\(value\?\?""\)\.trim\(\)/);
+  assert.match(bannerHelper, /!raw\|\|\["لا يوجد","none","null","undefined"\]/);
+  assert.match(cardHelper, /if \(target\)/);
+  assert.match(bannerHelper, /if\(target\)/);
+});
