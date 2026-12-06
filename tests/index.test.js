@@ -130,6 +130,10 @@ test("download route does not expose unapproved or invalid app ids", async () =>
 test("owner can list apps awaiting review", async () => {
   const DB = {
     prepare(sql) {
+      if (sql.startsWith("PRAGMA table_info(apps)")) {
+        return { all: async () => ({ results: ["source_url","source_kind","license","icon_checked_at","points_reward"].map(name => ({ name })) }) };
+      }
+      if (sql.startsWith("CREATE INDEX")) return { run: async () => ({ success: true }) };
       return { bind: (...values) => ({ all: async () => ({ results: [{ id: "11111111-1111-4111-8111-111111111111", status: values[0] }] }) }) };
     }
   };
