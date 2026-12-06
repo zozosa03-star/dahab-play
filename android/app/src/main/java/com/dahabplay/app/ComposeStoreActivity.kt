@@ -115,7 +115,14 @@ class ComposeStoreActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sessionCookie = getSharedPreferences("dahab_native", MODE_PRIVATE).getString("session", "") ?: ""
+        val nativePreferences = getSharedPreferences("dahab_native", MODE_PRIVATE)
+        sessionCookie = nativePreferences.getString("session", "") ?: ""
+        val personalDarkTheme = nativePreferences.getBoolean("personal_dark_theme", true)
+        cloudDarkThemeState.value = personalDarkTheme
+        emeraldColorState.value = Color(0xFF090909)
+        ivoryColorState.value = if (personalDarkTheme) Color(0xFF090909) else Color(0xFFF7F5EF)
+        surfaceColorState.value = if (personalDarkTheme) Color(0xFF171717) else Color.White
+        inkColorState.value = if (personalDarkTheme) Color(0xFFF5F5F5) else Color(0xFF17231F)
         val downloadFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(installDownloadReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(installDownloadReceiver, downloadFilter)
@@ -317,6 +324,12 @@ class ComposeStoreActivity : ComponentActivity() {
                 surfaceColorState.value = parseCloudColor(appearance.optString("surfaceColor", null), Color.White)
                 inkColorState.value = parseCloudColor(appearance.optString("textColor", null), Color(0xFF17231F))
             }
+            val personalDarkTheme = getSharedPreferences("dahab_native", MODE_PRIVATE).getBoolean("personal_dark_theme", true)
+            cloudDarkThemeState.value = personalDarkTheme
+            emeraldColorState.value = Color(0xFF090909)
+            ivoryColorState.value = if (personalDarkTheme) Color(0xFF090909) else Color(0xFFF7F5EF)
+            surfaceColorState.value = if (personalDarkTheme) Color(0xFF171717) else Color.White
+            inkColorState.value = if (personalDarkTheme) Color(0xFFF5F5F5) else Color(0xFF17231F)
             config.optJSONObject("advertising")?.let { advertising ->
                 adTextColorState.value = parseCloudColor(advertising.optString("textColor", null), Color.White)
                 adBackgroundColorState.value = parseCloudColor(advertising.optString("backgroundColor", null), Color(0xFF073D32))
@@ -2354,6 +2367,8 @@ private fun StoreRoot(
                                                 personalDarkTheme = enabled
                                                 context.getSharedPreferences("dahab_native", Context.MODE_PRIVATE).edit().putBoolean("personal_dark_theme", enabled).apply()
                                                 cloudDarkThemeState.value = enabled
+                                                emeraldColorState.value = Color(0xFF090909)
+                                                ivoryColorState.value = if (enabled) Color(0xFF090909) else Color(0xFFF7F5EF)
                                                 surfaceColorState.value = if (enabled) Color(0xFF171717) else Color.White
                                                 inkColorState.value = if (enabled) Color(0xFFF5F5F5) else Color(0xFF17231F)
                                             })
