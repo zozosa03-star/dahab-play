@@ -272,6 +272,18 @@ public class NativeStoreActivity extends Activity {
         }
     }
 
+    private boolean isGameCategory(String value) {
+        String normalized = value == null ? "" : value.toLowerCase(Locale.ROOT);
+        return normalized.contains("game") || normalized.contains("ألعاب") ||
+            normalized.contains("العاب") || normalized.contains("لعبة");
+    }
+
+    private boolean isBookCategory(String value) {
+        String normalized = value == null ? "" : value.toLowerCase(Locale.ROOT);
+        return normalized.contains("book") || normalized.contains("كتب") ||
+            normalized.contains("كتاب");
+    }
+
     private void renderCatalog() {
         content.removeAllViews();
         if ("home".equals(current)) renderHomePromotions();
@@ -284,9 +296,8 @@ public class NativeStoreActivity extends Activity {
             JSONObject app = catalog.optJSONObject(i);
             if (app == null) continue;
             String category = app.optString("category", "");
-            String lowerCategory = category.toLowerCase(Locale.ROOT);
-            boolean game = category.contains("ألعاب") || lowerCategory.contains("game");
-            boolean book = category.contains("كتب") || lowerCategory.contains("book");
+            boolean game = isGameCategory(category);
+            boolean book = isBookCategory(category);
             if ("games".equals(current) && !game) continue;
             if ("books".equals(current) && !book) continue;
             if ("apps".equals(current) && (game || book)) continue;
@@ -374,7 +385,7 @@ public class NativeStoreActivity extends Activity {
         ImageView icon = new ImageView(this);
         icon.setImageDrawable(shape(gold, 18));
         hero.addView(icon, new LinearLayout.LayoutParams(88, 88));
-        if (iconUrl.startsWith("https://")) loadIcon(icon, iconUrl);
+        if (iconUrl.startsWith("https://") || iconUrl.startsWith("/")) loadIcon(icon, iconUrl);
         TextView title = label(name, 21, Color.WHITE, true);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, 12, 0, 4);
