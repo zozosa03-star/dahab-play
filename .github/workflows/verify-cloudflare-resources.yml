@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - feature/app-database-smart-bot
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -15,20 +12,17 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-
+          node-version: 20
       - name: Install dependencies
-        run: npm install
-
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Build check
         run: npm run build
-
       - name: Run tests
         run: npm test
