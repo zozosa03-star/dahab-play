@@ -79,7 +79,7 @@ test("website and Android shell use the same live Dahab Play cloud backend", asy
   ]);
   assert.match(android, /https:\/\/dahab-play\.zozosa03\.workers\.dev\//);
   assert.match(android, /addJavascriptInterface\(new DahabBridge\(this\), "DahabNative"\)/);
-  assert.match(home, /\/app\.js\?v=20261206-cloud-core-1/);
+  assert.match(home, /\/app\.js\?v=20261206-ad-rewards-5/);
   assert.match(appScript, /fetch\(["']\/api\/apps/);
   assert.match(appScript, /fetch\(["']\/api\/ads/);
   assert.match(worker, /url\.pathname === "\/api\/apps" && request\.method === "GET"/);
@@ -108,7 +108,7 @@ test("app details popup, account controls, ads management and prayer alerts have
     assert.ok(adminHtml.includes('id="view-' + tab + '"'), "missing owner view: " + tab);
   }
   assert.match(adminHtml, /#073d35/i);
-  assert.match(home, /style\.css\?v=20261206-emerald-core-2/);
+  assert.match(home, /style\.css\?v=20261206-ad-rewards-2/);
   for (const id of ["owner-ad-form", "new-owner-ad", "preview-owner-ad", "save-ad-order", "login-form", "users-list"]) assert.ok(adminHtml.includes('id="' + id + '"'), "missing owner UI control: " + id);
   assert.match(adminScript, /data-kind="user-status"/);
   assert.match(adminScript, /data-my-ad-edit/);
@@ -296,8 +296,8 @@ test("Android storefront applies cloud theme mode and advertising colors", async
   assert.match(source, /containerColor = adBackgroundColorState\.value/);
   assert.match(source, /background\(adBackgroundColorState\.value/);
   assert.match(source, /color = adHighlightColorState\.value/);
-  assert.match(source, /Card\(colors = CardDefaults\.cardColors\(containerColor = adBackgroundColorState\.value\)/);
-  assert.match(source, /Text\(ad\.description, color = adTextColorState\.value/);
+  assert.match(source, /Card\([\s\S]{0,120}colors = CardDefaults\.cardColors\(containerColor = adBackgroundColorState\.value\)/);
+  assert.match(source, /Text\(ad\.description, color = adTextColorState\.value(?:\.copy\(alpha = \.75f\))?/);
 });
 
 test("web storefront explicitly applies cloud light and dark themes", async () => {
@@ -1246,7 +1246,11 @@ test("owner can delete a published app and its cloud APK", async () => {
   const deletedObjects = [];
   const DB = {
     prepare(sql) {
-      return { bind(...values) {
+      return {
+        all: async () => /sqlite_master/.test(sql)
+          ? { results: ["reward_redemptions", "reward_offers", "app_point_claims", "app_point_rewards", "user_library", "app_updates"].map(name => ({ name })) }
+          : { results: [] },
+        bind(...values) {
         return {
           sql,
           values,
@@ -1296,7 +1300,9 @@ test("owner app deletion reports pending cloud APK cleanup without restoring the
   const appId = "123e4567-e89b-12d3-a456-426614174000";
   const DB = {
     prepare(sql) {
-      return { bind(...values) {
+      return {
+        all: async () => ({ results: [] }),
+        bind(...values) {
         return {
           sql, values,
           first: async () => /SELECT id,object_key,name FROM apps/.test(sql)
@@ -1877,7 +1883,7 @@ test("Google Play catalog cards resolve original store icons through a package-v
 test("native Android APK installation verifies the downloaded package before prompting install", async () => {
   const nativeStore = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
   assert.match(nativeStore, /copyAndVerifyDownloadedApk/);
-  assert.match(nativeStore, /getPackageArchiveInfo\(target\.absolutePath, 0\)/);
+  assert.match(nativeStore, /getPackageArchiveInfo\(target\.absolutePath, archiveFlags\)/);
   assert.match(nativeStore, /archive\?\.packageName != expectedPackageName/);
   assert.match(nativeStore, /Intent\.ACTION_INSTALL_PACKAGE/);
   assert.match(nativeStore, /FileProvider\.getUriForFile/);
@@ -1938,10 +1944,10 @@ test("storefront exposes a complete Arabic FAQ page from navigation and footer",
 
 test("service worker refreshes cache for the expanded catalog and FAQ page", async () => {
   const worker = await readFile(new URL("../public/service-worker.js", import.meta.url), "utf8");
-  assert.match(worker, /dahab-play-shell-v88/);
+  assert.match(worker, /dahab-play-shell-v90/);
   assert.match(worker, /"\/faq\.html"/);
   assert.match(worker, /"\/official-app-catalog\.json"/);
-  assert.match(worker, /app\.js\?v=20261206-full-catalog-1/);
+  assert.match(worker, /app\.js\?v=20261206-ad-rewards-5/);
 });
 
 
@@ -2019,7 +2025,7 @@ test("home banner does not replace an ad while its reward timer is running", asy
     readFile(new URL("../public/app.js", import.meta.url), "utf8"),
     readFile(new URL("../public/index.html", import.meta.url), "utf8")
   ]);
-  assert.match(home, /\/app\.js\?v=20261206-ad-rewards-4/);
+  assert.match(home, /\/app\.js\?v=20261206-ad-rewards-5/);
   const banner = app.slice(app.indexOf("function initCloudBannerAd"), app.indexOf("// Tap the banner video"));
   assert.match(banner, /let rewardInProgress=false/);
   assert.match(banner, /async function load\(\)\s*\{\s*if\(rewardInProgress\)return/);
@@ -2044,6 +2050,6 @@ test("blank and no-destination ad URLs never become same-origin homepage links",
   assert.match(cardHelper, /!raw \|\| \["لا يوجد", "none", "null", "undefined"\]/);
   assert.match(bannerHelper, /String\(value\?\?""\)\.trim\(\)/);
   assert.match(bannerHelper, /!raw\|\|\["لا يوجد","none","null","undefined"\]/);
-  assert.match(cardHelper, /if \(target\)/);
-  assert.match(bannerHelper, /if\(target\)/);
+  assert.match(app, /const target = safeAdUrl\(ad\.target_url\);\s*if \(target\) \{/);
+  assert.match(app, /const target=safeUrl\(ad\.target_url\|\|""\);\s*if\(target\)\{/);
 });
