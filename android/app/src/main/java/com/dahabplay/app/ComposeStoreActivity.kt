@@ -219,7 +219,7 @@ class ComposeStoreActivity : ComponentActivity() {
     }
 
     private fun copyAndVerifyDownloadedApk(manager: DownloadManager, downloadId: Long, expectedPackageName: String): File {
-        if (!expectedPackageName.matches(Regex("^[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+$"))) {
+        if (!expectedPackageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) {
             throw IOException("اسم حزمة التطبيق غير صالح")
         }
         val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
@@ -1012,7 +1012,7 @@ class ComposeStoreActivity : ComponentActivity() {
             android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
         }
         try {
-            if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+$"))) {
+            if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) {
                 notify("اسم حزمة التطبيق غير صالح؛ لم يبدأ التنزيل.")
                 return
             }
