@@ -2512,7 +2512,7 @@ private fun StoreRoot(
                                 OutlinedTextField(value = editingAdType, onValueChange = { editingAdType = it }, label = { Text("النوع: html / text / image / gif / video") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("النص أو كود HTML") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                                 OutlinedTextField(value = editingAdAsset, onValueChange = { editingAdAsset = it }, label = { Text("رابط الصورة أو GIF أو الفيديو (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = editingAdTarget, onValueChange = { editingAdTarget = it }, label = { Text("رابط الوجهة عند الضغط (مطلوب، HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(value = editingAdTarget, onValueChange = { editingAdTarget = it }, label = { Text("رابط الوجهة عند الضغط (اختياري)") }, placeholder = { Text("ضع رابط HTTPS أو اكتب: لا يوجد") }, supportingText = { Text("اترك الحقل فارغاً أو اكتب «لا يوجد» إذا كان الإعلان بلا رابط.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 val adPlacements = listOf(
                                     "home_banner" to "بنر الرئيسية",
                                     "home_slider" to "سلايدر الصور",
@@ -2544,7 +2544,7 @@ private fun StoreRoot(
                                 Button(onClick = {
                                     scope.launch {
                                         sectionBusy = true
-                                        adActionError = if (editingAdTitle.trim().length < 2) "أدخل عنواناً صالحاً." else onSaveOwnerAd(editingAdId, editingAdTitle.trim(), editingAdType.trim(), editingAdHtml, editingAdAsset.trim(), editingAdTarget.trim(), editingAdPlacement.trim(), editingAdDays, editingAdEnabled)
+                                        adActionError = if (editingAdTitle.trim().length < 2) "أدخل عنواناً صالحاً." else onSaveOwnerAd(editingAdId, editingAdTitle.trim(), editingAdType.trim(), editingAdHtml, editingAdAsset.trim(), editingAdTarget.trim().takeUnless { it.equals("لا يوجد", ignoreCase = true) }.orEmpty(), editingAdPlacement.trim(), editingAdDays, editingAdEnabled)
                                         if (adActionError == null) {
                                             managedAds = loadOwnerAds()
                                             editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdAsset = ""; editingAdTarget = ""; editingAdEnabled = true; editingAdType = "html"; editingAdPlacement = "home_banner"; editingAdDays = "7"
