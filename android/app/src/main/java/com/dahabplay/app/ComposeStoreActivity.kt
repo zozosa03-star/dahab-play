@@ -2735,17 +2735,29 @@ private fun StoreRoot(
                             }
                         }
                         Row(
-                            modifier = Modifier.fillMaxWidth().background(adBackgroundColorState.value, RoundedCornerShape(10.dp))
-                                .horizontalScroll(tickerScrollState).padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(adBackgroundColorState.value, RoundedCornerShape(14.dp))
+                                .border(1.dp, adHighlightColorState.value.copy(alpha = .48f), RoundedCornerShape(14.dp))
+                                .horizontalScroll(tickerScrollState).padding(horizontal = 10.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             tickerAds.forEachIndexed { index, ad ->
-                                if (index > 0) Text("✦", color = adHighlightColorState.value)
+                                if (index > 0) Text("✦", color = adHighlightColorState.value, fontSize = 12.sp)
                                 val linkModifier = if (ad.targetUrl.startsWith("https://")) Modifier.clickable {
                                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
                                 } else Modifier
-                                Text(ad.textContent.ifBlank { ad.title }, color = adTextColorState.value, fontWeight = FontWeight.Bold, modifier = linkModifier)
+                                Text(
+                                    ad.textContent.ifBlank { ad.title },
+                                    color = adTextColorState.value,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    modifier = linkModifier
+                                        .background(adHighlightColorState.value.copy(alpha = .10f), RoundedCornerShape(9.dp))
+                                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
                             }
                         }
                     }
