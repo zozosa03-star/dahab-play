@@ -55,12 +55,11 @@ jobs:
           set -euo pipefail
           for name in KEYSTORE_BASE64 STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
             if [ -z "${!name:-}" ]; then
-              echo "::error::Missing GitHub Actions secret: DAHAB_${name#KEYSTORE_BASE64}"
               case "$name" in
-                KEYSTORE_BASE64) echo "::error::Add secret DAHAB_KEYSTORE_BASE64 (base64-encoded original .jks file)." ;;
-                STORE_PASSWORD) echo "::error::Add secret DAHAB_STORE_PASSWORD." ;;
-                KEY_PASSWORD) echo "::error::Add secret DAHAB_KEY_PASSWORD." ;;
-                KEY_ALIAS) echo "::error::Add secret DAHAB_KEY_ALIAS." ;;
+                KEYSTORE_BASE64) echo "::error::Missing secret DAHAB_KEYSTORE_BASE64 (base64-encoded signing keystore)." ;;
+                STORE_PASSWORD) echo "::error::Missing secret DAHAB_STORE_PASSWORD." ;;
+                KEY_PASSWORD) echo "::error::Missing secret DAHAB_KEY_PASSWORD." ;;
+                KEY_ALIAS) echo "::error::Missing secret DAHAB_KEY_ALIAS." ;;
               esac
               exit 1
             fi
