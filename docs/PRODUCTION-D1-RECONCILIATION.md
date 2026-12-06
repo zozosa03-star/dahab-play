@@ -29,6 +29,15 @@ Production `ads` currently has `html_code`, but lacks
 `content_type`, `placement`, `text_content`, `asset_key`,
 `advertiser_inquiry_id`, `updated_by`, `file_type`, and `sort_order`.
 
+The candidate also restores the six default categories and four built-in FAQ
+entries from `schema.sql` using `INSERT OR IGNORE`, so creating these empty
+tables does not leave the category/help endpoints without their initial content.
+
+The table definitions were cross-checked against the current `schema.sql`,
+migrations 0009–0017, and the live SQL statements in `index.js`. This is a
+static compatibility review, **not an execution test**: no isolated Cloudflare
+D1 database is currently connected to this session.
+
 ## Safety requirements before any execution
 
 1. Create a Cloudflare D1 Time Travel bookmark or otherwise confirm a restorable backup.
