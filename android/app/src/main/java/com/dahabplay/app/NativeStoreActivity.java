@@ -1,0 +1,253 @@
+package com.dahabplay.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class NativeStoreActivity extends Activity {
+    private static final String BASE = "https://dahab-play.zozosa03.workers.dev";
+    private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private LinearLayout root, content, nav;
+    private EditText search;
+    private String current = "home";
+    private JSONArray catalog = new JSONArray();
+
+    private int gold = Color.rgb(218, 175, 75);
+    private int black = Color.rgb(12, 12, 14);
+    private int panel = Color.rgb(27, 27, 30);
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(black);
+        getWindow().setNavigationBarColor(black);
+        buildShell();
+        loadCatalog("");
+    }
+
+    private GradientDrawable shape(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    private TextView label(String value, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return t;
+    }
+
+    private void buildShell() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(black);
+        setContentView(root);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setPadding(20, 18, 20, 12);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(black);
+        TextView brand = label("دهب بلاي", 25, gold, true);
+        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView sign = label("Raadd£eb", 13, gold, true);
+        header.addView(sign);
+        root.addView(header);
+
+        search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextColor(Color.WHITE);
+        search.setHintTextColor(0xffaaaaaa);
+        search.setHint("ابحث عن تطبيق أو لعبة");
+        search.setPadding(16, 8, 16, 8);
+        search.setBackground(shape(panel, 18));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 50);
+        sp.setMargins(16, 4, 16, 12);
+        root.addView(search, sp);
+        search.setOnEditorActionListener((v, action, event) -> { loadCatalog(search.getText().toString().trim()); return true; });
+
+        ScrollView scroll = new ScrollView(this);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(16, 4, 16, 18);
+        scroll.addView(content);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        nav = new LinearLayout(this);
+        nav.setPadding(6, 8, 6, 8);
+        nav.setBackgroundColor(0xff171719);
+        String[][] items = {{"الرئيسية","home"},{"التطبيقات","apps"},{"الألعاب","games"},{"حسابي","account"}};
+        for (String[] item : items) {
+            TextView tab = label(item[0], 13, gold, true);
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(4, 12, 4, 12);
+            nav.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
+            tab.setOnClickListener(v -> {
+                current = item[1];
+                if ("account".equals(current)) {
+                    startActivity(new Intent(this, MainActivity.class));
+                } else {
+                    loadCatalog(search.getText().toString().trim());
+                }
+            });
+        }
+        root.addView(nav);
+    }
+
+    private void loadCatalog(String query) {
+        content.removeAllViews();
+        content.addView(label("عم نحضّر المتجر...", 16, gold, true));
+        io.execute(() -> {
+            HttpURLConnection c = null;
+            try {
+                String endpoint = BASE + "/api/apps?q=" + URLEncoder.encode(query, "UTF-8");
+                c = (HttpURLConnection) new URL(endpoint).openConnection();
+                c.setConnectTimeout(12000);
+                c.setReadTimeout(15000);
+                c.setRequestMethod("GET");
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = r.readLine()) != null) body.append(line);
+                }
+                JSONArray apps = new JSONObject(body.toString()).optJSONArray("apps");
+                catalog = apps == null ? new JSONArray() : apps;
+                runOnUiThread(() -> renderCatalog());
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    content.removeAllViews();
+                    content.addView(label("تعذر الاتصال بالمتجر. تحقق من الإنترنت وحاول مجدداً.", 15, Color.WHITE, false));
+                    addAction("إعادة المحاولة", () -> loadCatalog(search.getText().toString().trim()));
+                });
+            } finally { if (c != null) c.disconnect(); }
+        });
+    }
+
+    private void renderCatalog() {
+        content.removeAllViews();
+        String heading = "home".equals(current) ? "مختارات دهب بلاي" : ("games".equals(current) ? "الألعاب" : "التطبيقات");
+        content.addView(label(heading, 22, gold, true));
+        TextView sub = label("محتوى المتجر المتصل مباشرةً بكتالوج دهب بلاي", 12, 0xffbdbdbd, false);
+        content.addView(sub);
+        int shown = 0;
+        for (int i = 0; i < catalog.length(); i++) {
+            JSONObject app = catalog.optJSONObject(i);
+            if (app == null) continue;
+            String category = app.optString("category", "");
+            boolean game = category.contains("ألعاب") || category.toLowerCase(Locale.ROOT).contains("game");
+            if ("games".equals(current) && !game) continue;
+            if ("apps".equals(current) && game) continue;
+            if ("home".equals(current) && shown >= 12) break;
+            addAppCard(app);
+            shown++;
+        }
+        if (shown == 0) content.addView(label("ما في عناصر منشورة بهالقسم حالياً.", 15, Color.WHITE, false));
+    }
+
+    private void addAppCard(JSONObject app) {
+        String name = app.optString("name", "تطبيق");
+        String description = app.optString("description", " ");
+        String iconUrl = app.optString("icon_url", "");
+        LinearLayout card = new LinearLayout(this);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(12, 10, 12, 10);
+        card.setBackground(shape(panel, 16));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.setMargins(0, 12, 0, 0);
+        content.addView(card, cp);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageDrawable(shape(gold, 12));
+        card.addView(icon, new LinearLayout.LayoutParams(54, 54));
+        if (iconUrl.startsWith("https://")) loadIcon(icon, iconUrl);
+
+        LinearLayout details = new LinearLayout(this);
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.setPadding(12, 0, 8, 0);
+        card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        details.addView(label(name, 16, Color.WHITE, true));
+        TextView desc = label(description, 12, 0xffc7c7c7, false);
+        desc.setMaxLines(2);
+        details.addView(desc);
+        TextView action = label("التفاصيل  ›", 13, gold, true);
+        card.addView(action);
+        card.setOnClickListener(v -> showDetails(app));
+    }
+
+    private void loadIcon(ImageView view, String url) {
+        io.execute(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(7000); c.setReadTimeout(7000);
+                android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(c.getInputStream());
+                c.disconnect();
+                if (bitmap != null) runOnUiThread(() -> view.setImageBitmap(bitmap));
+            } catch (Exception ignored) { }
+        });
+    }
+
+    private void showDetails(JSONObject app) {
+        String name = app.optString("name", "التطبيق");
+        String description = app.optString("description", "");
+        String source = app.optString("source_url", "");
+        String download = app.optString("download_url", "");
+        new AlertDialog.Builder(this)
+            .setTitle(name)
+            .setMessage(description + "\n\nالمطوّر: " + app.optString("developer", "غير محدد") +
+                "\nالتصنيف: " + app.optString("category", "عام"))
+            .setNegativeButton("إغلاق", null)
+            .setPositiveButton("فتح المصدر الرسمي", (d, w) -> openUrl(source))
+            .setNeutralButton(download.isEmpty() ? "الموقع الرسمي" : "تنزيل", (d, w) -> openUrl(download.isEmpty() ? source : BASE + download))
+            .show();
+    }
+
+    private void addAction(String text, Runnable action) {
+        TextView button = label(text, 15, gold, true);
+        button.setPadding(8, 16, 8, 16);
+        content.addView(button);
+        button.setOnClickListener(v -> action.run());
+    }
+
+    private void openUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            Toast.makeText(this, "لا يوجد رابط متاح لهذا العنصر.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url.startsWith("/") ? BASE + url : url))); }
+        catch (Exception e) { Toast.makeText(this, "تعذر فتح الرابط.", Toast.LENGTH_SHORT).show(); }
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        io.shutdownNow();
+    }
+}
