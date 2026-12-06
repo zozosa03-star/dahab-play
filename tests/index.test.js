@@ -191,6 +191,34 @@ test("owner login page loads its deferred external script and binds the login fo
   assert.match(adminScript, /#login-status["']\)\.textContent=["']جارٍ التحقق/);
 });
 
+test("owner D1 SQL console is owner-only, single-statement, audited and confirms destructive queries", async () => {
+  const workerSource = await readFile(new URL("../index.js", import.meta.url), "utf8");
+  const adminHtml = await readFile(new URL("../public/admin.html", import.meta.url), "utf8");
+  const adminScript = await readFile(new URL("../public/admin.js", import.meta.url), "utf8");
+  assert.match(adminHtml, /data-tab="sql-console"/);
+  assert.match(adminHtml, /id="sql-console-query"/);
+  assert.match(adminScript, /\/api\/owner\/sql-console/);
+  assert.match(workerSource, /single_statement_only/);
+  assert.match(workerSource, /confirmation_required/);
+  assert.match(workerSource, /owner_sql_console/);
+  let ran = 0, logged = 0;
+  const DB = { prepare(sql) { return { bind(...values) { return {
+    all: async () => ({ results: [{ name: "users", type: "table" }] }),
+    run: async () => { ran++; if (/INSERT INTO audit_log/.test(sql)) logged++; return { meta: { changes: 1 } }; }
+  }; }, all: async () => ({ results: [] }) }; } };
+  const env = { AUTH_ADAPTER: { verifyIdToken: async () => "owner-1" }, OWNER_UID: "owner-1", DB };
+  const unauthorized = await worker.fetch(request("/api/owner/sql-console", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sql: "SELECT 1" }) }), { DB });
+  assert.equal(unauthorized.status, 401);
+  const multi = await worker.fetch(request("/api/owner/sql-console", { method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" }, body: JSON.stringify({ sql: "SELECT 1; SELECT 2" }) }), env);
+  assert.equal(multi.status, 400);
+  const destructive = await worker.fetch(request("/api/owner/sql-console", { method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" }, body: JSON.stringify({ sql: "DELETE FROM users" }) }), env);
+  assert.equal(destructive.status, 409);
+  assert.equal(ran, 0);
+  const read = await worker.fetch(request("/api/owner/sql-console", { method: "POST", headers: { authorization: "Bearer owner-token", "content-type": "application/json" }, body: JSON.stringify({ sql: "SELECT 1" }) }), env);
+  assert.equal(read.status, 200);
+  assert.equal(logged, 1);
+});
+
 test("owner panel exposes and syncs cloud-managed home ad module toggles", async () => {
   const [adminHtml, adminScript] = await Promise.all([
     readFile(new URL("../public/admin.html", import.meta.url), "utf8"),
