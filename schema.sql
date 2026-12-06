@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS ads (
   file_type TEXT
 );
 
--- Verified ad-view reward sessions. A user can earn two points per ad per UTC day.
+-- Timed ad-view reward sessions. A user can earn two points per ad per UTC day.
 CREATE TABLE IF NOT EXISTS ad_view_sessions (
   id TEXT PRIMARY KEY,
   uid TEXT NOT NULL,
