@@ -1831,3 +1831,13 @@ test("service worker refreshes cache for the expanded catalog and FAQ page", asy
   assert.match(worker, /"\/official-app-catalog\.json"/);
   assert.match(worker, /app\.js\?v=20261206-full-catalog-1/);
 });
+
+
+test("native Compose store handles Android system back for drawer, app details, and sections", async () => {
+  const source = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
+  assert.match(source, /import androidx\.activity\.compose\.BackHandler/);
+  assert.match(source, /BackHandler\(enabled = openedApp != null \|\| selected != "رئيسية" \|\| drawerState\.isOpen\)/);
+  assert.match(source, /drawerState\.isOpen -> scope\.launch \{ drawerState\.close\(\) \}/);
+  assert.match(source, /openedApp != null -> openedApp = null/);
+  assert.match(source, /selected != "رئيسية" -> \{\s*selected = "رئيسية"/);
+});
