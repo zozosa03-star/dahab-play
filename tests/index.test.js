@@ -1248,6 +1248,8 @@ test("owner can delete a published app and its cloud APK", async () => {
     prepare(sql) {
       return { bind(...values) {
         return {
+          sql,
+          values,
           first: async () => /SELECT id,object_key,name FROM apps/.test(sql)
             ? { id: appId, object_key: "apps/test.apk", name: "Test App" }
             : null,
