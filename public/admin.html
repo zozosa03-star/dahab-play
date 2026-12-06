@@ -80,6 +80,12 @@
 <label class="field">خلفية الإعلان النصي<input name="adBackground" type="color" value="#292319"><input name="adBackground_hex" type="text" value="#292319" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود خلفية الإعلان HEX" placeholder="#292319"></label>
 <label class="field">لون تمييز الإعلان<input name="adAccent" type="color" value="#E7B84F"><input name="adAccent_hex" type="text" value="#E7B84F" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="كود تمييز الإعلان HEX" placeholder="#E7B84F"></label>
 </div>
+<details class="panel" style="margin:12px 0"><summary>إعدادات الثيم بصيغة JSON</summary>
+<p class="note">يمكنك لصق إعدادات الألوان بصيغة JSON وتطبيقها على المعاينة قبل الحفظ السحابي.</p>
+<textarea id="store-theme-json" rows="9" spellcheck="false" style="width:100%;direction:ltr;text-align:left;font-family:monospace" placeholder='{"theme":"dark","primary":"#E7B84F","background":"#10100F","surface":"#1B1A17","text":"#F8F5ED","accent":"#D5A43D","adText":"#F8F5ED","adBackground":"#292319","adAccent":"#E7B84F"}'></textarea>
+<div class="actions"><button type="button" id="store-theme-json-apply">تطبيق JSON على المعاينة</button></div>
+<p id="store-theme-json-status" class="status" role="status" aria-live="polite"></p>
+</details>
 <div class="actions"><button class="primary" type="submit" id="store-theme-save">حفظ وتطبيق على المتجر</button><button type="button" id="store-theme-defaults">استعادة الأسود والذهبي</button></div>
 <div class="panel" style="margin-top:14px">
 <strong>قوالب التصميم المحفوظة</strong>
@@ -130,6 +136,27 @@ for(const key of storeThemeColorKeys){
  $("#store-theme-form")?.elements[key+"_hex"]?.addEventListener("input",()=>syncStoreThemeField(key,"hex"));
 }
 $("#store-theme-form")?.elements.theme?.addEventListener("change",renderStoreThemePreview);
+$("#store-theme-json-apply")?.addEventListener("click",()=>{
+ const input=$("#store-theme-json"),status=$("#store-theme-json-status");
+ try{
+  const parsed=JSON.parse(input.value);
+  if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("not_object");
+  const form=$("#store-theme-form");
+  if(parsed.theme!==undefined&&!["dark","light"].includes(parsed.theme))throw new Error("invalid_theme");
+  for(const key of Object.keys(defaultStoreTheme)){
+   if(parsed[key]===undefined)continue;
+   if(key==="theme"){form.elements.theme.value=parsed.theme;continue;}
+   if(typeof parsed[key]!=="string"||!/^#[0-9a-f]{6}$/i.test(parsed[key]))throw new Error("invalid_color");
+   form.elements[key].value=parsed[key];
+   form.elements[key+"_hex"].value=parsed[key].toUpperCase();
+   form.elements[key+"_hex"].setCustomValidity("");
+  }
+  renderStoreThemePreview();
+  status.textContent="تم تطبيق JSON على المعاينة. اضغط حفظ لتخزينه سحابياً.";
+ }catch(error){
+  status.textContent="صيغة JSON غير صحيحة. راجع الفواصل والأقواس.";
+ }
+});
 async function loadStoreTheme(){
  const form=$("#store-theme-form");if(!form)return;
  const status=$("#store-theme-status");status.textContent="جارٍ تحميل الإعدادات السحابية...";
