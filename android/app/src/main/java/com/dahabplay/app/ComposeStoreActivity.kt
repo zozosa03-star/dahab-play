@@ -1,6 +1,7 @@
 package com.dahabplay.app
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Build
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -1341,15 +1342,23 @@ private fun AdRewardButton(
                         } else {
                             val sessionId = started.optString("session_id")
                             if (sessionId.isBlank()) throw IllegalStateException("تعذر بدء احتساب المشاهدة.")
-                            var remaining = 10
-                            while (remaining > 0) {
+                            var remainingMillis = 10_000L
+                            while (remainingMillis > 0L) {
                                 if (isAppForeground) {
-                                    message = "شاهد الإعلان… بقي $remaining ثوانٍ"
-                                    delay(1000)
-                                    if (isAppForeground) remaining--
+                                    val intervalStartedAt = SystemClock.elapsedRealtime()
+                                    message = "شاهد الإعلان… بقي ${(remainingMillis + 999L) / 1000L} ثوانٍ"
+                                    delay(100L)
+                                    // Count only short intervals that began and ended in the foreground.
+                                    // This deliberately under-counts a transition interval rather than
+                                    // awarding time spent with the app backgrounded.
+                                    if (isAppForeground) {
+                                        val elapsed = (SystemClock.elapsedRealtime() - intervalStartedAt)
+                                            .coerceIn(0L, 100L)
+                                        remainingMillis = (remainingMillis - elapsed).coerceAtLeast(0L)
+                                    }
                                 } else {
                                     message = "توقف احتساب المشاهدة حتى ترجع للتطبيق"
-                                    delay(500)
+                                    delay(100L)
                                 }
                             }
                             val completed = onComplete(sessionId)
