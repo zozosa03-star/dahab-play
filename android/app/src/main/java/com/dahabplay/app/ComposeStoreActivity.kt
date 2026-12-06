@@ -78,6 +78,7 @@ private val Gold: Color get() = goldColorState.value
 private val Ivory: Color get() = ivoryColorState.value
 private val StoreSurface: Color get() = surfaceColorState.value
 private val Ink: Color get() = inkColorState.value
+private val HeadingColor: Color get() = if (cloudDarkThemeState.value) Gold else Emerald
 
 private fun parseCloudColor(value: String?, fallback: Color): Color {
     if (value == null || !value.matches(Regex("^#[0-9a-fA-F]{6}$"))) return fallback
@@ -1609,7 +1610,7 @@ private fun StoreRoot(
                     }
                 } else if (selected in listOf("مكتبتي", "النقاط", "إعدادات", "حسابي", "رسائلي", "رسائل الإدارة", "إدارة المستخدمين", "الأمان", "الأتمتة", "كتالوج 2113", "رفع تطبيق للمالك", "مستويات النقاط", "طلبات الإعلانات", "طلب مطور", "طلبات المطورين", "إدارة تطبيقاتي", "لوحة المالك", "إدارة الإعلانات", "إدارة التطبيقات", "مدفوعات المطورين")) {
                     item {
-                        Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text(selected, color = HeadingColor, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
                         if (selected == "حسابي" && user == null) {
                             Text("سجّل الدخول أو أنشئ حساباً للوصول إلى حسابك.", color = Ink)
@@ -1619,7 +1620,7 @@ private fun StoreRoot(
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
                                 Text(sectionText, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
-                                Text("إدارة المالك", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("إدارة المالك", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 Text("كل أدوات الإدارة مجمّعة هنا، اختر القسم المطلوب:", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                                     listOf(
@@ -1633,14 +1634,14 @@ private fun StoreRoot(
                                     }
                                 }
                                 HorizontalDivider(color = Gold.copy(alpha = .45f))
-                                Text("طلبات التطبيقات بانتظار المراجعة", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("طلبات التطبيقات بانتظار المراجعة", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 ownerReviewError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (pendingOwnerApps.isEmpty()) Text("لا توجد طلبات معلّقة حالياً.", color = Ink.copy(alpha = .65f))
                                 pendingOwnerApps.forEach { app ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(app.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(app.name, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("الإصدار: ${app.version} • التصنيف: ${app.category}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                             if (app.description.isNotBlank()) Text(app.description, color = Ink)
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1664,12 +1665,12 @@ private fun StoreRoot(
                                         }
                                     }
                                 }
-                                Text("تحديثات APK بانتظار المراجعة", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("تحديثات APK بانتظار المراجعة", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 if (pendingOwnerUpdates.isEmpty()) Text("لا توجد تحديثات معلّقة حالياً.", color = Ink.copy(alpha = .65f))
                                 pendingOwnerUpdates.forEach { update ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(update.appName, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(update.appName, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("الإصدار الحالي: ${update.currentVersion} • الإصدار الجديد: ${update.version}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 Button(onClick = {
@@ -1697,14 +1698,14 @@ private fun StoreRoot(
                         } else if (selected == "مدفوعات المطورين") {
                             if (user?.role != "owner") Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             else {
-                                Text("طلبات اشتراك المطوّرين — 15 دولاراً مدى الحياة", color = Emerald, fontWeight = FontWeight.Bold)
-                                ownerDeveloperPaymentMessage?.let { Text(it, color = Emerald) }
+                                Text("طلبات اشتراك المطوّرين — 15 دولاراً مدى الحياة", color = HeadingColor, fontWeight = FontWeight.Bold)
+                                ownerDeveloperPaymentMessage?.let { Text(it, color = HeadingColor) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (ownerDeveloperPayments.isEmpty()) Text("لا توجد طلبات دفع حالياً.", color = Ink.copy(alpha = .65f))
                                 ownerDeveloperPayments.forEach { request ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(request.displayName.ifBlank { "مطوّر" }, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(request.displayName.ifBlank { "مطوّر" }, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text(request.email, color = Ink.copy(alpha = .7f), fontSize = 12.sp)
                                             Text("المبلغ: ${request.amountUsd} USD • كود العملية: ${request.transactionCode}", color = Ink)
                                             Text("الحالة: " + when(request.status) { "pending" -> "بانتظار المراجعة"; "approved" -> "مقبول"; "rejected" -> "مرفوض"; else -> request.status }, color = Ink.copy(alpha = .7f))
@@ -1732,16 +1733,16 @@ private fun StoreRoot(
                                 Text("أنشئ حساب مستخدم أولاً، ثم أرسل طلب صلاحية مطوّر مجاناً.", color = Ink)
                                 Button(onClick = { authCreate = true; authError = null; authDialog = true }) { Text("إنشاء حساب") }
                             } else if (user.role == "developer") {
-                                Text("تمت الموافقة على حسابك كمطوّر.", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("تمت الموافقة على حسابك كمطوّر.", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 Text("باقة المطوّر مدى الحياة: ${developerPayment.amountUsd} دولار. رفع غير محدود وتحديثات مجانية وإعلان أسبوعي.", color = Ink)
                                 if (developerPayment.active) {
-                                    Text("اشتراكك مفعّل مدى الحياة.", color = Emerald, fontWeight = FontWeight.Bold)
+                                    Text("اشتراكك مفعّل مدى الحياة.", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 } else if (developerPayment.accountIdentifier.isBlank()) {
                                     Text("تعذر تحميل بيانات التحويل. تواصل مع الإدارة.", color = MaterialTheme.colorScheme.error)
                                 } else {
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            Text("التحويل عبر شام كاش", color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("التحويل عبر شام كاش", color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("معرّف الحساب: ${developerPayment.accountIdentifier}", color = Ink)
                                             Text("المبلغ المطلوب: ${developerPayment.amountUsd} USD", color = Ink, fontWeight = FontWeight.Bold)
                                             Text("حوّل المبلغ ثم أدخل كود العملية.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
@@ -1765,7 +1766,7 @@ private fun StoreRoot(
                                 Text("طلب حساب المطوّر مجاني، وتفعيل صلاحية المطوّر يحتاج موافقة المالك أولاً. لا يتم منح الصلاحية بمجرد التسجيل.", color = Ink)
                                 when (developerRequestStatus.status) {
                                     "pending" -> Text("طلبك قيد المراجعة لدى الإدارة.", color = Gold, fontWeight = FontWeight.Bold)
-                                    "approved" -> Text("تمت الموافقة. سجّل الخروج ثم الدخول لتحديث صلاحيات حسابك.", color = Emerald, fontWeight = FontWeight.Bold)
+                                    "approved" -> Text("تمت الموافقة. سجّل الخروج ثم الدخول لتحديث صلاحيات حسابك.", color = HeadingColor, fontWeight = FontWeight.Bold)
                                     "error" -> Text(developerRequestStatus.note, color = MaterialTheme.colorScheme.error)
                                     else -> {
                                         if (developerRequestStatus.status == "rejected") Text("تم رفض الطلب السابق. يمكنك إرسال طلب جديد بعد التعديل.", color = MaterialTheme.colorScheme.error)
@@ -1791,7 +1792,7 @@ private fun StoreRoot(
                                 ownerDeveloperRequests.filter { it.status == "pending" }.forEach { request ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text(request.displayName, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(request.displayName, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text(request.email, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                             if (request.note.isNotBlank()) Text(request.note, color = Ink)
                                             Text("تاريخ الطلب: ${request.createdAt}", color = Ink.copy(alpha = .55f), fontSize = 11.sp)
@@ -1826,7 +1827,7 @@ private fun StoreRoot(
                                 if (updateTargetAppId.isBlank()) {
                                     OutlinedTextField(value = developerPackage, onValueChange = { developerPackage = it }, label = { Text("اسم الحزمة مثل com.example.app") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 } else {
-                                    Text("إرسال تحديث للتطبيق المحدد", color = Emerald, fontWeight = FontWeight.Bold)
+                                    Text("إرسال تحديث للتطبيق المحدد", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 }
                                 OutlinedButton(onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedApkUri == null) "اختيار ملف APK" else "تغيير ملف APK") }
                                 developerUploadMessage?.let { Text(it, color = if (it.startsWith("تعذر") || it.startsWith("فشل")) MaterialTheme.colorScheme.error else Emerald) }
@@ -1851,12 +1852,12 @@ private fun StoreRoot(
                                 }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (updateTargetAppId.isBlank()) "إرسال التطبيق للمراجعة" else "إرسال التحديث للمراجعة") }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 HorizontalDivider()
-                                Text("تطبيقاتي المسجلة", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("تطبيقاتي المسجلة", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 if (developerApps.isEmpty()) Text("لا توجد تطبيقات مسجلة حالياً.", color = Ink.copy(alpha = .65f))
                                 developerApps.forEach { app ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(app.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(app.name, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("الإصدار ${app.version} • " + when(app.status) { "approved" -> "منشور"; "pending_review" -> "بانتظار المراجعة"; "rejected" -> "مرفوض"; else -> app.status }, color = Ink.copy(alpha = .65f))
                                             if (app.status == "approved") {
                                                 TextButton(onClick = { updateTargetAppId = app.id; developerVersion = ""; selectedApkUri = null; developerUploadMessage = null }) { Text("إرسال تحديث APK") }
@@ -1869,13 +1870,13 @@ private fun StoreRoot(
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("حدود مستويات النقاط", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("حدود مستويات النقاط", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 Text("حدد الحد الأدنى لكل مستوى. يجب أن تكون القيم تصاعدية.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
                                 OutlinedTextField(value = rewardLevels.bronze, onValueChange = { rewardLevels = rewardLevels.copy(bronze = it.filter(Char::isDigit)) }, label = { Text("برونزي") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = rewardLevels.silver, onValueChange = { rewardLevels = rewardLevels.copy(silver = it.filter(Char::isDigit)) }, label = { Text("فضي") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = rewardLevels.gold, onValueChange = { rewardLevels = rewardLevels.copy(gold = it.filter(Char::isDigit)) }, label = { Text("ذهبي") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = rewardLevels.platinum, onValueChange = { rewardLevels = rewardLevels.copy(platinum = it.filter(Char::isDigit)) }, label = { Text("بلاتيني") }, modifier = Modifier.fillMaxWidth())
-                                rewardLevelsMessage?.let { Text(it, color = Emerald) }
+                                rewardLevelsMessage?.let { Text(it, color = HeadingColor) }
                                 Button(onClick = { scope.launch { sectionBusy = true; rewardLevelsMessage = onSaveOwnerRewardLevels(rewardLevels); sectionBusy = false } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("حفظ مستويات النقاط") }
                                 OutlinedButton(onClick = { scope.launch { sectionBusy = true; rewardLevels = loadOwnerRewardLevels(); sectionBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("إعادة تحميل القيم") }
                             }
@@ -1891,7 +1892,7 @@ private fun StoreRoot(
                                     var enabledDraft by remember(app.appId, app.enabled) { mutableStateOf(app.enabled) }
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text(app.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(app.name, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("${app.category} • الإصدار ${app.version}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                             OutlinedTextField(value = ownerAppPointRewardDrafts[app.appId] ?: app.points, onValueChange = { value -> ownerAppPointRewardDrafts = ownerAppPointRewardDrafts + (app.appId to value.filter(Char::isDigit)) }, label = { Text("عدد النقاط عند اكتمال التنزيل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -1944,9 +1945,9 @@ private fun StoreRoot(
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
                                 Text("كتالوج التطبيقات المؤهلة من 2113. الاستيراد يتم بعد التحقق من سياسة المصدر، والحد الإجمالي المعتمد 150 تطبيقاً.", color = Ink)
-                                Text("المتاح في الكتالوج: ${owner2113Catalog.count} • المستورد: ${owner2113Catalog.importedCount} / ${owner2113Catalog.targetCount}", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("المتاح في الكتالوج: ${owner2113Catalog.count} • المستورد: ${owner2113Catalog.importedCount} / ${owner2113Catalog.targetCount}", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 owner2113Catalog.error.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                                owner2113Message?.let { Text(it, color = Emerald) }
+                                owner2113Message?.let { Text(it, color = HeadingColor) }
                                 OutlinedButton(onClick = { scope.launch {
                                     sectionBusy = true
                                     owner2113Catalog = loadOwner2113Catalog()
@@ -1957,7 +1958,7 @@ private fun StoreRoot(
                                 owner2113Catalog.apps.forEach { entry ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(entry.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(entry.name, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text(entry.packageName, color = Ink, fontSize = 12.sp)
                                             Text("التصنيف: ${entry.category} • الإصدار: ${entry.version}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
                                             Text("الترخيص: ${entry.license} • المصدر: ${entry.source}", color = Ink.copy(alpha = .7f), fontSize = 11.sp)
@@ -1977,9 +1978,9 @@ private fun StoreRoot(
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("السحب التلقائي لكتالوج 2113", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("السحب التلقائي لكتالوج 2113", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 Text("يعمل وفق إعداد الخادم كل 5 دقائق وبحد أقصى ${ownerAutomation.batchSize} تطبيقات في الدورة، مع تجاوز العناصر الموجودة مسبقاً.", color = Ink.copy(alpha = .75f), fontSize = 12.sp)
-                                ownerAutomationMessage?.let { Text(it, color = Emerald) }
+                                ownerAutomationMessage?.let { Text(it, color = HeadingColor) }
                                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(if (ownerAutomation.enabled) "السحب التلقائي مفعّل" else "السحب التلقائي متوقف", color = if (ownerAutomation.enabled) Emerald else Ink, fontWeight = FontWeight.Bold)
@@ -2004,9 +2005,9 @@ private fun StoreRoot(
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("جلسات حساب المالك النشطة", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("جلسات حساب المالك النشطة", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 Text("يمكنك إنهاء الجلسات الأخرى مع إبقاء هذا الجهاز متصلاً.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
-                                ownerSecurityMessage?.let { Text(it, color = Emerald) }
+                                ownerSecurityMessage?.let { Text(it, color = HeadingColor) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (ownerSessions.isEmpty()) Text("لا توجد جلسات نشطة أو تعذر تحميلها.", color = Ink.copy(alpha = .65f))
                                 ownerSessions.forEach { session ->
@@ -2041,11 +2042,11 @@ private fun StoreRoot(
                                 ownerAdRequests.forEach { request ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text(request.title, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(request.title, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("المعلن: ${request.advertiser} • التواصل: ${request.contact}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                             Text("النوع: ${request.adType} • الحالة: ${request.status}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                             if (request.description.isNotBlank()) Text(request.description, color = Ink)
-                                            if (request.targetUrl.isNotBlank()) Text(request.targetUrl, color = Emerald, fontSize = 12.sp)
+                                            if (request.targetUrl.isNotBlank()) Text(request.targetUrl, color = HeadingColor, fontSize = 12.sp)
                                             if (request.status == "pending") {
                                                 OutlinedTextField(value = adQuoteAmounts[request.id] ?: "", onValueChange = { adQuoteAmounts = adQuoteAmounts + (request.id to it.filter(Char::isDigit).take(12)) }, label = { Text("السعر بالليرة السورية") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                                 OutlinedTextField(value = adQuoteDurations[request.id] ?: "", onValueChange = { adQuoteDurations = adQuoteDurations + (request.id to it.filter(Char::isDigit).take(3)) }, label = { Text("مدة الإعلان بالأيام") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -2069,7 +2070,7 @@ private fun StoreRoot(
                                                     }, modifier = Modifier.weight(1f), enabled = !sectionBusy) { Text("رفض") }
                                                 }
                                             } else {
-                                                Text("السعر: ${request.quotedAmount} ${request.currency} • المدة: ${request.durationDays} يوم • الموضع: ${request.placement}", color = Emerald)
+                                                Text("السعر: ${request.quotedAmount} ${request.currency} • المدة: ${request.durationDays} يوم • الموضع: ${request.placement}", color = HeadingColor)
                                                 Text("حالة الدفع: ${request.paymentStatus}", color = Ink.copy(alpha = .7f))
                                                 if (request.paymentReference.isNotBlank()) Text("كود شام كاش: ${request.paymentReference}", color = Ink)
                                                 if (request.status == "approved" && request.paymentStatus == "pending_verification") {
@@ -2096,7 +2097,7 @@ private fun StoreRoot(
                                                         sectionBusy = false
                                                     } }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text("نشر الإعلان الآن") }
                                                 } else if (request.publishedAdId.isNotBlank()) {
-                                                    Text(if (request.publishedAdEnabled) "الإعلان منشور: ${request.publishedAdId}" else "الإعلان موقوف: ${request.publishedAdId}", color = Emerald)
+                                                    Text(if (request.publishedAdEnabled) "الإعلان منشور: ${request.publishedAdId}" else "الإعلان موقوف: ${request.publishedAdId}", color = HeadingColor)
                                                     OutlinedButton(onClick = { scope.launch {
                                                         sectionBusy = true
                                                         ownerAdRequestError = onSetOwnerAdCampaignStatus(request.id, !request.publishedAdEnabled)
@@ -2121,7 +2122,7 @@ private fun StoreRoot(
                                 ownerUsers.forEach { account ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(account.displayName, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(account.displayName, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text(account.email, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                             Text("النوع: ${account.role} • الحالة: " + if (account.status == "active") "نشط" else "موقوف", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
                                             if (account.role != "owner") {
@@ -2144,10 +2145,10 @@ private fun StoreRoot(
                         } else if (selected == "رسائلي" || selected == "رسائل الإدارة") {
                             val isOwnerInbox = selected == "رسائل الإدارة" && user?.role == "owner"
                             val messages = if (isOwnerInbox) ownerMessages else accountMessages
-                            Text(if (isOwnerInbox) "رسائل المستخدمين الواردة" else "رسائلي مع الإدارة", color = Emerald, fontWeight = FontWeight.Bold)
+                            Text(if (isOwnerInbox) "رسائل المستخدمين الواردة" else "رسائلي مع الإدارة", color = HeadingColor, fontWeight = FontWeight.Bold)
                             messageActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                             if (!isOwnerInbox) {
-                                Text("إرسال رسالة جديدة للإدارة", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("إرسال رسالة جديدة للإدارة", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(value = supportName, onValueChange = { supportName = it }, label = { Text("الاسم") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = supportEmail, onValueChange = { supportEmail = it }, label = { Text("البريد الإلكتروني") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = supportKind, onValueChange = { supportKind = it }, label = { Text("النوع: inquiry أو complaint أو app_report أو ad_report أو copyright") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -2177,12 +2178,12 @@ private fun StoreRoot(
                             messages.forEach { msg ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(msg.subject, color = Emerald, fontWeight = FontWeight.Bold)
+                                        Text(msg.subject, color = HeadingColor, fontWeight = FontWeight.Bold)
                                         if (isOwnerInbox) Text("${msg.senderName} • ${msg.senderEmail}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                         Text("الحالة: " + when(msg.status) { "open" -> "مفتوحة"; "replied" -> "تم الرد"; "closed" -> "مغلقة"; else -> msg.status }, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
                                         Text(msg.message, color = Ink)
                                         if (msg.replyText.isNotBlank()) {
-                                            Text("رد الإدارة:", color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text("رد الإدارة:", color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text(msg.replyText, color = Ink)
                                         }
                                         if (isOwnerInbox && msg.status != "closed") {
@@ -2214,13 +2215,13 @@ private fun StoreRoot(
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("التطبيقات المنشورة والمرفوضة والمعلّقة", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("التطبيقات المنشورة والمرفوضة والمعلّقة", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 ownerAppsMessage?.let { Text(it, color = if (it.startsWith("تعذر")) MaterialTheme.colorScheme.error else Emerald) }
                                 if (ownerAllApps.isEmpty()) Text("لا توجد تطبيقات في القائمة، أو تعذر تحميلها.", color = Ink.copy(alpha = .65f))
                                 ownerAllApps.forEach { app ->
                                     Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth().border(1.dp, Gold, RoundedCornerShape(12.dp))) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(app.name, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(app.name, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("${app.category} • ${app.version}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
                                             if (app.description.isNotBlank()) Text(app.description, color = Ink, maxLines = 2)
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -2237,7 +2238,7 @@ private fun StoreRoot(
                             if (user?.role != "owner") {
                                 Text("هذه الصفحة مخصصة للمالك فقط.", color = MaterialTheme.colorScheme.error)
                             } else {
-                                Text("إعلانات المالك الذاتية مجانية ولا تحتاج دفع شام كاش.", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("إعلانات المالك الذاتية مجانية ولا تحتاج دفع شام كاش.", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(value = editingAdTitle, onValueChange = { editingAdTitle = it }, label = { Text("عنوان الإعلان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = editingAdType, onValueChange = { editingAdType = it }, label = { Text("النوع: html / text / image / gif / video") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(value = editingAdHtml, onValueChange = { editingAdHtml = it }, label = { Text("النص أو كود HTML") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
@@ -2284,14 +2285,14 @@ private fun StoreRoot(
                                 }, modifier = Modifier.fillMaxWidth(), enabled = !sectionBusy) { Text(if (editingAdId.isBlank()) "حفظ الإعلان" else "حفظ التعديلات") }
                                 OutlinedButton(onClick = { editingAdId = ""; editingAdTitle = ""; editingAdHtml = ""; editingAdAsset = ""; editingAdTarget = ""; editingAdEnabled = true; editingAdType = "html"; editingAdPlacement = "home_banner"; editingAdDays = "7"; adActionError = null }, modifier = Modifier.fillMaxWidth()) { Text("إعلان جديد") }
                                 HorizontalDivider()
-                                Text("الإعلانات المحفوظة", color = Emerald, fontWeight = FontWeight.Bold)
+                                Text("الإعلانات المحفوظة", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 adActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (managedAds.isEmpty()) Text("لا توجد إعلانات محفوظة.", color = Ink.copy(alpha = .65f))
                                 managedAds.forEachIndexed { adIndex, ad ->
                                     Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text(ad.title, color = Emerald, fontWeight = FontWeight.Bold)
+                                            Text(ad.title, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("النوع: ${ad.contentType} • الموضع: ${ad.placement} • " + if (ad.enabled) "منشور" else "مسودة", color = Ink.copy(alpha = .7f))
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 TextButton(onClick = {
@@ -2331,7 +2332,7 @@ private fun StoreRoot(
                             if (user == null) {
                                 Button(onClick = { authCreate = true; authError = null; authDialog = true }) { Text("طلب حساب مطوّر") }
                             } else if (user.role == "developer") {
-                                Text("حسابك مطوّر بالفعل. افتح إدارة تطبيقاتك من القائمة.", color = Emerald)
+                                Text("حسابك مطوّر بالفعل. افتح إدارة تطبيقاتك من القائمة.", color = HeadingColor)
                             } else {
                                 Text("لديك حساب مستخدم مسجّل. لا يمكن تحويله من هذه الواجهة دون نقطة تحويل معتمدة في الخادم.", color = MaterialTheme.colorScheme.error)
                             }
@@ -2391,7 +2392,7 @@ private fun StoreRoot(
                 } else {
                 if (selected != "رئيسية") {
                     item {
-                        Text(selected, color = Emerald, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text(selected, color = HeadingColor, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Text("تصفح التطبيقات المنشورة ضمن هذا القسم", color = Ink.copy(alpha = .65f), fontSize = 13.sp)
                     }
                 }
@@ -2466,7 +2467,7 @@ private fun StoreRoot(
                 }
                 if (selected != "رئيسية") {
                     item {
-                        Text("تصفح $selected", color = Emerald, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("تصفح $selected", color = HeadingColor, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
                 if (selected != "رئيسية") {
@@ -2586,7 +2587,7 @@ private fun StoreRoot(
     if (authDialog) {
         AlertDialog(
             onDismissRequest = { if (!authBusy) authDialog = false },
-            title = { Text(if (authCreate) "إنشاء حساب" else "تسجيل الدخول", color = Emerald) },
+            title = { Text(if (authCreate) "إنشاء حساب" else "تسجيل الدخول", color = HeadingColor) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (authCreate) {
@@ -2627,7 +2628,7 @@ private fun AdSlot(title: String, subtitle: String) {
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text(title, color = Emerald, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(title, color = HeadingColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Spacer(Modifier.height(5.dp))
             Text(subtitle, color = Ink.copy(alpha = .62f), fontSize = 12.sp)
         }
