@@ -933,6 +933,37 @@ function saveStoreDisplaySettings() {
   if (status) status.textContent = "تم حفظ إعدادات العرض على هذا الجهاز.";
 }
 applyStoreDisplaySettings(readStoreDisplaySettings());
+
+// Owner-controlled storefront appearance is loaded from the cloud for both web and Android WebView.
+async function loadCloudStoreTheme() {
+  try {
+    const response = await fetch("/api/store-settings", { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error("cloud_theme_unavailable");
+    const data = await response.json();
+    const settings = data?.settings;
+    if (!settings || typeof settings !== "object") throw new Error("invalid_cloud_theme");
+    const root = document.documentElement;
+    const colors = {
+      "--store-primary": settings.primary,
+      "--store-bg": settings.background,
+      "--store-surface": settings.surface,
+      "--store-text": settings.text,
+      "--store-accent": settings.accent
+    };
+    for (const [name, value] of Object.entries(colors)) {
+      if (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)) root.style.setProperty(name, value);
+    }
+    if (settings.theme === "dark" || settings.theme === "light") root.dataset.storeTheme = settings.theme;
+    root.dataset.cloudTheme = "ready";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && colors["--store-bg"]) meta.content = settings.background;
+    window.dispatchEvent(new CustomEvent("dahab:cloud-theme-loaded", { detail: settings }));
+  } catch (error) {
+    document.documentElement.dataset.cloudTheme = "unavailable";
+    console.warn("Dahab Play cloud theme unavailable; keeping built-in appearance.", error);
+  }
+}
+loadCloudStoreTheme();
 document.querySelector("#settings-theme")?.addEventListener("change", saveStoreDisplaySettings);
 document.querySelector("#settings-font-size")?.addEventListener("change", saveStoreDisplaySettings);
 document.querySelector("#settings-reduce-motion")?.addEventListener("change", saveStoreDisplaySettings);
