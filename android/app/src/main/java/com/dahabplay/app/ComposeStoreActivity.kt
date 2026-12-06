@@ -2698,7 +2698,7 @@ private fun StoreRoot(
                     } else if (apps.isEmpty()) {
                         item { Text(if (selected == "رئيسية") "ما لقينا نتائج لهالبحث." else "ما في تطبيقات منشورة بهالقسم حالياً.", color = Ink.copy(alpha = .65f)) }
                     } else {
-                        items(apps.chunked(3), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
+                        items(apps.chunked(2), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { app ->
                                 val isInstalled = app.packageName.isNotBlank() && runCatching {
@@ -2721,18 +2721,18 @@ private fun StoreRoot(
                                                 AsyncImage(
                                                     model = app.iconUrl,
                                                     contentDescription = app.name,
-                                                    modifier = Modifier.size(62.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, Gold.copy(alpha = .35f), RoundedCornerShape(18.dp)),
+                                                    modifier = Modifier.size(70.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, Gold.copy(alpha = .35f), RoundedCornerShape(18.dp)),
                                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                                 )
                                             } else {
-                                                Box(Modifier.size(62.dp).background(Emerald, RoundedCornerShape(18.dp)).border(1.dp, Gold.copy(alpha = .45f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                                                Box(Modifier.size(70.dp).background(Emerald, RoundedCornerShape(18.dp)).border(1.dp, Gold.copy(alpha = .45f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
                                                     Text(app.name.take(1), color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
                                             Text(
                                                 app.name,
                                                 color = Ink,
-                                                fontSize = 11.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 2,
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -2751,7 +2751,7 @@ private fun StoreRoot(
                                     }
                                 }
                             }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                     }
