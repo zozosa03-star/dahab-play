@@ -184,8 +184,13 @@ test("expanded app directory uses unique official Google Play destinations", asy
     assert.ok(catalog.includes('name:"' + name + '"'), "missing catalog entry: " + name);
   }
   const storeUrls = catalog.split('source_url:"').slice(1).map(part => part.split('"')[0]).filter(url => url.startsWith("https://play.google.com/store/apps/details?id="));
-  assert.ok(storeUrls.length >= 25, "expanded apps and games must link to Google Play listings");
+  assert.ok(storeUrls.length >= 55, "expanded apps and games must link to Google Play listings");
   assert.equal(new Set(storeUrls).size, storeUrls.length, "Google Play destinations must be unique");
+  const entries = [...catalog.matchAll(/\\{name:"([^"]+)",category:"([^"]+)"/g)].map(match => ({name:match[1],category:match[2]}));
+  assert.ok(entries.length >= 124, "built-in catalog should retain the expanded set of real apps and games");
+  assert.equal(new Set(entries.map(entry => entry.name)).size, entries.length, "catalog names must be unique");
+  assert.ok(entries.filter(entry => entry.category === "ألعاب").length >= 61, "game directory should include the expanded titles");
+  assert.ok(entries.filter(entry => entry.category !== "ألعاب").length >= 63, "useful app directory should include the expanded entries");
 });
 
 test("Google Play catalog entries explain the store handoff instead of claiming direct APK install", async () => {
