@@ -105,20 +105,28 @@ class ComposeStoreActivity : ComponentActivity() {
 
     private fun handleCompletedInstallDownload(id: Long) {
         if (id < 0L) return
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
         val preferences = getSharedPreferences("dahab_native", MODE_PRIVATE)
-        val packageName = pendingInstallDownloads.remove(id)
+        val packageName = pendingInstallDownloads[id]
             ?: preferences.getString("pending_install_$id", null)
             ?: return
-        preferences.edit().remove("pending_install_$id").apply()
-        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
         lifecycleScope.launch {
-            val verifiedFile = withContext(Dispatchers.IO) {
-                runCatching { copyAndVerifyDownloadedApk(manager, id, packageName) }.getOrNull()
+            val verification = withContext(Dispatchers.IO) {
+                runCatching { copyAndVerifyDownloadedApk(manager, id, packageName) }
             }
-            // The verified copy is stored privately; remove the public DownloadManager entry either way.
+            // The verified copy is stored privately; remove the DownloadManager entry either way.
             runCatching { manager.remove(id) }
+            pendingInstallDownloads.remove(id)
+            preferences.edit().remove("pending_install_$id").apply()
+            val verifiedFile = verification.getOrNull()
             if (verifiedFile == null) {
-                android.widget.Toast.makeText(this@ComposeStoreActivity, "ملف التنزيل غير مكتمل أو لا يطابق التطبيق؛ أُوقف التثبيت.", android.widget.Toast.LENGTH_LONG).show()
+                val reason = verification.exceptionOrNull()?.message
+                    ?: "تعذر التحقق من ملف التطبيق"
+                android.widget.Toast.makeText(
+                    this@ComposeStoreActivity,
+                    "أُوقف التثبيت: $reason",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
                 return@launch
             }
             installVerifiedApk(verifiedFile)
