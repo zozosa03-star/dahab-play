@@ -248,8 +248,21 @@ class ComposeStoreActivity : ComponentActivity() {
                     }
                 }
             }
-            val archive = packageManager.getPackageArchiveInfo(target.absolutePath, 0)
+            val archiveFlags = if (Build.VERSION.SDK_INT >= 28) {
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                @Suppress("DEPRECATION")
+                android.content.pm.PackageManager.GET_SIGNATURES
+            }
+            val archive = packageManager.getPackageArchiveInfo(target.absolutePath, archiveFlags)
             if (archive?.packageName != expectedPackageName) throw IOException("اسم الحزمة داخل الملف لا يطابق التطبيق المطلوب")
+            val hasSigningCertificate = if (Build.VERSION.SDK_INT >= 28) {
+                archive.signingInfo?.apkContentsSigners?.isNotEmpty() == true
+            } else {
+                @Suppress("DEPRECATION")
+                archive.signatures?.isNotEmpty() == true
+            }
+            if (!hasSigningCertificate) throw IOException("ملف التطبيق لا يحتوي على توقيع رقمي صالح؛ أُوقف التثبيت")
             return target
         } catch (error: Exception) {
             target.delete()
