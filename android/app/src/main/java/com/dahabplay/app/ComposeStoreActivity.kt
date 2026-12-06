@@ -1639,7 +1639,7 @@ private fun StoreRoot(
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (pendingOwnerApps.isEmpty()) Text("لا توجد طلبات معلّقة حالياً.", color = Ink.copy(alpha = .65f))
                                 pendingOwnerApps.forEach { app ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(app.name, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("الإصدار: ${app.version} • التصنيف: ${app.category}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
@@ -1668,7 +1668,7 @@ private fun StoreRoot(
                                 Text("تحديثات APK بانتظار المراجعة", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 if (pendingOwnerUpdates.isEmpty()) Text("لا توجد تحديثات معلّقة حالياً.", color = Ink.copy(alpha = .65f))
                                 pendingOwnerUpdates.forEach { update ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(update.appName, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("الإصدار الحالي: ${update.currentVersion} • الإصدار الجديد: ${update.version}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
@@ -1703,7 +1703,7 @@ private fun StoreRoot(
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (ownerDeveloperPayments.isEmpty()) Text("لا توجد طلبات دفع حالياً.", color = Ink.copy(alpha = .65f))
                                 ownerDeveloperPayments.forEach { request ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(request.displayName.ifBlank { "مطوّر" }, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text(request.email, color = Ink.copy(alpha = .7f), fontSize = 12.sp)
@@ -1740,7 +1740,7 @@ private fun StoreRoot(
                                 } else if (developerPayment.accountIdentifier.isBlank()) {
                                     Text("تعذر تحميل بيانات التحويل. تواصل مع الإدارة.", color = MaterialTheme.colorScheme.error)
                                 } else {
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                             Text("التحويل عبر شام كاش", color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("معرّف الحساب: ${developerPayment.accountIdentifier}", color = Ink)
@@ -1790,7 +1790,7 @@ private fun StoreRoot(
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (ownerDeveloperRequests.isEmpty()) Text("لا توجد طلبات حالياً.", color = Ink.copy(alpha = .65f))
                                 ownerDeveloperRequests.filter { it.status == "pending" }.forEach { request ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(request.displayName, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text(request.email, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
@@ -1855,7 +1855,7 @@ private fun StoreRoot(
                                 Text("تطبيقاتي المسجلة", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 if (developerApps.isEmpty()) Text("لا توجد تطبيقات مسجلة حالياً.", color = Ink.copy(alpha = .65f))
                                 developerApps.forEach { app ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(app.name, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("الإصدار ${app.version} • " + when(app.status) { "approved" -> "منشور"; "pending_review" -> "بانتظار المراجعة"; "rejected" -> "مرفوض"; else -> app.status }, color = Ink.copy(alpha = .65f))
@@ -1890,7 +1890,7 @@ private fun StoreRoot(
                                 if (ownerAppPointRewards.isEmpty()) Text("لا توجد تطبيقات منشورة حالياً، أو تعذر تحميل القائمة. تحقق من تحديث قاعدة البيانات 0012.", color = Ink.copy(alpha = .65f))
                                 ownerAppPointRewards.forEach { app ->
                                     var enabledDraft by remember(app.appId, app.enabled) { mutableStateOf(app.enabled) }
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text(app.name, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("${app.category} • الإصدار ${app.version}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
@@ -1956,7 +1956,7 @@ private fun StoreRoot(
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (owner2113Catalog.apps.isEmpty() && owner2113Catalog.error.isBlank()) Text("لا توجد تطبيقات مؤهلة حالياً.", color = Ink.copy(alpha = .65f))
                                 owner2113Catalog.apps.forEach { entry ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(entry.name, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text(entry.packageName, color = Ink, fontSize = 12.sp)
@@ -1981,7 +1981,7 @@ private fun StoreRoot(
                                 Text("السحب التلقائي لكتالوج 2113", color = HeadingColor, fontWeight = FontWeight.Bold)
                                 Text("يعمل وفق إعداد الخادم كل 5 دقائق وبحد أقصى ${ownerAutomation.batchSize} تطبيقات في الدورة، مع تجاوز العناصر الموجودة مسبقاً.", color = Ink.copy(alpha = .75f), fontSize = 12.sp)
                                 ownerAutomationMessage?.let { Text(it, color = HeadingColor) }
-                                Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(if (ownerAutomation.enabled) "السحب التلقائي مفعّل" else "السحب التلقائي متوقف", color = if (ownerAutomation.enabled) Emerald else Ink, fontWeight = FontWeight.Bold)
                                         Text("آخر تشغيل: ${ownerAutomation.lastRunAt.ifBlank { "لم يسجل تشغيل بعد" }}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
@@ -2011,7 +2011,7 @@ private fun StoreRoot(
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (ownerSessions.isEmpty()) Text("لا توجد جلسات نشطة أو تعذر تحميلها.", color = Ink.copy(alpha = .65f))
                                 ownerSessions.forEach { session ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(if (session.isCurrent) "هذا الجهاز الحالي" else "جلسة أخرى", color = if (session.isCurrent) Emerald else Ink, fontWeight = FontWeight.Bold)
                                             Text("بدأت: ${session.createdAt}", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
@@ -2040,7 +2040,7 @@ private fun StoreRoot(
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (ownerAdRequests.isEmpty()) Text("لا توجد طلبات إعلانية حالياً.", color = Ink.copy(alpha = .65f))
                                 ownerAdRequests.forEach { request ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(request.title, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("المعلن: ${request.advertiser} • التواصل: ${request.contact}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
@@ -2120,7 +2120,7 @@ private fun StoreRoot(
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (ownerUsers.isEmpty()) Text("لا توجد حسابات للعرض.", color = Ink.copy(alpha = .65f))
                                 ownerUsers.forEach { account ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(account.displayName, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text(account.email, color = Ink.copy(alpha = .65f), fontSize = 12.sp)
@@ -2176,7 +2176,7 @@ private fun StoreRoot(
                             if (sectionBusy) CircularProgressIndicator(color = Gold)
                             if (messages.isEmpty()) Text("لا توجد رسائل حالياً.", color = Ink.copy(alpha = .65f))
                             messages.forEach { msg ->
-                                Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(msg.subject, color = HeadingColor, fontWeight = FontWeight.Bold)
                                         if (isOwnerInbox) Text("${msg.senderName} • ${msg.senderEmail}", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
@@ -2290,7 +2290,7 @@ private fun StoreRoot(
                                 if (sectionBusy) CircularProgressIndicator(color = Gold)
                                 if (managedAds.isEmpty()) Text("لا توجد إعلانات محفوظة.", color = Ink.copy(alpha = .65f))
                                 managedAds.forEachIndexed { adIndex, ad ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = StoreSurface), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(ad.title, color = HeadingColor, fontWeight = FontWeight.Bold)
                                             Text("النوع: ${ad.contentType} • الموضع: ${ad.placement} • " + if (ad.enabled) "منشور" else "مسودة", color = Ink.copy(alpha = .7f))
@@ -2623,7 +2623,7 @@ private fun StoreRoot(
 private fun AdSlot(title: String, subtitle: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = StoreSurface),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
