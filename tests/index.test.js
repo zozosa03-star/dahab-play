@@ -1402,10 +1402,11 @@ test("ticker ads preserve each ad destination link", async () => {
 });
 
 
-test("native ticker ads keep individual destination links", async () => {
+test("native ticker ads keep individual validated destination links", async () => {
   const composeSource = await readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8");
   assert.match(composeSource, /val tickerAds = ads\.filter \{ it\.placement == "ticker" \}/);
-  assert.match(composeSource, /ad\.targetUrl\.startsWith\("https:\/\/"\)/);
+  assert.match(composeSource, /safeAdDestination\(ad\.targetUrl\)/);
+  assert.match(composeSource, /openAdDestination\(context, ad\.targetUrl\)/);
   assert.match(composeSource, /horizontalScroll\(tickerScrollState\)/);
   assert.match(composeSource, /animateScrollTo\(tickerScrollState\.maxValue\)/);
 });
@@ -1426,13 +1427,16 @@ test("native home slider renders HTML, video, image and GIF creatives", async ()
 });
 
 
-test("owner-created ads require an HTTPS destination URL", async () => {
+test("owner-created ads allow an empty destination and validate supplied HTTPS URLs", async () => {
   const [workerSource, composeSource] = await Promise.all([
     readFile(new URL("../index.js", import.meta.url), "utf8"),
     readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8")
   ]);
-  assert.match(workerSource, /if \(!targetUrl\) return json\(\{ error: "target_url_required"/);
-  assert.match(composeSource, /رابط الوجهة عند الضغط \(مطلوب، HTTPS\)/);
+  assert.match(workerSource, /if \(targetUrl\) \{/);
+  assert.match(workerSource, /destination\.protocol !== "https:"/);
+  assert.doesNotMatch(workerSource, /if \(!targetUrl\) return json\(\{ error: "target_url_required"/);
+  assert.match(composeSource, /رابط الوجهة عند الضغط \(اختياري\)/);
+  assert.match(composeSource, /safeAdDestination\(targetUrl\)/);
 });
 
 
