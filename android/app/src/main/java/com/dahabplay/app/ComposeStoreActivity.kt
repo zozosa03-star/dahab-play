@@ -236,6 +236,8 @@ class ComposeStoreActivity : ComponentActivity() {
                             module == null || module in enabledModules
                         }
                     },
+                    onStartAdReward = { id -> apiRequest("api/ads/reward/start", "POST", JSONObject().put("ad_id", id)) },
+                    onCompleteAdReward = { id -> apiRequest("api/ads/reward/complete", "POST", JSONObject().put("session_id", id)) },
                     loadCatalog = { category, query -> fetchCatalog(category, query) },
                     loadAccountSection = { section -> fetchAccountSection(section) },
                     loadOwnerAds = { fetchOwnerAds() },
@@ -1251,7 +1253,7 @@ class ComposeStoreActivity : ComponentActivity() {
                         val item = array.optJSONObject(i) ?: continue
                         val rawCreativeUrl = item.optString("image_url").ifBlank { item.optString("creative_url") }
                         val creativeUrl = if (rawCreativeUrl.startsWith("/")) baseUrl.trimEnd('/') + rawCreativeUrl else rawCreativeUrl
-                        add(AdCard(item.optString("title", "إعلان دهب بلاي"), item.optString("description"), item.optString("content_type","html"), item.optString("placement","home_banner"), item.optString("text_content"), item.optString("html_code"), creativeUrl, item.optString("target_url")))
+                        add(AdCard(item.optString("id"), item.optString("title", "إعلان دهب بلاي"), item.optString("description"), item.optString("content_type","html"), item.optString("placement","home_banner"), item.optString("text_content"), item.optString("html_code"), creativeUrl, item.optString("target_url")))
                     }
                 }
             } finally {
@@ -1295,7 +1297,53 @@ private fun DahabTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-private data class AdCard(val title: String, val description: String, val contentType: String, val placement: String, val textContent: String, val htmlCode: String, val imageUrl: String, val targetUrl: String)
+private data class AdCard(val id: String, val title: String, val description: String, val contentType: String, val placement: String, val textContent: String, val htmlCode: String, val imageUrl: String, val targetUrl: String)
+
+@Composable
+private fun AdRewardButton(
+    ad: AdCard,
+    onStart: suspend (String) -> JSONObject,
+    onComplete: suspend (String) -> JSONObject
+) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(ad.id) { mutableStateOf(false) }
+    var message by remember(ad.id) { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Button(
+            enabled = !busy,
+            onClick = {
+                if (busy) return@Button
+                scope.launch {
+                    busy = true
+                    try {
+                        val started = onStart(ad.id)
+                        if (started.optBoolean("already_rewarded")) {
+                            message = started.optString("message", "حصلت على نقاط هذا الإعلان اليوم مسبقاً.")
+                        } else {
+                            val sessionId = started.optString("session_id")
+                            if (sessionId.isBlank()) throw IllegalStateException("تعذر بدء احتساب المشاهدة.")
+                            for (remaining in 10 downTo 1) {
+                                message = "شاهد الإعلان… بقي $remaining ثوانٍ"
+                                delay(1000)
+                            }
+                            val completed = onComplete(sessionId)
+                            message = "تم كسب ${completed.optInt("points", 2)} نقطة • رصيدك ${completed.optInt("balance")} نقطة"
+                        }
+                    } catch (error: Exception) {
+                        message = error.message ?: "تعذر تسجيل النقاط."
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = adHighlightColorState.value, contentColor = Color(0xFF17231F))
+        ) {
+            Text(if (busy) "جارٍ احتساب المشاهدة…" else "شاهد الإعلان واكسب نقطتين")
+        }
+        if (message.isNotBlank()) Text(message, color = adTextColorState.value, fontSize = 11.sp)
+    }
+}
+
 private data class ManagedAd(val id: String, val title: String, val htmlCode: String, val enabled: Boolean, val contentType: String, val placement: String, val textContent: String, val assetUrl: String, val targetUrl: String, val durationDays: Int, val sortOrder: Int)
 
 private fun safeAdDestination(targetUrl: String): Uri? {
@@ -1362,6 +1410,8 @@ private fun StoreRoot(
     cloudRefreshVersion: Int,
     cloudSections: List<String>,
     loadAds: suspend () -> List<AdCard>,
+    onStartAdReward: suspend (String) -> JSONObject,
+    onCompleteAdReward: suspend (String) -> JSONObject,
     loadCatalog: suspend (String, String) -> List<StoreApp>,
     loadAccountSection: suspend (String) -> String,
     loadOwnerAds: suspend () -> List<ManagedAd>,
@@ -2721,6 +2771,7 @@ private fun StoreRoot(
                                     if (slide.contentType == "video" && slide.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(slide.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(200.dp), update = { video -> if (!video.isPlaying) video.start() })
                                     if ((slide.contentType == "image" || slide.contentType == "gif") && slide.imageUrl.startsWith("https://")) AsyncImage(model = slide.imageUrl, contentDescription = slide.title, modifier = Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(14.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                                     if (slide.textContent.isNotBlank()) Text(slide.textContent, color = adTextColorState.value)
+                                    if (user != null && slide.id.isNotBlank()) AdRewardButton(slide, onStartAdReward, onCompleteAdReward)
                                     if (sliderAds.size > 1) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -2912,6 +2963,7 @@ private fun StoreRoot(
                                         if ((ad.contentType == "image" || ad.contentType == "gif") && ad.imageUrl.startsWith("https://")) AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(if (ad.contentType == "gif") 160.dp else 170.dp).clip(RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
                                         if (ad.textContent.isNotBlank()) Text(ad.textContent, color = adTextColorState.value, fontWeight = FontWeight.Medium)
                                         if (ad.description.isNotBlank()) Text(ad.description, color = adTextColorState.value.copy(alpha = .75f), fontSize = 12.sp)
+                                        if (user != null && ad.id.isNotBlank()) AdRewardButton(ad, onStartAdReward, onCompleteAdReward)
                                     }
                                 }
                             }
