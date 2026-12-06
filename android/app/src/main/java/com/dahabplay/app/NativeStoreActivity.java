@@ -327,9 +327,12 @@ public class NativeStoreActivity extends Activity {
         if (ad == null) return "";
         String html = ad.optString("html_code", "").trim();
         if (html.isEmpty()) return "";
+        String adText = String.format(Locale.ROOT, "#%06X", 0xFFFFFF & adTextColor);
+        String adAccent = String.format(Locale.ROOT, "#%06X", 0xFFFFFF & adAccentColor);
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>" +
-            "<style>html,body{margin:0;padding:0;background:transparent;color:#f8f5ed;font-family:Arial,sans-serif;overflow:hidden}" +
-            "img,video,iframe{max-width:100%;height:auto}*{box-sizing:border-box}</style></head><body>" +
+            "<style>html,body{margin:0;padding:0;background:transparent!important;color:" + adText + "!important;font-family:Arial,sans-serif;overflow:hidden}" +
+            "body,*{box-sizing:border-box}p,span,div,li{color:" + adText + "!important}strong,b,h1,h2,h3,a{color:" + adAccent + "!important}" +
+            "img,video,iframe{max-width:100%;height:auto}</style></head><body>" +
             html + "</body></html>";
     }
 
