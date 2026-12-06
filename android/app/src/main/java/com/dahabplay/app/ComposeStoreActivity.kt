@@ -1789,38 +1789,67 @@ private fun StoreRoot(
                             elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                         ) {
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.fillMaxWidth().padding(20.dp)
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(18.dp)
                             ) {
-                                if (app.iconUrl.isNotBlank()) {
-                                    AsyncImage(
-                                        model = app.iconUrl,
-                                        contentDescription = app.name,
-                                        modifier = Modifier.size(112.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, Gold.copy(alpha = .5f), RoundedCornerShape(26.dp)),
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                    )
-                                } else {
-                                    Box(Modifier.size(112.dp).background(Emerald, RoundedCornerShape(26.dp)).border(1.dp, Gold.copy(alpha = .5f), RoundedCornerShape(26.dp)), contentAlignment = Alignment.Center) {
-                                        Text(app.name.take(1), color = Gold, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (app.iconUrl.isNotBlank()) {
+                                        AsyncImage(
+                                            model = app.iconUrl,
+                                            contentDescription = app.name,
+                                            modifier = Modifier.size(88.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, Gold.copy(alpha = .5f), RoundedCornerShape(22.dp)),
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                        )
+                                    } else {
+                                        Box(Modifier.size(88.dp).background(Emerald, RoundedCornerShape(22.dp)).border(1.dp, Gold.copy(alpha = .5f), RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+                                            Text(app.name.take(1), color = Gold, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(app.name, color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                        Text(app.category, color = Ink.copy(alpha = .68f), fontSize = 12.sp)
+                                        Text("الإصدار ${app.version}", color = Ink.copy(alpha = .58f), fontSize = 11.sp)
                                     }
                                 }
-                                Text(app.name, color = Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                                HorizontalDivider(color = Gold.copy(alpha = .3f))
+                                Text("حول التطبيق", color = HeadingColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 Text(app.description.ifBlank { "لا يوجد وصف متاح لهذا التطبيق حالياً." }, color = Ink, fontSize = 14.sp)
-                                Text("التصنيف: ${app.category}  •  الإصدار: ${app.version}  •  التنزيلات: ${app.downloads}", color = Ink.copy(alpha = .62f), fontSize = 12.sp)
-                            val installed = app.packageName.isNotBlank() && runCatching { context.packageManager.getLaunchIntentForPackage(app.packageName) != null }.getOrDefault(false)
-                            if (installed) {
-                                Button(onClick = { onOpenInstalledApp(app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("فتح التطبيق") }
-                                OutlinedButton(onClick = { onUninstallInstalledApp(app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("إلغاء تثبيت التطبيق") }
-                            } else if (app.downloadPath.isNotBlank()) {
-                                Button(onClick = { onDownload(app.downloadPath, app.packageName) }, modifier = Modifier.fillMaxWidth()) { Text("تنزيل وتثبيت") }
-                                Text("بعد اكتمال التنزيل ستظهر شاشة تثبيت Android لتأكيد التثبيت.", color = Ink.copy(alpha = .6f), fontSize = 12.sp)
-                            } else if (app.packageName in officialDirectDownloadPackages && app.sourceUrl.isNotBlank()) {
-                                Button(onClick = { onOpenOfficialSource(app.sourceUrl) }, modifier = Modifier.fillMaxWidth()) { Text("فتح رابط التنزيل الرسمي") }
-                                Text("هذا أحد التطبيقات المستثناة من التثبيت الداخلي.", color = Ink.copy(alpha = .6f), fontSize = 12.sp)
-                            } else {
-                                Text("ملف التثبيت الداخلي الموثوق غير متاح لهذا التطبيق حالياً؛ لن نوجّهك إلى متجر خارجي.", color = Ink.copy(alpha = .6f))
-                            }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(app.downloads.toString(), color = HeadingColor, fontWeight = FontWeight.Bold)
+                                        Text("تنزيل", color = Ink.copy(alpha = .58f), fontSize = 11.sp)
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(app.version.ifBlank { "—" }, color = HeadingColor, fontWeight = FontWeight.Bold)
+                                        Text("الإصدار", color = Ink.copy(alpha = .58f), fontSize = 11.sp)
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(app.category.ifBlank { "عام" }, color = HeadingColor, fontWeight = FontWeight.Bold)
+                                        Text("التصنيف", color = Ink.copy(alpha = .58f), fontSize = 11.sp)
+                                    }
+                                }
+                                HorizontalDivider(color = Gold.copy(alpha = .3f))
+                                val installed = app.packageName.isNotBlank() && runCatching { context.packageManager.getLaunchIntentForPackage(app.packageName) != null }.getOrDefault(false)
+                                if (installed) {
+                                    Button(onClick = { onOpenInstalledApp(app.packageName) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("فتح التطبيق") }
+                                    OutlinedButton(onClick = { onUninstallInstalledApp(app.packageName) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("إلغاء تثبيت التطبيق") }
+                                } else if (app.downloadPath.isNotBlank()) {
+                                    Button(onClick = { onDownload(app.downloadPath, app.packageName) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("تنزيل وتثبيت") }
+                                    Text("بعد اكتمال التنزيل ستظهر شاشة تثبيت Android لتأكيد التثبيت.", color = Ink.copy(alpha = .6f), fontSize = 12.sp)
+                                } else if (app.packageName in officialDirectDownloadPackages && app.sourceUrl.isNotBlank()) {
+                                    Button(onClick = { onOpenOfficialSource(app.sourceUrl) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("فتح رابط التنزيل الرسمي") }
+                                    Text("هذا أحد التطبيقات المستثناة من التثبيت الداخلي.", color = Ink.copy(alpha = .6f), fontSize = 12.sp)
+                                } else {
+                                    Text("ملف التثبيت الداخلي الموثوق غير متاح لهذا التطبيق حالياً؛ لن نوجّهك إلى متجر خارجي.", color = Ink.copy(alpha = .6f))
+                                }
                             }
                         }
                     }
