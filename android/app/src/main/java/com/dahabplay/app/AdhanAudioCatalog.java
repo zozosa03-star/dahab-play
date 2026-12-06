@@ -21,9 +21,9 @@ final class AdhanAudioCatalog {
 
     static String url(String id) {
         if ("classic".equals(id)) {
-            return "https://commons.wikimedia.org/wiki/Special:Redirect/file/Adhan.ogg";
+            return "https://upload.wikimedia.org/wikipedia/commons/e/e7/Adhan.ogg";
         }
-        return "https://commons.wikimedia.org/wiki/Special:Redirect/file/Beautiful_adhan.ogg";
+        return "https://upload.wikimedia.org/wikipedia/commons/b/b0/Beautiful_adhan.ogg";
     }
 
     static boolean isValid(String id) {
