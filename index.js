@@ -1517,6 +1517,71 @@ export default {
       if (!env.DB) return json({ error: "database_unavailable" }, 503);
       if (request.method !== "GET" && !sameOrigin(request)) return json({ error: "bad_origin" }, 403);
 
+      if (url.pathname === "/api/owner/store-theme-presets") {
+        const defaults = { theme: "dark", primary: "#E7B84F", background: "#10100F", surface: "#1B1A17", text: "#F8F5ED", accent: "#D5A43D" };
+        if (request.method === "GET") {
+          try {
+            const result = await env.DB.prepare("SELECT id,name,settings_json,updated_at FROM owner_store_theme_presets ORDER BY updated_at DESC LIMIT 20").all();
+            return json({ presets: (result.results || []).map(row => ({ id: row.id, name: row.name, settings: { ...defaults, ...JSON.parse(row.settings_json) }, updated_at: row.updated_at })) }, 200, { "cache-control": "no-store" });
+          } catch (error) {
+            console.error("Owner theme presets read failed:", String(error?.message || error).slice(0, 180));
+            return json({ error: "theme_presets_unavailable", message: "تعذر تحميل القوالب المحفوظة. تحقق من تطبيق تحديث قاعدة البيانات 0010." }, 503);
+          }
+        }
+        if (request.method === "POST") {
+          let body;
+          try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+          const name = cleanText(body?.name, 40);
+          const input = body?.settings;
+          if (name.length < 2) return json({ error: "invalid_preset_name", message: "اسم القالب يجب أن يكون حرفين على الأقل." }, 400);
+          if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "invalid_settings" }, 400);
+          const settings = { ...defaults };
+          if (input.theme !== undefined) {
+            if (!["dark", "light"].includes(input.theme)) return json({ error: "invalid_theme" }, 400);
+            settings.theme = input.theme;
+          }
+          for (const key of ["primary", "background", "surface", "text", "accent"]) {
+            if (input[key] !== undefined) {
+              const value = String(input[key]);
+              if (!/^#[0-9a-fA-F]{6}$/.test(value)) return json({ error: "invalid_color", message: "كل لون يجب أن يكون بصيغة HEX مثل #E7B84F." }, 400);
+              settings[key] = value.toUpperCase();
+            }
+          }
+          const id = crypto.randomUUID();
+          try {
+            const existing = await env.DB.prepare("SELECT id FROM owner_store_theme_presets WHERE name=? COLLATE NOCASE").bind(name).first();
+            if (!existing) {
+              const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM owner_store_theme_presets").first();
+              if (Number(count?.total || 0) >= 20) return json({ error: "preset_limit_reached", message: "وصلت إلى الحد الأقصى وهو 20 قالباً. احذف قالباً قديماً أولاً." }, 409);
+            }
+            const presetId = existing?.id || id;
+            await env.DB.prepare("INSERT INTO owner_store_theme_presets (id,name,settings_json,created_by,updated_at) VALUES (?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(name) DO UPDATE SET settings_json=excluded.settings_json,created_by=excluded.created_by,updated_at=CURRENT_TIMESTAMP")
+              .bind(presetId, name, JSON.stringify(settings), uid).run();
+            await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+              .bind(crypto.randomUUID(), uid, "owner_theme_preset_saved", "store_theme_preset", presetId, JSON.stringify({ name })).run();
+            return json({ ok: true, preset: { id: presetId, name, settings }, message: "تم حفظ القالب السحابي." }, 201, { "cache-control": "no-store" });
+          } catch (error) {
+            console.error("Owner theme preset save failed:", String(error?.message || error).slice(0, 180));
+            return json({ error: "theme_preset_save_failed", message: "تعذر حفظ القالب. تحقق من تطبيق تحديث قاعدة البيانات 0010." }, 503);
+          }
+        }
+        if (request.method === "DELETE") {
+          const id = cleanText(url.searchParams.get("id"), 80);
+          if (!id) return json({ error: "missing_preset_id" }, 400);
+          try {
+            const result = await env.DB.prepare("DELETE FROM owner_store_theme_presets WHERE id=?").bind(id).run();
+            if (!result.meta?.changes) return json({ error: "preset_not_found", message: "القالب غير موجود أو حُذف مسبقاً." }, 404);
+            await env.DB.prepare("INSERT INTO audit_log (id,actor_uid,action,target_type,target_id,details_json) VALUES (?,?,?,?,?,?)")
+              .bind(crypto.randomUUID(), uid, "owner_theme_preset_deleted", "store_theme_preset", id, "{}").run();
+            return json({ ok: true, message: "تم حذف القالب المحفوظ." }, 200, { "cache-control": "no-store" });
+          } catch (error) {
+            console.error("Owner theme preset delete failed:", String(error?.message || error).slice(0, 180));
+            return json({ error: "theme_preset_delete_failed", message: "تعذر حذف القالب." }, 503);
+          }
+        }
+        return json({ error: "method_not_allowed" }, 405);
+      }
+
       if (url.pathname === "/api/owner/store-settings" && (request.method === "GET" || request.method === "PUT")) {
         const defaults = { theme: "dark", primary: "#E7B84F", background: "#10100F", surface: "#1B1A17", text: "#F8F5ED", accent: "#D5A43D" };
         if (request.method === "GET") {
