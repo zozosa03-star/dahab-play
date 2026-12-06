@@ -248,10 +248,17 @@ class ComposeStoreActivity : ComponentActivity() {
         recoverCompletedInstallDownloads()
         cloudRefreshVersion += 1
         lifecycleScope.launch { refreshCloudAppearance() }
-        val pending = pendingInstallFile
+        val preferences = getSharedPreferences("dahab_native", MODE_PRIVATE)
+        val pendingPath = preferences.getString("pending_install_file", null)
+        val pending = pendingInstallFile ?: pendingPath?.let { File(it) }
         if (pending != null && (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
             pendingInstallFile = null
-            launchVerifiedInstaller(pending)
+            if (pending.exists() && pending.isFile) {
+                launchVerifiedInstaller(pending)
+            } else {
+                preferences.edit().remove("pending_install_file").apply()
+                android.widget.Toast.makeText(this, "ملف التثبيت المحفوظ لم يعد متاحاً؛ أعد تنزيل التطبيق.", android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -311,6 +318,9 @@ class ComposeStoreActivity : ComponentActivity() {
     private fun installVerifiedApk(file: File) {
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
             pendingInstallFile = file
+            getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
+                .putString("pending_install_file", file.absolutePath)
+                .apply()
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             android.widget.Toast.makeText(this, "فعّل السماح بالتثبيت من دهب بلاي، وسيُستكمل التثبيت عند عودتك.", android.widget.Toast.LENGTH_LONG).show()
             return
@@ -326,8 +336,15 @@ class ComposeStoreActivity : ComponentActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(installIntent)
+            getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
+                .remove("pending_install_file")
+                .apply()
         } catch (_: Exception) {
-            android.widget.Toast.makeText(this, "تعذر فتح مثبت أندرويد لهذا الملف.", android.widget.Toast.LENGTH_LONG).show()
+            getSharedPreferences("dahab_native", MODE_PRIVATE).edit()
+                .remove("pending_install_file")
+                .apply()
+            file.delete()
+            android.widget.Toast.makeText(this, "تعذر فتح مثبت أندرويد لهذا الملف؛ أُزيل الملف المؤقت.", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
