@@ -1538,6 +1538,15 @@ private fun StoreRoot(
                             )
                         }
                     }
+                    Text(
+                        "Raadd£eb",
+                        modifier = Modifier.fillMaxWidth().background(Emerald).padding(top = 3.dp, bottom = 5.dp),
+                        color = Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1
+                    )
                 }
             }
         ) { padding ->
