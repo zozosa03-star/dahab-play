@@ -2853,15 +2853,41 @@ private fun StoreRoot(
                         } else {
                             ads.filter { it.placement in listOf("home_banner", "video", "gif", "featured") }
                                 .forEach { ad ->
-                                Card(colors = CardDefaults.cardColors(containerColor = adBackgroundColorState.value), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
-                                    if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
-                                }) {
-                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(ad.title, color = adHighlightColorState.value, fontWeight = FontWeight.Bold)
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = adBackgroundColorState.value),
+                                    shape = RoundedCornerShape(18.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, adHighlightColorState.value.copy(alpha = .42f)),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
+                                        if (ad.targetUrl.startsWith("https://")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(ad.targetUrl))) }
+                                    }
+                                ) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(ad.title, color = adHighlightColorState.value, fontWeight = FontWeight.Bold)
+                                            val placementLabel = when (ad.placement) {
+                                                "home_banner" -> "بنر"
+                                                "video" -> "فيديو"
+                                                "gif" -> "GIF"
+                                                else -> "مميز"
+                                            }
+                                            Text(
+                                                placementLabel,
+                                                color = adTextColorState.value,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier
+                                                    .background(adHighlightColorState.value.copy(alpha = .14f), RoundedCornerShape(20.dp))
+                                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                                            )
+                                        }
                                         if (ad.contentType == "html" && ad.htmlCode.isNotBlank()) AdHtmlContent(ad.htmlCode)
-                                        if (ad.contentType == "video" && ad.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(ad.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(200.dp), update = { video -> if (!video.isPlaying) video.start() })
-                                        if ((ad.contentType == "image" || ad.contentType == "gif") && ad.imageUrl.startsWith("https://")) AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(if (ad.contentType == "gif") 160.dp else 170.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
-                                        if (ad.textContent.isNotBlank()) Text(ad.textContent, color = adTextColorState.value)
+                                        if (ad.contentType == "video" && ad.imageUrl.startsWith("https://")) AndroidView(factory = { videoContext -> android.widget.VideoView(videoContext).apply { setVideoURI(Uri.parse(ad.imageUrl)); val controls = android.widget.MediaController(videoContext); controls.setAnchorView(this); setMediaController(controls) } }, modifier = Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(12.dp)), update = { video -> if (!video.isPlaying) video.start() })
+                                        if ((ad.contentType == "image" || ad.contentType == "gif") && ad.imageUrl.startsWith("https://")) AsyncImage(model = ad.imageUrl, contentDescription = ad.title, modifier = Modifier.fillMaxWidth().height(if (ad.contentType == "gif") 160.dp else 170.dp).clip(RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop, imageLoader = animatedAdImageLoader)
+                                        if (ad.textContent.isNotBlank()) Text(ad.textContent, color = adTextColorState.value, fontWeight = FontWeight.Medium)
                                         if (ad.description.isNotBlank()) Text(ad.description, color = adTextColorState.value.copy(alpha = .75f), fontSize = 12.sp)
                                     }
                                 }
