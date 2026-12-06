@@ -1528,6 +1528,56 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/fdroid/search" && request.method === "GET") {
+      const query = cleanText(url.searchParams.get("q"), 80);
+      if (query.length < 2) return json({ apps: [] });
+      try {
+        const upstream = await fetch(
+          "https://search.f-droid.org/api/search_apps?q=" + encodeURIComponent(query),
+          { headers: { accept: "application/json" } }
+        );
+        if (!upstream.ok) {
+          return json({ error: "fdroid_unavailable", apps: [] }, 502);
+        }
+        const payload = await upstream.json();
+        const candidates = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.apps) ? payload.apps
+          : Array.isArray(payload?.results) ? payload.results
+          : Array.isArray(payload?.data?.apps) ? payload.data.apps
+          : Array.isArray(payload?.data?.results) ? payload.data.results
+          : [];
+        const apps = candidates.slice(0, 30).flatMap(item => {
+          const name = cleanText(item?.name, 160);
+          const packageName = cleanText(item?.package_name || item?.packageName, 180);
+          if (!name || !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName)) return [];
+          let page;
+          try {
+            page = new URL(item?.web_url || item?.url || ("https://f-droid.org/packages/" + packageName + "/"));
+          } catch { return []; }
+          if (page.protocol !== "https:" || !["f-droid.org", "www.f-droid.org"].includes(page.hostname)) return [];
+          const categories = Array.isArray(item?.categories) ? item.categories : [];
+          return [{
+            name,
+            package_name: packageName,
+            description: cleanText(item?.summary || item?.description, 1200),
+            category: cleanText(categories[0], 80) || "أدوات",
+            developer: cleanText(item?.author_name || item?.author, 160) || "F-Droid",
+            version: cleanText(item?.suggested_version_name || item?.version, 80),
+            icon_url: typeof item?.icon_url === "string" && item.icon_url.startsWith("https://f-droid.org/") ? item.icon_url : "",
+            source_url: page.href,
+            source_kind: "fdroid",
+            source_label: "صفحة التطبيق في F-Droid",
+            license: cleanText(item?.license, 80)
+          }];
+        });
+        return json({ apps });
+      } catch (error) {
+        console.error("F-Droid search failed:", String(error?.message || error).slice(0, 180));
+        return json({ error: "fdroid_unavailable", apps: [] }, 502);
+      }
+    }
+
     if (url.pathname === "/api/apps" && request.method === "GET") {
       if (!env.DB) {
         return json({ error: "database_unavailable", message: "قاعدة بيانات التطبيقات غير متصلة حالياً." }, 503);
