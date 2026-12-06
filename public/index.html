@@ -29,7 +29,8 @@
     </select></label>
     <label id="advertise-file-wrap">ملف الإعلان <input name="creative" id="advertise-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required></label>
     <label id="advertise-code-wrap" hidden>كود البنر HTML <textarea name="html_code" id="advertise-html-code" minlength="20" maxlength="60000" rows="6" spellcheck="false" placeholder="ألصق كود البنر هنا"></textarea></label>
-    <label>رابط الإعلان (اختياري) <input name="target_url" type="url" placeholder="https://..." maxlength="500"></label>
+    <label>مكان ظهور الإعلان <select name="placement" required><option value="home_banner">المساحة الرئيسية</option><option value="text_ticker">الشريط النصي المتحرك</option><option value="image_slider">سلايدر الصور</option><option value="video_slot">مساحة الفيديو</option><option value="gif_slot">مساحة GIF</option><option value="bottom_banner">البنر السفلي الثابت</option></select></label>
+    <label>رابط الإعلان أو موقعك (اختياري) <input name="target_url" type="url" placeholder="اتركه فارغاً إذا ما عندك رابط" maxlength="500"></label>
     <p class="note">حجم الملف الأقصى 25 ميغابايت. كود البنر يُحفظ للمراجعة ولا يُشغّل تلقائياً.</p>
     <p id="advertise-message" role="status" aria-live="polite"></p>
     <button id="advertise-submit" type="submit">إرسال الطلب للمراجعة</button>
