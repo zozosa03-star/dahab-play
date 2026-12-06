@@ -338,7 +338,7 @@ class ComposeStoreActivity : ComponentActivity() {
                             if (label in allowedCategories && label !in this) add(label)
                         }
                     }
-                    cloudStoreSections = (listOf("رئيسية", "تطبيقات", "ألعاب") + configured.filterNot { it == "تطبيقات" || it == "ألعاب" }).distinct().take(14)
+                    cloudStoreSections = (listOf("رئيسية", "تطبيقات", "ألعاب", "كتب") + configured.filterNot { it in setOf("رئيسية", "تطبيقات", "ألعاب", "كتب") }).distinct().take(14)
                 }
             }
             config.optJSONObject("home")?.optJSONArray("modules")?.let { values ->
