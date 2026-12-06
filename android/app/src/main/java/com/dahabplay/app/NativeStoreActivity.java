@@ -404,7 +404,7 @@ public class NativeStoreActivity extends Activity {
             install.setPadding(22, 12, 22, 12);
             install.setBackground(shape(gold, 24));
             actions.addView(install);
-            install.setOnClickListener(v -> openUrl(download.startsWith("https://") ? download : BASE + download));
+            install.setOnClickListener(v -> openUrl(download));
         } else {
             TextView unavailable = label("التنزيل غير متاح حالياً", 13, 0xffffcc80, true);
             unavailable.setGravity(Gravity.CENTER);
