@@ -188,6 +188,13 @@ test("expanded app directory uses unique official Google Play destinations", asy
   assert.equal(new Set(storeUrls).size, storeUrls.length, "Google Play destinations must be unique");
 });
 
+test("Google Play catalog entries explain the store handoff instead of claiming direct APK install", async () => {
+  const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.match(source, /app\.source_kind === "official_store"/);
+  assert.match(source, /يفتح صفحة التطبيق في متجر Google Play الرسمي/);
+  assert.match(source, /اضغط تثبيت داخل المتجر لإكمال العملية/);
+});
+
 test("app detail dialog and prayer controls are present in the web app", async () => {
   const [html, prayerScript] = await Promise.all([
     readFile(new URL("../public/index.html", import.meta.url), "utf8"),
