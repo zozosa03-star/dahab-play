@@ -471,16 +471,16 @@ async function run2113Automation(env, force = false) {
     const gameEntries = eligible.filter(isGameEntry);
     const otherEntries = eligible.filter(item => item.package !== "org.telegram.messenger.web" && !isGameEntry(item));
     const orderedEntries = [...telegramEntries, ...gameEntries, ...otherEntries];
-    let gameRemaining = 85;
+    let gameRemaining = 100;
     if (gameEntries.length) {
       const placeholders = gameEntries.map(() => "?").join(",");
       const gameCountRow = await db.prepare(
         "SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113' AND package_name IN (" + placeholders + ")"
       ).bind(...gameEntries.map(item => item.package)).first();
-      gameRemaining = Math.max(0, 85 - Number(gameCountRow?.total || 0));
+      gameRemaining = Math.max(0, 100 - Number(gameCountRow?.total || 0));
     }
     const countRow = await db.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
-    let remaining = Math.max(0, 150 - Number(countRow?.total || 0));
+    let remaining = Math.max(0, 250 - Number(countRow?.total || 0));
     const limit = Math.min(remaining, Math.max(1, Math.min(5, Number(settings?.batch_size || 5))));
     for (const item of orderedEntries) {
       if (imported + failed >= limit || remaining <= 0) break;
@@ -501,7 +501,7 @@ async function run2113Automation(env, force = false) {
       else { failed++; notes.push("تعذّر: " + cleanText(item.package, 160) + " (" + cleanText(data.error || "import_failed", 80) + ")"); }
     }
     if (failed) status = imported || skipped ? "partial" : "failed";
-    if (remaining <= 0) notes.push("اكتمل الحد المتفق عليه: 150 تطبيقاً.");
+    if (remaining <= 0) notes.push("اكتمل الهدف: 250 عنصراً، منها حتى 100 لعبة.");
   } catch (error) {
     status = "failed";
     notes.push(cleanText(error?.message || "automation_failed", 180));
@@ -1775,7 +1775,7 @@ export default {
             source: cleanText(app.source, 32), signed_by: cleanText(app.signedBy, 32)
           }));
           const imported = await env.DB.prepare("SELECT COUNT(*) AS total FROM apps WHERE source_kind='2113'").first();
-          return json({ apps, count: apps.length, imported_count: Number(imported?.total || 0), target_count: 150, policy: "open-source-license-no-trackers-no-antifeatures" });
+          return json({ apps, count: apps.length, imported_count: Number(imported?.total || 0), target_count: 250, game_target_count: 100, app_target_count: 150, policy: "open-source-license-no-trackers-no-antifeatures" });
         } catch {
           return json({ error: "catalog_unavailable", message: "تعذر تحميل قائمة التطبيقات المطابقة لشروط النشر التلقائي." }, 502);
         }
