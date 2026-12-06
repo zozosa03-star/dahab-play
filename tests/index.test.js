@@ -1755,4 +1755,4 @@ test("Google Play catalog cards resolve original store icons through a package-v
   assert.match(worker, /property=\["']og:image/);
   assert.match(worker, /imageUrl\.hostname !== "play-lh\.googleusercontent\.com"/);
   assert.match(worker, /cacheTtl: 21600/);
-});});
+});
