@@ -1981,8 +1981,8 @@ test("ad view rewards require a server-timed ten-second session and foreground-o
   assert.match(android, /if \(isAppForeground\) \{[\s\S]*?remainingMillis = \(remainingMillis - elapsed\)/);
   assert.match(web, /ad_view_reward/);
   const cardReward = web.slice(web.indexOf('wrapper.className = "live-ad-reward-wrap"'), web.indexOf("const completedResponse", web.indexOf('wrapper.className = "live-ad-reward-wrap"')));
-  assert.match(cardReward, /await waitForVisibleSeconds\\(10,/);
-  assert.doesNotMatch(cardReward, /window\\.setTimeout\\(resolve, 1000\\)/);
+  assert.ok(cardReward.includes("await waitForVisibleSeconds(10,"));
+  assert.ok(!cardReward.includes("window.setTimeout(resolve, 1000)"));
 });
 
 test("ad reward endpoints enforce origin, database availability, and signed-in sessions at runtime", async () => {
