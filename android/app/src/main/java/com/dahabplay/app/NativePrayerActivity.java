@@ -39,7 +39,7 @@ public class NativePrayerActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private LinearLayout content;
     private EditText city, country;
-    private TextView status, audioStatus;
+    private TextView status, audioStatus, audioCredit;
     private CheckBox notifications, adhan;
     private final String[] keys = {"Fajr","Dhuhr","Asr","Maghrib","Isha"};
     private final String[] labels = {"الفجر","الظهر","العصر","المغرب","العشاء"};
@@ -119,6 +119,8 @@ public class NativePrayerActivity extends Activity {
         String selectedSound = getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE).getString("adhan_sound_id", AdhanAudioCatalog.DEFAULT_ID);
         audioStatus = text("الصوت المختار: " + AdhanAudioCatalog.label(selectedSound),13,MUTED,false);
         content.addView(audioStatus,spaceSmall());
+        audioCredit = text(AdhanAudioCatalog.credit(selectedSound),11,MUTED,false);
+        content.addView(audioCredit,spaceSmall());
         content.addView(button("اختيار صوت الأذان",false,v -> chooseAdhanSound()),spaceSmall());
         content.addView(button("تجربة صوت الأذان",false,v -> previewAdhan()),spaceSmall());
 
@@ -262,6 +264,7 @@ public class NativePrayerActivity extends Activity {
                 getSharedPreferences(PrayerScheduler.PREFS, MODE_PRIVATE).edit()
                     .putString("adhan_sound_id", id).apply();
                 audioStatus.setText("الصوت المختار: " + labels[which]);
+                audioCredit.setText(AdhanAudioCatalog.credit(id));
                 dialog.dismiss();
             })
             .setNegativeButton("إلغاء", null)
