@@ -312,7 +312,7 @@ public class NativeStoreActivity extends Activity {
         ImageView icon = new ImageView(this);
         icon.setImageDrawable(shape(gold, 12));
         card.addView(icon, new LinearLayout.LayoutParams(54, 54));
-        if (iconUrl.startsWith("https://")) loadIcon(icon, iconUrl);
+        if (iconUrl.startsWith("https://") || iconUrl.startsWith("/")) loadIcon(icon, iconUrl);
 
         LinearLayout details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
@@ -333,13 +333,21 @@ public class NativeStoreActivity extends Activity {
 
     private void loadIcon(ImageView view, String url) {
         io.execute(() -> {
+            HttpURLConnection c = null;
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                c.setConnectTimeout(7000); c.setReadTimeout(7000);
+                String resolved = url.startsWith("/") ? BASE + url : url;
+                if (!resolved.startsWith("https://")) return;
+                c = (HttpURLConnection) new URL(resolved).openConnection();
+                c.setConnectTimeout(7000);
+                c.setReadTimeout(7000);
+                c.setInstanceFollowRedirects(false);
                 android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(c.getInputStream());
-                c.disconnect();
                 if (bitmap != null) runOnUiThread(() -> view.setImageBitmap(bitmap));
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                // A missing icon must not prevent the catalog from opening.
+            } finally {
+                if (c != null) c.disconnect();
+            }
         });
     }
 
@@ -426,12 +434,20 @@ public class NativeStoreActivity extends Activity {
     }
 
     private void openUrl(String url) {
-        if (url == null || url.isEmpty()) {
+        if (url == null || url.trim().isEmpty()) {
             Toast.makeText(this, "لا يوجد رابط متاح لهذا العنصر.", Toast.LENGTH_SHORT).show();
             return;
         }
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url.startsWith("/") ? BASE + url : url))); }
-        catch (Exception e) { Toast.makeText(this, "تعذر فتح الرابط.", Toast.LENGTH_SHORT).show(); }
+        String resolved = url.startsWith("/") ? BASE + url : url;
+        if (!resolved.startsWith("https://")) {
+            Toast.makeText(this, "تم حظر رابط غير آمن.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(resolved)));
+        } catch (Exception e) {
+            Toast.makeText(this, "تعذر فتح الرابط.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override public void onBackPressed() {
