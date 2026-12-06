@@ -1253,6 +1253,10 @@ test("owner can delete a published app and its cloud APK", async () => {
           first: async () => /SELECT id,object_key,name FROM apps/.test(sql)
             ? { id: appId, object_key: "apps/test.apk", name: "Test App" }
             : null,
+          all: async () => /sqlite_master/.test(sql) ? { results: [
+            "reward_redemptions", "reward_offers", "app_point_claims",
+            "app_point_rewards", "user_library", "app_updates"
+          ].map(name => ({ name })) } : { results: [] },
           run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; }
         };
       } };
@@ -1281,7 +1285,7 @@ test("owner can delete a published app and its cloud APK", async () => {
   assert.equal(result.storage_cleanup_pending, false);
   assert.deepEqual(statements.map(item => item.sql.match(/DELETE FROM ([a-z_]+)/)?.[1]), [
     "reward_redemptions", "reward_offers", "app_point_claims",
-    "app_point_rewards", "app_reviews", "user_library", "app_updates", "apps"
+    "app_point_rewards", "user_library", "app_updates", "apps"
   ]);
   assert.ok(statements.every(item => item.values[0] === appId));
   assert.equal(deletedObject, "apps/test.apk");
@@ -1297,6 +1301,10 @@ test("owner app deletion reports pending cloud APK cleanup without restoring the
           first: async () => /SELECT id,object_key,name FROM apps/.test(sql)
             ? { id: appId, object_key: "apps/test.apk", name: "Test App" }
             : null,
+          all: async () => /sqlite_master/.test(sql) ? { results: [
+            "reward_redemptions", "reward_offers", "app_point_claims",
+            "app_point_rewards", "user_library", "app_updates"
+          ].map(name => ({ name })) } : { results: [] },
           run: async () => ({ meta: { changes: 1 } })
         };
       } };
