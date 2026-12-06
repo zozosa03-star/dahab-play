@@ -1755,13 +1755,4 @@ test("Google Play catalog cards resolve original store icons through a package-v
   assert.match(worker, /property=\["']og:image/);
   assert.match(worker, /imageUrl\.hostname !== "play-lh\.googleusercontent\.com"/);
   assert.match(worker, /cacheTtl: 21600/);
-});
-), "catalog icon URLs must be package-validated by the app renderer");
-  assert.match(app, /app\.icon_url && \(\/\^https:/);
-  assert.match(app, /else if \(app\.icon_url && \(\/\^https:/);
-  assert.match(worker, /url\.pathname === "\/api\/playstore\/icon"/);
-  assert.match(worker, /play\.google\.com\/store\/apps\/details\?id=/);
-  assert.match(worker, /property=\["']og:image/);
-  assert.match(worker, /imageUrl\.hostname !== "play-lh\.googleusercontent\.com"/);
-  assert.match(worker, /cacheTtl: 21600/);
-});
+});});
