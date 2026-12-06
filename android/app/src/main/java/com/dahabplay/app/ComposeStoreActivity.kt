@@ -968,8 +968,10 @@ class ComposeStoreActivity : ComponentActivity() {
     } catch (_: Exception) { emptyList() }
 
     private suspend fun deleteOwnerApp(id: String): String? = try {
-        apiRequest("api/owner/apps/" + id, "DELETE")
-        null
+        val result = apiRequest("api/owner/apps/" + id, "DELETE")
+        if (result.optBoolean("storage_cleanup_pending")) {
+            "CLEANUP_PENDING:" + result.optString("message", "تم حذف التطبيق، لكن تنظيف ملفه السحابي ما زال معلقاً.")
+        } else null
     } catch (e: Exception) { e.message ?: "تعذر حذف التطبيق." }
 
     private suspend fun reviewOwnerApp(id: String, approve: Boolean): String? = try {
@@ -2932,8 +2934,9 @@ private fun StoreRoot(
                     scope.launch {
                         sectionBusy = true
                         val error = onDeleteOwnerApp(target.id)
-                        ownerAppsMessage = error ?: "تم حذف التطبيق من المتجر."
-                        if (error == null) {
+                        val cleanupPending = error?.startsWith("CLEANUP_PENDING:") == true
+                        ownerAppsMessage = if (cleanupPending) error!!.removePrefix("CLEANUP_PENDING:") else error ?: "تم حذف التطبيق من المتجر."
+                        if (error == null || cleanupPending) {
                             ownerAllApps = ownerAllApps.filterNot { it.id == target.id }
                             pendingOwnerApps = pendingOwnerApps.filterNot { it.id == target.id }
                         }
