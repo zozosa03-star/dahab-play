@@ -1671,3 +1671,18 @@ test("legal pages distinguish Raaddeeb developer attribution from store owner ri
   assert.match(manifest, /android\.permission\.SCHEDULE_EXACT_ALARM/);
   assert.match(manifest, /android\.permission\.REQUEST_INSTALL_PACKAGES/);
 });
+
+
+test("F-Droid search is served through a validated same-origin catalog proxy", async () => {
+  const [workerSource, appSource] = await Promise.all([
+    readFile(new URL("../index.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/app.js", import.meta.url), "utf8")
+  ]);
+  assert.match(workerSource, /url\.pathname === "\/api\/fdroid\/search"/);
+  assert.match(workerSource, /https:\/\/search\.f-droid\.org\/api\/search_apps\?q=/);
+  assert.match(workerSource, /package_name: packageName/);
+  assert.match(workerSource, /page\.hostname\)\) return \[\]/);
+  assert.match(workerSource, /source_kind: "fdroid"/);
+  assert.match(appSource, /fetch\("\/api\/fdroid\/search\?q="/);
+  assert.match(appSource, /Array\.isArray\(fdroidData\.apps\)/);
+});
