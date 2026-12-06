@@ -1770,3 +1770,20 @@ test("native Android APK installation verifies the downloaded package before pro
   assert.match(nativeStore, /Intent\.ACTION_INSTALL_PACKAGE/);
   assert.match(nativeStore, /FileProvider\.getUriForFile/);
 });
+
+
+test("native Android store bundles all 150 apps and 100 games with the approved source exceptions", async () => {
+  const [assetText, nativeStore] = await Promise.all([
+    readFile(new URL("../android/app/src/main/assets/official-app-catalog.json", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/java/com/dahabplay/app/ComposeStoreActivity.kt", import.meta.url), "utf8")
+  ]);
+  const catalog = JSON.parse(assetText);
+  assert.ok(catalog.length >= 250);
+  assert.ok(catalog.filter(app => app.category === "ألعاب").length >= 100);
+  assert.ok(catalog.filter(app => app.category !== "ألعاب").length >= 150);
+  assert.equal(new Set(catalog.map(app => app.package_name)).size, catalog.length);
+  assert.match(nativeStore, /official-app-catalog\.json/);
+  assert.match(nativeStore, /officialDirectDownloadPackages/);
+  assert.match(nativeStore, /app\.packageName in officialDirectDownloadPackages/);
+  assert.match(nativeStore, /onOpenOfficialSource\(app\.sourceUrl\)/);
+});
